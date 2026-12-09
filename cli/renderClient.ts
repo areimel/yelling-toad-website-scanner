@@ -3,10 +3,10 @@
 // Plain Node: never imports electron, not even to resolve it (the cli bundle has a build guard). A render never
 // rejects: when the host is gone every render answers "Rendering is not available" and the page keeps its raw HTML.
 import { spawn as nodeSpawn, type ChildProcess } from "node:child_process";
-import { mkdtempSync, rmSync, statSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import type { RenderRequest } from "../shared/crawl/protocol";
 import { failure, type RenderOutcome } from "../electron/features/crawl/renderCore";
 import { parseHostMessage, type ParentToHost } from "../electron/features/crawl/renderHostProtocol";
@@ -49,14 +49,19 @@ export function resolveElectron(env: Record<string, string | undefined>, deps: R
     `Set ${ELECTRON_ENV} to the Electron binary, install the electron package, or use --mode raw.`);
 }
 
-/** Linux only: Chromium's SUID sandbox aborts when chrome-sandbox next to the binary is not setuid root (as in scripts/dev.mjs). */
-export function sandboxArgs(electronPath: string, platform: string = process.platform, stat: (p: string) => { uid: number; mode: number } = statSync): string[] {
-  if (platform !== "linux") return [];
-  try {
-    const st = stat(join(dirname(electronPath), "chrome-sandbox"));
-    if (st.uid === 0 && (st.mode & 0o4000) !== 0) return [];
-  } catch { /* no helper beside the binary: fall back */ }
-  return ["--no-sandbox"];
+/** Set to "1" to run the render windows without Chromium's sandbox. Off by default: they load pages from the crawled site. */
+export const NO_SANDBOX_ENV = "YELLING_TOAD_NO_SANDBOX";
+export const SANDBOX_HINT =
+  "If Electron cannot start its sandbox (a development copy on Linux: chrome-sandbox must be owned by root with mode 4755, " +
+  `or unprivileged user namespaces allowed), use the installed app, or set ${NO_SANDBOX_ENV}=1 to render without the sandbox. ` +
+  "Do that only for sites you trust.";
+
+/**
+ * The render windows load untrusted pages, so the sandbox stays on unless the person opts out with NO_SANDBOX_ENV.
+ * (Linux only; other platforms need no flag.)
+ */
+export function sandboxArgs(env: Record<string, string | undefined>, platform: string = process.platform): string[] {
+  return platform === "linux" && env[NO_SANDBOX_ENV] === "1" ? ["--no-sandbox"] : [];
 }
 
 export interface RenderHost {
@@ -97,7 +102,7 @@ export async function startRenderHost(o: StartRenderHostOptions): Promise<Render
   const userData = mkdtempSync(join(tmpdir(), "yelling-toad-render-"));
   const env: NodeJS.ProcessEnv = { ...(o.env ?? process.env) };
   delete env.ELECTRON_RUN_AS_NODE;   // the host is the app's main process, not a Node runner
-  const args = [...(o.appPath !== undefined ? [o.appPath] : []), "--render-host", "--headless", ...sandboxArgs(o.electronPath), `--user-data-dir=${userData}`];
+  const args = [...(o.appPath !== undefined ? [o.appPath] : []), "--render-host", "--headless", ...sandboxArgs(env), `--user-data-dir=${userData}`];
 
   let child: ChildProcess;
   try {
@@ -174,7 +179,7 @@ export async function startRenderHost(o: StartRenderHostOptions): Promise<Render
     });
   } catch (e) {
     await close();
-    throw new CliError("RENDER_UNAVAILABLE", e instanceof Error ? e.message : String(e));
+    throw new CliError("RENDER_UNAVAILABLE", e instanceof Error ? e.message : String(e), SANDBOX_HINT);
   }
   onReady = null;
   onEarlyFail = null;

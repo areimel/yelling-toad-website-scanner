@@ -21,6 +21,8 @@ test("the render host renders a script-built page, survives a hostile one and le
   const host = await startRenderHost({
     electronPath: require("electron") as string, spawn: spy,
     appPath: ROOT, concurrency: 2, userAgent: "YellingToadTest/1.0", onLog: (l) => logs.push(l),
+    // The development Electron has no usable sandbox here; the fixture site is ours (e2e/app.ts does the same for the app).
+    env: { ...process.env, YELLING_TOAD_NO_SANDBOX: "1" },
   });
   try {
     expect(host.pid).toBeGreaterThan(0);

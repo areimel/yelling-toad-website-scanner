@@ -170,10 +170,10 @@ describe("resolveElectron", () => {
 });
 
 describe("sandboxArgs", () => {
-  it("adds --no-sandbox on Linux unless chrome-sandbox is setuid root", () => {
-    expect(sandboxArgs("/e/electron", "linux", () => ({ uid: 0, mode: 0o104755 }))).toEqual([]);
-    expect(sandboxArgs("/e/electron", "linux", () => ({ uid: 1000, mode: 0o100755 }))).toEqual(["--no-sandbox"]);
-    expect(sandboxArgs("/e/electron", "linux", () => { throw new Error("none"); })).toEqual(["--no-sandbox"]);
-    expect(sandboxArgs("/e/electron", "darwin")).toEqual([]);
+  it("keeps the sandbox unless the person opts out, and only on Linux", () => {
+    expect(sandboxArgs({}, "linux")).toEqual([]);
+    expect(sandboxArgs({ YELLING_TOAD_NO_SANDBOX: "0" }, "linux")).toEqual([]);
+    expect(sandboxArgs({ YELLING_TOAD_NO_SANDBOX: "1" }, "linux")).toEqual(["--no-sandbox"]);
+    expect(sandboxArgs({ YELLING_TOAD_NO_SANDBOX: "1" }, "darwin")).toEqual([]);
   });
 });
