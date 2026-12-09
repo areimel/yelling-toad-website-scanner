@@ -1,0 +1,225 @@
+// The one table of the CLI's commands and flags. It drives argument parsing (args.ts), the help text
+// (commands/help.ts), the `schema` command, and the typed shape every command receives (ParsedCommand<N>).
+// To add a flag: add it here (reuse a shared flag const when another command has the same flag), then read it in the
+// command as `args.flags["<name>"]`; the typecheck knows its type from this table.
+import { CRAWL_MODES } from "../shared/crawl/status";
+import { COLUMNS, type ColumnId } from "../shared/crawl/columns";
+import { SEVERITY_IDS, SORT_DIRS } from "../shared/crawl/types";
+import { FILTER_IDS, VIEW_IDS } from "../shared/crawl/views";
+import type { CrawlSettings } from "../shared/crawl/crawlSettings";
+
+export type FlagType = "string" | "number" | "boolean";
+
+/**
+ * One flag. `name` is the long name without `--` and the key in `args.flags`. Booleans default to false and take no
+ * value. Numbers must be whole numbers (args.ts); `min`/`max` reject values out of range with USAGE (config flags
+ * have none: healCrawlSettingsPatch clamps them like the app does). `choices` restricts a string. `default` is
+ * applied by args.ts when the flag is absent; absent with no default reads as undefined.
+ * `setting` maps a config flag to its CrawlSettings key: a number or string flag sets the key to its value; a
+ * boolean flag, when given, sets the key to `settingValue`.
+ */
+export interface FlagDef {
+  readonly name: string;
+  readonly type: FlagType;
+  readonly description: string;
+  readonly short?: string;
+  readonly valueName?: string;                // shown in help: --delay <ms>
+  readonly choices?: readonly string[];
+  readonly default?: string | number | boolean;
+  readonly min?: number;
+  readonly max?: number;
+  readonly setting?: keyof CrawlSettings;
+  readonly settingValue?: boolean;
+}
+
+/** A positional argument, in order. An optional one may only follow required ones. */
+export interface PositionalDef {
+  readonly name: string;
+  readonly description: string;
+  readonly required: boolean;
+}
+
+export interface CommandDef {
+  readonly summary: string;
+  readonly description?: string;
+  readonly positionals: readonly PositionalDef[];
+  readonly flags: readonly FlagDef[];
+  readonly examples: readonly string[];
+  /** Writes to the data folder (crawl records, crawl files): refused while the app holds app.lock. */
+  readonly writes: boolean;
+}
+
+// ---- Flags shared by several commands ---------------------------------------------------------------------------
+
+const ID = { name: "id", required: true, description: "A crawl id, a unique prefix of at least 4 characters, or `latest`." } as const;
+
+const VIEW = { name: "view", type: "string", valueName: "id", choices: VIEW_IDS, default: "internal", description: "The view (tab) to read." } as const;
+const FILTER = { name: "filter", type: "string", valueName: "id", choices: FILTER_IDS, default: "all", description: "A filter of the view: a predicate or an issue id (see `schema`)." } as const;
+const SEARCH = { name: "search", type: "string", valueName: "text", description: "Only rows whose text or address columns contain this (at most 200 characters)." } as const;
+const SORT = { name: "sort", type: "string", valueName: "column", choices: Object.keys(COLUMNS) as ColumnId[], description: "A column of the view to sort by; default: the view's default sort." } as const;
+const DIR = { name: "dir", type: "string", choices: SORT_DIRS, description: "Sort direction; default: the view's default." } as const;
+const FORMAT = { name: "format", type: "string", choices: ["csv", "json", "jsonl"], default: "csv", description: "File format of the export." } as const;
+const FAIL_ON = { name: "fail-on", type: "string", choices: SEVERITY_IDS, description: "Exit with code 6 when the crawl finds an issue of this severity or worse." } as const;
+
+/** The crawl settings as flags. `crawl` and `config` take them; `resume` refuses them (the crawl file's config wins). */
+export const CONFIG_FLAGS = [
+  { name: "concurrency", type: "number", valueName: "n", setting: "crawlConcurrency", description: "Requests in flight at once (1..20)." },
+  { name: "delay", type: "number", valueName: "ms", setting: "crawlDelayMs", description: "Delay between requests to one host (0..10000 ms)." },
+  { name: "max-urls", type: "number", valueName: "n", setting: "crawlMaxUrls", description: "Stop after this many internal URLs (0 = no limit)." },
+  { name: "max-depth", type: "number", valueName: "n", setting: "crawlMaxDepth", description: "Follow links this many clicks from the start (0 = no limit)." },
+  { name: "timeout", type: "number", valueName: "ms", setting: "crawlTimeoutMs", description: "Per-request timeout (1000..120000 ms)." },
+  { name: "render-wait", type: "number", valueName: "ms", setting: "crawlRenderWaitMs", description: "Rendered mode: wait after load (0..30000 ms)." },
+  { name: "user-agent", type: "string", valueName: "text", setting: "crawlUserAgent", description: "The User-Agent header (at most 200 characters)." },
+  { name: "no-robots", type: "boolean", setting: "crawlRespectRobots", settingValue: false, description: "Ignore robots.txt." },
+  { name: "no-external", type: "boolean", setting: "crawlCheckExternal", settingValue: false, description: "Do not check external links." },
+  { name: "follow-nofollow", type: "boolean", setting: "crawlFollowNofollow", settingValue: true, description: "Follow links marked nofollow." },
+  { name: "subdomains", type: "boolean", setting: "crawlSubdomains", settingValue: true, description: "Treat subdomains of the start host as internal." },
+] as const satisfies readonly FlagDef[];
+
+// ---- Global flags -----------------------------------------------------------------------------------------------
+
+/** Accepted before or after the command. Read as `ctx.flags["<name>"]`. */
+export const GLOBAL_FLAGS = [
+  { name: "json", type: "boolean", description: "Print JSON (the default when stdout is not a terminal)." },
+  { name: "no-json", type: "boolean", description: "Print text even when stdout is not a terminal." },
+  { name: "no-progress", type: "boolean", description: "No progress bar." },
+  { name: "no-color", type: "boolean", description: "No colours (also NO_COLOR=1)." },
+  { name: "quiet", type: "boolean", short: "q", description: "Only results and errors." },
+  { name: "verbose", type: "boolean", description: "Also print the crawl's log." },
+  { name: "data-dir", type: "string", valueName: "dir", description: "The data folder (default: YELLING_TOAD_DATA_DIR, else the app's)." },
+  { name: "help", type: "boolean", short: "h", description: "Show help." },
+  { name: "version", type: "boolean", description: "Print the version." },
+] as const satisfies readonly FlagDef[];
+
+// ---- Commands ---------------------------------------------------------------------------------------------------
+
+export const COMMAND_TABLE = {
+  crawl: {
+    summary: "Crawl a site and save the results.",
+    description: "Settings come from the flags, then the app's settings, then the defaults (see `config`). Ctrl+C pauses (resumable); a second Ctrl+C stops at once.",
+    positionals: [{ name: "url", required: true, description: "The start address; https:// is added when there is no scheme." }],
+    flags: [
+      { name: "mode", type: "string", choices: CRAWL_MODES, default: "raw", description: "raw fetches HTML; rendered also renders each page in a hidden browser." },
+      { name: "name", type: "string", valueName: "text", description: "A name for the crawl (default: the host)." },
+      ...CONFIG_FLAGS,
+      { name: "export", type: "string", valueName: "file", description: "When the crawl ends, export a view to this file (- for stdout)." },
+      VIEW, { ...FORMAT, description: "Format of --export." }, FAIL_ON,
+    ],
+    examples: ["yelling-toad crawl example.com", "yelling-toad crawl https://example.com --max-urls 500 --export site.csv", "yelling-toad crawl example.com --json --fail-on error"],
+    writes: true,
+  },
+  resume: {
+    summary: "Resume a paused or interrupted crawl.",
+    description: "The crawl's saved settings are used; config flags are refused.",
+    positionals: [ID],
+    flags: [],
+    examples: ["yelling-toad resume latest", "yelling-toad resume 3f9a"],
+    writes: true,
+  },
+  list: {
+    summary: "List the saved crawls, newest first.",
+    positionals: [],
+    flags: [],
+    examples: ["yelling-toad list", "yelling-toad list --json"],
+    writes: false,
+  },
+  show: {
+    summary: "Show a crawl: status, settings, totals and issue counts.",
+    positionals: [ID],
+    flags: [],
+    examples: ["yelling-toad show latest"],
+    writes: false,
+  },
+  delete: {
+    summary: "Delete a crawl and its data.",
+    positionals: [ID],
+    flags: [{ name: "yes", type: "boolean", short: "y", description: "Do not ask (required when stdin is not a terminal)." }],
+    examples: ["yelling-toad delete 3f9a --yes"],
+    writes: true,
+  },
+  issues: {
+    summary: "List the issues a crawl found, with counts.",
+    positionals: [ID],
+    flags: [{ name: "severity", type: "string", choices: SEVERITY_IDS, description: "Only issues of this severity." }],
+    examples: ["yelling-toad issues latest", "yelling-toad issues latest --severity error --json"],
+    writes: false,
+  },
+  rows: {
+    summary: "Print one page of a view's rows.",
+    positionals: [ID],
+    flags: [
+      VIEW, FILTER, SEARCH, SORT, DIR,
+      { name: "offset", type: "number", valueName: "n", default: 0, min: 0, max: 1_000_000_000, description: "Rows to skip." },
+      { name: "limit", type: "number", valueName: "n", default: 50, min: 1, max: 500, description: "Rows to print (1..500)." },
+    ],
+    examples: ["yelling-toad rows latest --view titles --filter title_missing", "yelling-toad rows latest --search /blog --limit 100 --json"],
+    writes: false,
+  },
+  export: {
+    summary: "Export every row of a view to CSV, JSON or JSON lines.",
+    positionals: [ID],
+    flags: [
+      VIEW, FILTER, SEARCH, FORMAT,
+      { name: "output", type: "string", short: "o", valueName: "file", default: "-", description: "The file to write (- for stdout)." },
+    ],
+    examples: ["yelling-toad export latest -o site.csv", "yelling-toad export latest --view response --filter 4xx --format jsonl"],
+    writes: false,
+  },
+  url: {
+    summary: "Show one URL in full: fields, headers, issues, redirect chain.",
+    positionals: [ID, { name: "address", required: true, description: "The URL's address, or its numeric url id." }],
+    flags: [{ name: "links", type: "string", choices: ["inlinks", "outlinks", "images"], description: "Also list its inlinks, outlinks or images." }],
+    examples: ["yelling-toad url latest https://example.com/about", "yelling-toad url latest 42 --links inlinks"],
+    writes: false,
+  },
+  config: {
+    summary: "Show the effective crawl settings and where each came from.",
+    positionals: [],
+    flags: [...CONFIG_FLAGS],
+    examples: ["yelling-toad config", "yelling-toad config --concurrency 10 --json"],
+    writes: false,
+  },
+  schema: {
+    summary: "Print views, columns, filters, issues, statuses, error and exit codes as JSON.",
+    positionals: [],
+    flags: [],
+    examples: ["yelling-toad schema | jq '.views[].id'"],
+    writes: false,
+  },
+  help: {
+    summary: "Show help for the CLI or one command.",
+    positionals: [{ name: "command", required: false, description: "A command name." }],
+    flags: [],
+    examples: ["yelling-toad help", "yelling-toad help crawl"],
+    writes: false,
+  },
+} as const satisfies Record<string, CommandDef>;
+
+export type CommandName = keyof typeof COMMAND_TABLE;
+export const COMMAND_NAMES = Object.keys(COMMAND_TABLE) as CommandName[];
+export const isCommandName = (x: unknown): x is CommandName => typeof x === "string" && Object.hasOwn(COMMAND_TABLE, x);
+
+// ---- Types derived from the table -------------------------------------------------------------------------------
+
+type ValueOf<F> =
+  F extends { type: "boolean" } ? boolean
+  : F extends { type: "number" } ? number
+  : F extends { choices: readonly (infer C)[] } ? C
+  : string;
+
+/** Flag values by long name. Booleans are always set; a flag with a default is always set; others may be undefined. */
+export type FlagValues<Flags extends readonly FlagDef[]> = {
+  [F in Flags[number] as F["name"]]: F extends { type: "boolean" } | { default: unknown } ? ValueOf<F> : ValueOf<F> | undefined;
+};
+
+/** Positional values by name; an optional one may be undefined. */
+export type PositionalValues<P extends readonly PositionalDef[]> = {
+  [D in P[number] as D["name"]]: D extends { required: true } ? string : string | undefined;
+};
+
+export type CommandFlags<N extends CommandName> = FlagValues<(typeof COMMAND_TABLE)[N]["flags"]>;
+export type CommandPositionals<N extends CommandName> = PositionalValues<(typeof COMMAND_TABLE)[N]["positionals"]>;
+export type GlobalFlagValues = FlagValues<typeof GLOBAL_FLAGS>;
+
+/** The table entry of a command, widened for code that walks every command (help, schema, args). */
+export const commandDef = (name: CommandName): CommandDef => COMMAND_TABLE[name];
