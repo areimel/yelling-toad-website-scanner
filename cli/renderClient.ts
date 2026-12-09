@@ -11,6 +11,7 @@ import type { RenderRequest } from "../shared/crawl/protocol";
 import { failure, type RenderOutcome } from "../electron/features/crawl/renderCore";
 import { parseHostMessage, type ParentToHost } from "../electron/features/crawl/renderHostProtocol";
 import { CliError } from "./errors";
+import { safeText } from "./output/safeText";
 
 export const ELECTRON_ENV = "YELLING_TOAD_ELECTRON";
 export const READY_TIMEOUT_MS = 20_000;
@@ -96,6 +97,24 @@ function lineSplitter(onLine: (l: string) => void): (chunk: Buffer | string) => 
   };
 }
 
+/**
+ * Removes a host's profile. Electron's helper processes can still write into it for a moment after the host exits
+ * (seen as ENOTEMPTY without a display), so the removal retries for about a second.
+ */
+function removeProfile(dir: string): void {
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+}
+
+const TAIL_LINES = 20;
+const TAIL_CHARS = 2000;
+
+/** ": <last lines>" of what the host printed, one line, control characters removed, clipped; "" when it printed nothing. */
+export function outputTail(lines: readonly string[]): string {
+  if (lines.length === 0) return "";
+  const text = safeText(lines.join(" | ")).replace(/ {2,}/g, " ").trim();
+  return `: ${text.length > TAIL_CHARS ? `...${text.slice(-TAIL_CHARS)}` : text}`;
+}
+
 export const PROFILE_PREFIX = "yelling-toad-render-";
 export const STALE_PROFILE_MS = 24 * 60 * 60 * 1000;
 
@@ -169,13 +188,13 @@ export async function startRenderHost(o: StartRenderHostOptions): Promise<Render
   const userData = mkdtempSync(join(root ?? tmpdir(), PROFILE_PREFIX));
   const env: NodeJS.ProcessEnv = { ...(o.env ?? process.env) };
   delete env.ELECTRON_RUN_AS_NODE;   // the host is the app's main process, not a Node runner
-  const args = [...(o.appPath !== undefined ? [o.appPath] : []), "--render-host", "--headless", ...sandboxArgs(env), `--user-data-dir=${userData}`];
+  const args = [...(o.appPath !== undefined ? [o.appPath] : []), "--render-host", "--headless", "--disable-gpu", ...sandboxArgs(env), `--user-data-dir=${userData}`];
 
   let child: ChildProcess;
   try {
     child = spawn(o.electronPath, args, { stdio: ["ignore", "pipe", "pipe", "ipc"], env });
   } catch (e) {
-    rmSync(userData, { recursive: true, force: true });
+    removeProfile(userData);
     throw new CliError("RENDER_UNAVAILABLE", `Could not start Electron: ${e instanceof Error ? e.message : String(e)}`);
   }
 
@@ -193,16 +212,19 @@ export async function startRenderHost(o: StartRenderHostOptions): Promise<Render
   };
   const lastResort = (): void => {
     if (!exited) { try { child.kill("SIGKILL"); } catch { /* already gone */ } }
-    rmSync(userData, { recursive: true, force: true });
+    removeProfile(userData);
   };
   process.on("exit", lastResort);
 
-  child.stdout?.on("data", lineSplitter(onLog));
-  child.stderr?.on("data", lineSplitter(onLog));
+  // The host's last output lines, so a crash before ready says why (CI showed only "SIGSEGV").
+  const tail: string[] = [];
+  const keep = (l: string): void => { onLog(l); tail.push(l); if (tail.length > TAIL_LINES) tail.shift(); };
+  child.stdout?.on("data", lineSplitter(keep));
+  child.stderr?.on("data", lineSplitter(keep));
   child.on("error", (e) => { onLog(`render host error: ${e.message}`); onEarlyFail?.(e.message); failAll(); });
   child.on("exit", (code, signal) => {
     exited = true;
-    onEarlyFail?.(`Electron exited (${signal ?? code}) before it was ready`);
+    onEarlyFail?.(`Electron exited (${signal ?? code}) before it was ready${outputTail(tail)}`);
     failAll();
   });
   child.on("message", (raw) => {
@@ -233,7 +255,7 @@ export async function startRenderHost(o: StartRenderHostOptions): Promise<Render
         clearTimeout(timer);
         if (!exited) { try { child.kill("SIGKILL"); } catch { /* already gone */ } }
       }
-      rmSync(userData, { recursive: true, force: true });
+      removeProfile(userData);
     })();
     return closed;
   };

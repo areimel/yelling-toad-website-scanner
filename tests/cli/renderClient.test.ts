@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CliError } from "../../cli/errors";
-import { PROFILE_PREFIX, STALE_PROFILE_MS, privateProfileRoot, removeStaleProfiles, resolveElectron, sandboxArgs, startRenderHost, type StartRenderHostOptions } from "../../cli/renderClient";
+import { PROFILE_PREFIX, STALE_PROFILE_MS, outputTail, privateProfileRoot, removeStaleProfiles, resolveElectron, sandboxArgs, startRenderHost, type StartRenderHostOptions } from "../../cli/renderClient";
 
 class FakeChild extends EventEmitter {
   stdout = new EventEmitter();
@@ -40,13 +40,23 @@ describe("startRenderHost", () => {
     const s = setup();
     s.child.host({ t: "ready" });
     const host = await s.started;
-    expect(s.args.slice(0, 3)).toEqual(["/app", "--render-host", "--headless"]);
+    expect(s.args.slice(0, 4)).toEqual(["/app", "--render-host", "--headless", "--disable-gpu"]);
     const ud = s.args.find((a) => a.startsWith("--user-data-dir="))?.slice("--user-data-dir=".length) ?? "";
     expect(existsSync(ud)).toBe(true);
     expect(s.opts.env?.ELECTRON_RUN_AS_NODE).toBeUndefined();
     expect(s.opts.env?.KEEP).toBe("1");
     await host.close();
     expect(existsSync(ud)).toBe(false);
+  });
+
+  it("puts the host's last output in the error when it dies before ready", async () => {
+    const s = setup();
+    const failed = s.started.catch((e: unknown) => e);
+    s.child.stderr.emit("data", Buffer.from("[1:ERROR] gpu init failed\n\u001b[31mboom\n"));
+    s.child.emit("exit", null, "SIGSEGV");
+    const e = await failed;
+    expect(e).toBeInstanceOf(CliError);
+    expect((e as CliError).message).toBe("Electron exited (SIGSEGV) before it was ready: [1:ERROR] gpu init failed | [31mboom");
   });
 
   it("omits the app path when packaged", async () => {
@@ -168,6 +178,16 @@ describe("resolveElectron", () => {
     try { resolveElectron({}, { ...base, requirePackage: () => null }); expect.unreachable(); } catch (e) {
       expect((e as CliError).code).toBe("RENDER_UNAVAILABLE");
     }
+  });
+});
+
+describe("outputTail", () => {
+  it("is empty without output, else one clipped line", () => {
+    expect(outputTail([])).toBe("");
+    expect(outputTail(["a\tb", "c"])).toBe(": a b | c");
+    const long = outputTail(["x".repeat(5000)]);
+    expect(long.length).toBeLessThan(2010);
+    expect(long.startsWith(": ...")).toBe(true);
   });
 });
 
