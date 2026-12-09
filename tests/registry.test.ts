@@ -4,8 +4,8 @@ import { APPS, BASE_APPS, DEV_APPS } from "../renderer/apps/registry";
 import { activeCommands } from "../renderer/shell/commandTable";
 
 describe("app registry", () => {
-  it("has no base apps yet", () => {
-    expect(BASE_APPS.map((a) => a.id)).toEqual([]);
+  it("has the crawls and crawler base apps, in that order", () => {
+    expect(BASE_APPS.map((a) => a.id)).toEqual(["crawls", "crawler"]);
   });
   it("lists the dev-only apps separately", () => {
     expect(DEV_APPS.map((a) => a.id)).toEqual(["styleguide"]);
