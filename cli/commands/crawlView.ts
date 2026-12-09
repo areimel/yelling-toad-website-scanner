@@ -1,17 +1,9 @@
 // What `list` and `show` share: the status a person should see, short ids and local times. Pure apart from reading
 // crawl.lock; writes nothing.
-import { CRAWL_LOCK, readLock } from "../../electron/features/crawl/dataLock";
 import type { CrawlStatus } from "../../shared/crawl/status";
-import type { Context } from "../context";
 
-export const shortId = (id: string): string => id.slice(0, 8);
 
 const LIVE: readonly CrawlStatus[] = ["running", "analysing"];
-
-/** The crawl id in a live crawl.lock, or null (no live crawl, or one without an id). Read once per command. */
-export function liveCrawlId(ctx: Context): string | null {
-  return readLock(ctx.dataDir, CRAWL_LOCK)?.crawlId ?? null;
-}
 
 /**
  * A `running` or `analysing` status that no live crawl.lock backs is a crawl killed hard: shown as `interrupted`, as

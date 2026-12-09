@@ -16,10 +16,9 @@ import { formatCount } from "../../shared/format";
 import type { ParsedCommand } from "../args";
 import { withCrawl } from "../crawlAccess";
 import type { Context } from "../context";
-import { renderTable } from "../output/table";
+import { DEFAULT_WIDTH, renderTable } from "../output/table";
 import { PARTIAL_NOTE, columnsThatFit, isPartial, resolveViewQuery, rowsCommand, withViewHint } from "../rowsView";
 
-const DEFAULT_WIDTH = 100;
 
 export async function rows(ctx: Context, args: ParsedCommand<"rows">): Promise<number> {
   const { offset, limit } = args.flags;

@@ -144,3 +144,36 @@ describe("renderKeyValues", () => {
     expect(renderKeyValues([["Long key", ""], ["K", "v"]])).toBe("Long key\nK         v");
   });
 });
+
+describe("renderTable style", () => {
+  const a = createAnsi(true);
+
+  it("colours after padding: widths come from the plain text and stripping gives the plain table", () => {
+    const rows = [["a", "ok"], ["longer", "bad"]];
+    const plain = renderTable(["Name", "State"], rows, { align: ["start", "end"] });
+    const styled = renderTable(["Name", "State"], rows, {
+      align: ["start", "end"], style: (r, c, t) => (c === 1 ? (r === 0 ? a.green(t) : a.red(t)) : t),
+    });
+    expect(stripAnsi(styled)).toBe(plain);
+    expect(styled).toContain("\x1b[32mok\x1b[39m");
+    expect(styled).toContain("\x1b[31mbad\x1b[39m");
+  });
+
+  it("styles the fitted text of a cut cell and never calls style for the header or an empty cell", () => {
+    const seen: string[] = [];
+    const out = renderTable(["H", "I"], [["abcdefghij", ""]], { maxWidth: 8, style: (_r, _c, t) => { seen.push(t); return a.dim(t); } });
+    expect(seen).toEqual(["abcd…"]);
+    expect(stripAnsi(out).split("\n")[1]).toBe("abcd…");
+  });
+
+  it("text that carries its own escape is cleaned before style runs", () => {
+    const out = renderTable(["H"], [["x\u001b[31my"]], { style: (_r, _c, t) => a.dim(t) });
+    expect(out.replace(/\x1b\[(?:2|22)m/g, "")).not.toContain("\x1b");
+  });
+
+  it("renderKeyValues styles the value after cleaning", () => {
+    const out = renderKeyValues([["Errors", "3"], ["Name", "n\u001b[1mx"]], a, (row, t) => (row === 0 ? a.red(t) : t));
+    expect(out).toContain("\x1b[31m3\x1b[39m");
+    expect(stripAnsi(out)).toBe(renderKeyValues([["Errors", "3"], ["Name", "n\u001b[1mx"]]));
+  });
+});

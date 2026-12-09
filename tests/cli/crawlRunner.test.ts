@@ -1,6 +1,9 @@
 // cli/crawlRunner.ts over crawlSession with a fake worker: the record patches, events, signals, failures and cleanup.
 import { EventEmitter } from "node:events";
+import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it, vi } from "vitest";
+import { abortableDb, AbortedRead } from "../../cli/abortableDb";
+import { STOPPED_EARLY } from "../../electron/features/crawl/crawlSession";
 import { createContext, type Context } from "../../cli/context";
 import { runCrawl, type RunDeps, type RunSpec } from "../../cli/crawlRunner";
 import { CliError } from "../../cli/errors";
@@ -45,7 +48,7 @@ describe("runCrawl", () => {
     expect(names.at(-1)).toBe("finished");
     expect(names).toContain("progress");
     expect(s.events().filter((e) => e.event === "status").map((e) => e.status)).toEqual(["running", "analysing", "done"]);
-    expect(s.events().at(-1)).toMatchObject({ status: "done", totals: { crawled: 3 }, issues: { error: 1 } });
+    expect(s.events().at(-1)).toMatchObject({ status: "done", totals: { crawled: 3 }, issueCounts: { error: 1 } });
     expect(s.ctx.records.get(s.record.id)).toMatchObject({ status: "done", urlCount: 2 });
     expect(s.ctx.records.get(s.record.id)?.finishedAt).not.toBeNull();
     expect(s.signals.listenerCount("SIGINT") + s.signals.listenerCount("SIGTERM")).toBe(0);
@@ -183,5 +186,75 @@ describe("runCrawl", () => {
     await expect(p).rejects.toThrow("db gone");
     expect(close).toHaveBeenCalled();
     expect(s.signals.listenerCount("SIGINT")).toBe(0);
+  });
+
+  it("a signal after the session ended aborts the export: 130, the finished event, one line, no handler left", async () => {
+    const s = setup({ flags: { json: false, "no-json": true, "no-progress": true } });
+    let seen: AbortSignal | null = null;
+    s.deps.readSummary = (_c, _s, signal) => new Promise((resolve) => {
+      seen = signal;
+      signal.addEventListener("abort", () => resolve({ ...SUMMARY, exportError: new Error("Interrupted") }));
+    });
+    const p = runCrawl(s.ctx, s.spec, s.deps);
+    s.worker.send({ t: "ready" }); s.worker.send(statusMsg("done")); s.worker.emit("exit", 0);
+    await tick(20);
+    expect(seen).not.toBeNull();
+    expect((seen as unknown as AbortSignal).aborted).toBe(false);
+    expect(s.signals.listenerCount("SIGINT")).toBe(1);        // still installed while the export runs
+    s.signals.emit("SIGINT");
+    expect(await p).toBe(130);
+    expect(s.t.stdout.text).toMatch(/^Done in /);
+    expect(s.t.stderr.text).toContain("The crawl finished, but the export was interrupted");
+    expect(s.ctx.records.get(s.record.id)?.status).toBe("done");
+    expect(s.signals.listenerCount("SIGINT") + s.signals.listenerCount("SIGTERM")).toBe(0);
+  });
+
+  it("an export that fails without a signal is still thrown", async () => {
+    const s = setup();
+    s.deps.readSummary = async () => ({ ...SUMMARY, exportError: new Error("disk full") });
+    const p = runCrawl(s.ctx, s.spec, s.deps);
+    s.worker.send({ t: "ready" }); s.worker.send(statusMsg("done")); s.worker.emit("exit", 0);
+    await expect(p).rejects.toThrow("disk full");
+  });
+
+  it("the worker's never-ready exits are CRAWL_FAILED, not INTERNAL", async () => {
+    const s = setup();
+    const p = runCrawl(s.ctx, s.spec, s.deps);
+    s.worker.emit("exit", 1);                               // before ready: STOPPED_EARLY
+    await expect(p).rejects.toMatchObject({ code: "CRAWL_FAILED", message: STOPPED_EARLY });
+    expect(s.onNotStarted).toHaveBeenCalledTimes(1);
+  });
+
+  it("Ctrl+C before the worker was ready returns INTERRUPTED (130), cleans up and reports no error", async () => {
+    const s = setup({ flags: { json: false, "no-json": true, "no-progress": true } });
+    const p = runCrawl(s.ctx, s.spec, s.deps);
+    await tick();
+    s.signals.emit("SIGINT");
+    s.signals.emit("SIGINT");                               // the second kills the worker before it was ready
+    s.worker.emit("exit", 0);
+    expect(await p).toBe(130);
+    expect(s.onNotStarted).toHaveBeenCalledTimes(1);
+    expect(s.t.stderr.text).toContain("Interrupted before the crawl started");
+    expect(s.t.stdout.text).toBe("");
+    expect(s.signals.listenerCount("SIGINT")).toBe(0);
+  });
+});
+
+describe("abortableDb", () => {
+  it("yields rows until the signal aborts, then throws", () => {
+    const db = new DatabaseSync(":memory:");
+    db.exec("CREATE TABLE t (n INTEGER); INSERT INTO t VALUES (1),(2),(3)");
+    const c = new AbortController();
+    const wrapped = abortableDb(db, c.signal);
+    const got: unknown[] = [];
+    expect(() => {
+      for (const r of wrapped.prepare("SELECT n FROM t").iterate() as Iterable<{ n: number }>) {
+        got.push(r.n);
+        if (r.n === 2) c.abort();
+      }
+    }).toThrow(AbortedRead);
+    expect(got).toEqual([1, 2]);
+    expect(() => wrapped.prepare("SELECT 1")).toThrow(AbortedRead);
+    expect((db.prepare("SELECT COUNT(*) AS c FROM t").get() as { c: number }).c).toBe(3);
   });
 });

@@ -5,17 +5,16 @@
 // missing } ] }`. `status` is what is shown (see crawlView.ts), `storedStatus` the record's; times are ms since the
 // epoch as stored; `file` is whether the crawl file exists and `missing` is its opposite.
 import { existsSync } from "node:fs";
-import { brand } from "../../shared/brand";
 import { crawlStatusLabel, crawlStatusTone, type StatusToneName } from "../../shared/crawl/labels";
 import { durationLabel, formatCount } from "../../shared/format";
 import type { ParsedCommand } from "../args";
+import { BIN } from "../bin";
 import type { Context } from "../context";
+import { liveCrawlId, shortId } from "../crawlIds";
 import { crawlPathOf } from "../dataDir";
 import { safeText } from "../output/safeText";
 import { renderTable } from "../output/table";
-import { displayStatus, liveCrawlId, localTime, shortId } from "./crawlView";
-
-const BIN = brand.packageName;
+import { displayStatus, localTime } from "./crawlView";
 
 export async function list(ctx: Context, _args: ParsedCommand<"list">): Promise<number> {
   const live = liveCrawlId(ctx);
@@ -34,7 +33,7 @@ export async function list(ctx: Context, _args: ParsedCommand<"list">): Promise<
     const a = ctx.out.ansi;
     const tone: Record<StatusToneName, (s: string) => string> = { success: a.green, danger: a.red, muted: a.dim, accent: a.cyan };
     const rows = crawls.map((c) => {
-      const status = `${tone[crawlStatusTone(c.status)](crawlStatusLabel(c.status))}${c.missing ? ` ${a.dim("(data missing)")}` : ""}`;
+      const status = `${crawlStatusLabel(c.status)}${c.missing ? " (data missing)" : ""}`;
       return [
         shortId(c.id), safeText(c.name), status, c.mode, formatCount(c.urlCount), formatCount(c.issueCount),
         localTime(c.startedAt), c.finishedAt === null ? "—" : durationLabel(c.finishedAt - c.startedAt),
@@ -42,6 +41,8 @@ export async function list(ctx: Context, _args: ParsedCommand<"list">): Promise<
     });
     return renderTable(["Id", "Name", "Status", "Mode", "URLs", "Issues", "Started", "Duration"], rows, {
       ansi: a, maxWidth: ctx.io.stdout.columns, align: ["start", "start", "start", "start", "end", "end", "start", "end"],
+      // The status cell takes its status's tone, or dim when the crawl's data is missing; colour is added after cleaning.
+      style: (row, col, text) => (col !== 2 ? text : crawls[row]!.missing ? a.dim(text) : tone[crawlStatusTone(crawls[row]!.status)](text)),
     });
   });
   return 0;

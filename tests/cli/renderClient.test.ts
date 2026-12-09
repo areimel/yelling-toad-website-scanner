@@ -1,8 +1,10 @@
 import { EventEmitter } from "node:events";
-import { existsSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, symlinkSync, utimesSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CliError } from "../../cli/errors";
-import { resolveElectron, sandboxArgs, startRenderHost, type StartRenderHostOptions } from "../../cli/renderClient";
+import { PROFILE_PREFIX, STALE_PROFILE_MS, removeStaleProfiles, resolveElectron, sandboxArgs, startRenderHost, type StartRenderHostOptions } from "../../cli/renderClient";
 
 class FakeChild extends EventEmitter {
   stdout = new EventEmitter();
@@ -175,5 +177,29 @@ describe("sandboxArgs", () => {
     expect(sandboxArgs({ YELLING_TOAD_NO_SANDBOX: "0" }, "linux")).toEqual([]);
     expect(sandboxArgs({ YELLING_TOAD_NO_SANDBOX: "1" }, "linux")).toEqual(["--no-sandbox"]);
     expect(sandboxArgs({ YELLING_TOAD_NO_SANDBOX: "1" }, "darwin")).toEqual([]);
+  });
+});
+
+describe("removeStaleProfiles", () => {
+  const aged = (root: string, name: string, ageMs: number): string => {
+    const dir = join(root, name);
+    mkdirSync(dir);
+    const t = (Date.now() - ageMs) / 1000;
+    utimesSync(dir, t, t);
+    return dir;
+  };
+  it("removes old render profiles only: not new ones, not live ones, not other folders", () => {
+    const root = mkdtempSync(join(tmpdir(), "yt-profiles-"));
+    const old = aged(root, `${PROFILE_PREFIX}old`, STALE_PROFILE_MS + 60_000);
+    const fresh = aged(root, `${PROFILE_PREFIX}fresh`, 1000);
+    const other = aged(root, "something-else", STALE_PROFILE_MS * 3);
+    const live = aged(root, `${PROFILE_PREFIX}live`, STALE_PROFILE_MS * 3);
+    symlinkSync(`host-${process.pid}`, join(live, "SingletonLock"));
+    expect(removeStaleProfiles(root)).toEqual([old]);
+    expect(existsSync(old)).toBe(false);
+    for (const d of [fresh, other, live]) expect(existsSync(d)).toBe(true);
+  });
+  it("never throws, even for a missing folder", () => {
+    expect(removeStaleProfiles(join(tmpdir(), "yt-no-such-folder-xyz"))).toEqual([]);
   });
 });

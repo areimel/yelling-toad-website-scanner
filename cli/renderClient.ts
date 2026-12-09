@@ -3,7 +3,7 @@
 // Plain Node: never imports electron, not even to resolve it (the cli bundle has a build guard). A render never
 // rejects: when the host is gone every render answers "Rendering is not available" and the page keeps its raw HTML.
 import { spawn as nodeSpawn, type ChildProcess } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, readlinkSync, rmSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -96,10 +96,47 @@ function lineSplitter(onLine: (l: string) => void): (chunk: Buffer | string) => 
   };
 }
 
+export const PROFILE_PREFIX = "yelling-toad-render-";
+export const STALE_PROFILE_MS = 24 * 60 * 60 * 1000;
+
+/** True when the Chromium profile in `dir` is held by a live process (its SingletonLock symlink reads `host-<pid>`). */
+function profileInUse(dir: string): boolean {
+  try {
+    const pid = Number(/-(\d+)$/.exec(readlinkSync(join(dir, "SingletonLock")))?.[1]);
+    if (!Number.isInteger(pid) || pid <= 0) return false;
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
+
+/**
+ * A render host's temp profile is removed when it closes, but a CLI killed hard leaves it behind. Removes the
+ * `yelling-toad-render-*` folders in `root` (the OS temp folder) last changed over a day ago, unless a live process
+ * still holds one. Best effort: never throws. Returns the folders removed.
+ */
+export function removeStaleProfiles(root: string = tmpdir(), now: number = Date.now()): string[] {
+  const removed: string[] = [];
+  try {
+    for (const name of readdirSync(root)) {
+      if (!name.startsWith(PROFILE_PREFIX)) continue;
+      const dir = join(root, name);
+      try {
+        if (now - statSync(dir).mtimeMs < STALE_PROFILE_MS || profileInUse(dir)) continue;
+        rmSync(dir, { recursive: true, force: true });
+        removed.push(dir);
+      } catch { /* not ours to clean, or already gone */ }
+    }
+  } catch { /* no readable temp folder */ }
+  return removed;
+}
+
 export async function startRenderHost(o: StartRenderHostOptions): Promise<RenderHost> {
   const spawn = o.spawn ?? nodeSpawn;
   const onLog = o.onLog ?? (() => {});
-  const userData = mkdtempSync(join(tmpdir(), "yelling-toad-render-"));
+  removeStaleProfiles();
+  const userData = mkdtempSync(join(tmpdir(), PROFILE_PREFIX));
   const env: NodeJS.ProcessEnv = { ...(o.env ?? process.env) };
   delete env.ELECTRON_RUN_AS_NODE;   // the host is the app's main process, not a Node runner
   const args = [...(o.appPath !== undefined ? [o.appPath] : []), "--render-host", "--headless", ...sandboxArgs(env), `--user-data-dir=${userData}`];

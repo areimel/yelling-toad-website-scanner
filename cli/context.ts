@@ -1,5 +1,6 @@
 // What every command gets: the data folder, the output mode and emitter, the crawl records and the process's
 // streams and environment. Built once per run by run.ts; tests build it with captured streams.
+import { safeText } from "./output/safeText";
 import type { GlobalFlagValues } from "./commandTable";
 import { DATA_DIR_ENV, resolveDataDir } from "./dataDir";
 import { createEmitter, resolveOutputMode, type Emitter, type OutputMode, type OutStream } from "./output/emit";
@@ -41,6 +42,6 @@ export function createContext(flags: GlobalFlagValues, io: CliIo): Context {
     flag: flags["data-dir"], env: io.env[DATA_DIR_ENV], platform: io.platform, home: io.home,
     xdgConfigHome: io.env.XDG_CONFIG_HOME, appData: io.env.APPDATA, cwd: io.cwd,
   });
-  const records = createRecords(dataDir, { now, warn: (m) => out.warn(m) });
+  const records = createRecords(dataDir, { now, warn: (m) => out.warn(safeText(m)) });
   return { dataDir, mode, flags, out, records, io, now };
 }

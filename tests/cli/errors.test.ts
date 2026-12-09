@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { NOT_IN_TIME, STOPPED_EARLY } from "../../electron/features/crawl/crawlSession";
 import { CliError, ERROR_CODES, ERROR_CODE_IDS, EXIT_CODES, toCliError } from "../../cli/errors";
 import { MISSING_MESSAGE, NEWER_MESSAGE } from "../../electron/features/crawl/crawlReaderCore";
 import { ALREADY_RUNNING, resumeError } from "../../electron/features/crawl/crawlManagerCore";
@@ -43,6 +44,15 @@ describe("toCliError", () => {
     expect(code(new Error(resumeError("paused", false) ?? ""))).toBe("DATA_MISSING");
     for (const m of ["Invalid view", "Invalid filter for this view", "Invalid sort for this view", "Invalid sort direction", "Invalid link kind"]) {
       expect(code(new Error(m)), m).toBe("USAGE");
+    }
+  });
+
+  it("a session that did not start is CRAWL_FAILED with a hint, not INTERNAL", () => {
+    for (const m of [NOT_IN_TIME, STOPPED_EARLY]) {
+      const e = toCliError(new Error(m));
+      expect(e).toMatchObject({ code: "CRAWL_FAILED", message: m });
+      expect(e.hint).toMatch(/--verbose/);
+      expect(e.hint).not.toMatch(/bug/);
     }
   });
 

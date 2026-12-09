@@ -1,10 +1,12 @@
 // The CLI's errors: one table of codes, each with its exit code and a default hint, and the mapping from the plain
 // messages the shared cores throw to those codes. Pure; `schema` prints ERROR_CODES and EXIT_CODES as they are here.
+import { BIN } from "./bin";
 import { brand } from "../shared/brand";
 import { MISSING_MESSAGE, NEWER_MESSAGE } from "../electron/features/crawl/crawlReaderCore";
 import { ALREADY_RUNNING } from "../electron/features/crawl/crawlManagerCore";
+import { NOT_IN_TIME, STOPPED_EARLY } from "../electron/features/crawl/crawlSession";
 
-const BIN = brand.packageName;
+
 
 /**
  * Every error code the CLI reports, with the process exit code and the hint shown when the thrower gives none.
@@ -71,6 +73,8 @@ const EXACT: ReadonlyMap<string, ErrorCode> = new Map<string, ErrorCode>([
   ["Stop the crawl before deleting it.", "ALREADY_RUNNING"],          // crawlManager.ts deleteCrawl
   ["That crawl no longer exists.", "NOT_FOUND"],                    // crawlManagerCore.ts resumeError
   ["Only a paused or interrupted crawl can be resumed.", "NOT_RESUMABLE"],
+  [NOT_IN_TIME, "CRAWL_FAILED"],                                    // crawlSession.ts: no `ready` in time
+  [STOPPED_EARLY, "CRAWL_FAILED"],                                  // crawlSession.ts: the worker exited before `ready`
   ["Not found", "NOT_FOUND"],                                       // collectionCore.ts update/remove
   // crawlQuery.ts whereOf, crawlDetail.ts queryLinks, crawlFilesCore.ts crawlFileName: a value the table let through
   ["Invalid view", "USAGE"],
@@ -82,8 +86,10 @@ const EXACT: ReadonlyMap<string, ErrorCode> = new Map<string, ErrorCode>([
   ["Invalid crawl id", "USAGE"],
 ]);
 
-/** Hints for the USAGE messages above, which are only clear with the commands that list the valid values. */
-const USAGE_HINTS: Readonly<Record<string, string>> = {
+/** Hints for the messages above that are only clear with more to go on (the USAGE ones name the commands that list the valid values). */
+const MESSAGE_HINTS: Readonly<Record<string, string>> = {
+  [NOT_IN_TIME]: `Try again. If it keeps happening, run it with --verbose, and check that crawlWorker.js sits next to the ${BIN} script.`,
+  [STOPPED_EARLY]: `Try again. If it keeps happening, run it with --verbose, and check that crawlWorker.js sits next to the ${BIN} script.`,
   "Invalid filter for this view": `Run \`${BIN} schema\` for each view's filters.`,
   "Invalid sort for this view": `Run \`${BIN} schema\` for each view's columns.`,
 };
@@ -97,7 +103,7 @@ export function toCliError(e: unknown): CliError {
   if (e instanceof CliError) return e;
   const message = e instanceof Error ? e.message : String(e);
   const code = EXACT.get(message);
-  if (code !== undefined) return new CliError(code, message, USAGE_HINTS[message]);
+  if (code !== undefined) return new CliError(code, message, MESSAGE_HINTS[message]);
   if (/^These \w+ were saved by a newer version of the app/.test(message)) return new CliError("DATA_NEWER", message);
   return new CliError("INTERNAL", message || "Unexpected error");
 }

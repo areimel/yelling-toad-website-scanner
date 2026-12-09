@@ -7,6 +7,7 @@ import { dispatch } from "./commands";
 import { createContext, type CliIo } from "./context";
 import { CliError, toCliError } from "./errors";
 import { createEmitter, resolveOutputMode } from "./output/emit";
+import { safeText } from "./output/safeText";
 import { CLI_VERSION } from "./version";
 
 /** The real process as a CliIo. Creates nothing until used (the prompt opens readline only when asked). */
@@ -48,7 +49,9 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
   }
   const ctx = createContext(parsed.global, io);
   if (parsed.global.version) {
-    ctx.out.text(CLI_VERSION);
+    // An explicit --json asks for JSON; JSON only because stdout is piped keeps the bare version.
+    if (ctx.flags.json) ctx.out.result({ version: CLI_VERSION }, () => "");
+    else ctx.out.text(CLI_VERSION);
     return 0;
   }
   try {
@@ -56,7 +59,7 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
   } catch (e) {
     const err = toCliError(e);
     if (err.code === "INTERNAL" && !(e instanceof CliError) && ctx.mode.verbose && e instanceof Error && e.stack) {
-      ctx.out.warn(e.stack);
+      ctx.out.warn(e.stack.split("\n").map(safeText).join("\n"));
     }
     ctx.out.error(err);
     return err.exitCode;

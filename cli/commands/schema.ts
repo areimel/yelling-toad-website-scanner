@@ -8,7 +8,7 @@ import { crawlStatusLabel } from "../../shared/crawl/labels";
 import { CRAWL_MODES, CRAWL_STATUSES, RESUMABLE } from "../../shared/crawl/status";
 import { VIEWS, filterLabel, filtersOfView, isPredicateId } from "../../shared/crawl/views";
 import { isFinal } from "../../electron/features/crawl/crawlManagerCore";
-import { COMMAND_NAMES, GLOBAL_FLAGS, commandDef, type FlagDef } from "../commandTable";
+import { COMMAND_NAMES, GLOBAL_FLAGS, commandDef, type CommandName, type FlagDef } from "../commandTable";
 import type { Context } from "../context";
 import { ERROR_CODES, ERROR_CODE_IDS, EXIT_CODES } from "../errors";
 import type { ParsedCommand } from "../args";
@@ -28,19 +28,24 @@ const flagJson = (f: FlagDef) => ({
   description: f.description,
 });
 
+/** One command as `schema` and `help --json` print it. */
+export function commandSchema(name: CommandName) {
+  const d = commandDef(name);
+  return {
+    name, summary: d.summary, ...(d.description ? { description: d.description } : {}), writes: d.writes,
+    positionals: d.positionals, flags: d.flags.map(flagJson), examples: d.examples,
+  };
+}
+
+export const globalFlagsSchema = () => GLOBAL_FLAGS.map(flagJson);
+
 export function buildSchema() {
   return {
     schemaVersion: SCHEMA_VERSION,
     name: brand.packageName,
     version: CLI_VERSION,
-    commands: COMMAND_NAMES.map((name) => {
-      const d = commandDef(name);
-      return {
-        name, summary: d.summary, ...(d.description ? { description: d.description } : {}), writes: d.writes,
-        positionals: d.positionals, flags: d.flags.map(flagJson), examples: d.examples,
-      };
-    }),
-    globalFlags: GLOBAL_FLAGS.map(flagJson),
+    commands: COMMAND_NAMES.map(commandSchema),
+    globalFlags: globalFlagsSchema(),
     views: VIEWS.map((v) => ({
       id: v.id, label: v.label,
       columns: v.columns.map((c) => ({ id: c, label: COLUMNS[c].label, type: COLUMNS[c].type })),

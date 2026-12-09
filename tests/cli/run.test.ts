@@ -14,6 +14,37 @@ describe("run", () => {
     expect(stdout.text).toBe(`${pkgVersion()}\n`);
   });
 
+  it("an explicit --json prints --version as JSON; JSON only because of a pipe keeps the bare version", async () => {
+    const t = testIo();
+    expect(await run(["--version", "--json"], t.io)).toBe(0);
+    expect(JSON.parse(t.stdout.text)).toEqual({ version: pkgVersion() });
+    const piped = testIo();
+    await run(["--version"], piped.io);
+    expect(piped.stdout.text).toBe(`${pkgVersion()}\n`);
+  });
+
+  it("an explicit --json prints help as the schema's command structure; piped alone it stays text", async () => {
+    const all = testIo();
+    expect(await run(["help", "--json"], all.io)).toBe(0);
+    const doc = JSON.parse(all.stdout.text);
+    expect(doc.commands.map((c: { name: string }) => c.name)).toEqual(COMMAND_NAMES);
+    expect(doc.globalFlags.length).toBeGreaterThan(0);
+    const schema = testIo();
+    await run(["schema"], schema.io);
+    expect(doc.commands).toEqual(JSON.parse(schema.stdout.text).commands);
+    const one = testIo();
+    expect(await run(["help", "crawl", "--json"], one.io)).toBe(0);
+    const oneDoc = JSON.parse(one.stdout.text);
+    expect(oneDoc.commands).toHaveLength(1);
+    expect(oneDoc.commands[0]).toEqual(doc.commands.find((c: { name: string }) => c.name === "crawl"));
+    const viaFlag = testIo();
+    await run(["crawl", "--help", "--json"], viaFlag.io);
+    expect(JSON.parse(viaFlag.stdout.text).commands[0].name).toBe("crawl");
+    const piped = testIo();
+    await run(["help"], piped.io);
+    expect(piped.stdout.text).toContain("Usage:");
+  });
+
   it("help lists every command, as text even when piped; help <command> shows its flags", async () => {
     const t = testIo();
     expect(await run(["help"], t.io)).toBe(0);

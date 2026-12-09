@@ -3,6 +3,7 @@
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { build } from "esbuild";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -87,8 +88,62 @@ describe("crawl process", () => {
     expect(again.code, again.stderr).toBe(0);
     const ev = events(again);
     expect(ev[0]).toMatchObject({ event: "started", resumed: true });
+    expect(ev[0].config.concurrency).toBe(1);        // the saved settings, not the defaults
     expect(ev.at(-1)).toMatchObject({ event: "finished", status: "done" });
     expect(records(dir)[0].status).toBe("done");
+  }, 60_000);
+
+  it("two crawls started at once: exactly one runs (0), the other exits 4, and the list keeps one done record", async () => {
+    for (let i = 0; i < 5; i++) {
+      const dir = profile();
+      const args = ["crawl", `${slow.url}/`, "--max-urls", "3", "--data-dir", dir];
+      const a = start(args);
+      const b = start(args);
+      const [ra, rb] = await Promise.all([a.done, b.done]);
+      const codes = [ra.code, rb.code].sort();
+      expect(codes, `run ${i}: ${ra.stderr}${rb.stderr}`).toEqual([0, 4]);
+      const loser = ra.code === 4 ? ra : rb;
+      expect(loser.stderr).toContain("ALREADY_RUNNING");
+      const recs = records(dir);
+      expect(recs, `run ${i}`).toHaveLength(1);
+      expect(recs[0].status).toBe("done");
+      expect(existsSync(join(dir, "crawls", `${recs[0].id}.db`))).toBe(true);
+      expect(existsSync(join(dir, "crawl.lock"))).toBe(false);
+    }
+  }, 120_000);
+
+  it("a crawl killed with SIGKILL reads interrupted in list, and resume finishes it over the stale lock", async () => {
+    const dir = profile();
+    const p = start(["crawl", `${slow.url}/`, "--concurrency", "1", "--data-dir", dir]);
+    await waitFor(() => p.out().includes('"event":"progress"'));
+    p.child.kill("SIGKILL");
+    await p.done;
+    expect(existsSync(join(dir, "crawl.lock"))).toBe(true);        // left behind, its pid is dead
+    const listed = await cli(["list", "--data-dir", dir]);
+    const [row] = (JSON.parse(listed.stdout) as { crawls: { id: string; status: string }[] }).crawls;
+    expect(row.status).toBe("interrupted");
+    const again = await cli(["resume", row.id, "--data-dir", dir]);
+    expect(again.code, again.stderr).toBe(0);
+    expect(events(again).at(-1)).toMatchObject({ event: "finished", status: "done" });
+    expect(records(dir)[0].status).toBe("done");
+    expect(existsSync(join(dir, "crawl.lock"))).toBe(false);
+  }, 60_000);
+
+  it("resume with no saved config in the crawl file fails DATA_DAMAGED (5) and leaves the record as it was", async () => {
+    const dir = profile();
+    const p = start(["crawl", `${slow.url}/`, "--concurrency", "1", "--data-dir", dir]);
+    await waitFor(() => p.out().includes('"status":"running"') && p.out().includes('"event":"progress"'));
+    p.child.kill("SIGINT");
+    await p.done;
+    const [rec] = records(dir);
+    const db = new DatabaseSync(join(dir, "crawls", `${rec.id}.db`));
+    db.exec("DELETE FROM meta WHERE key = 'config'");
+    db.close();
+    const r = await cli(["resume", rec.id, "--data-dir", dir]);
+    expect(r.code).toBe(5);
+    expect(JSON.parse(r.stderr.trim().split("\n").at(-1)!).error.code).toBe("DATA_DAMAGED");
+    expect(records(dir)[0].status).toBe("paused");
+    expect(existsSync(join(dir, "crawl.lock"))).toBe(false);
   }, 60_000);
 
   it("a bad address exits 2 with a JSON error and leaves no record", async () => {

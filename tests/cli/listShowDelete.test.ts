@@ -82,8 +82,12 @@ describe("show", () => {
     expect(r.meta.config.concurrency).toBeGreaterThan(0);
     expect(r.totals.discovered).toBe(25);
     expect(r.views.internal).toBeGreaterThan(0);
-    expect(r.issues.error + r.issues.warning + r.issues.notice).toBeGreaterThan(0);
-    expect(r.issues.distinct).toBeGreaterThan(0);
+    expect(r.issueCounts).toEqual({ error: r.totals.errors, warning: r.totals.warnings, notice: r.totals.notices });
+    expect(r.issueCounts.error + r.issueCounts.warning + r.issueCounts.notice).toBeGreaterThan(0);
+    expect(r.distinctIssues).toBeGreaterThan(0);
+    expect(r).toMatchObject({ status: "done", storedStatus: "done" });
+    expect(r).not.toHaveProperty("displayStatus");
+    expect(r).not.toHaveProperty("issues");
   });
 
   it("by prefix and by latest", async () => {
@@ -119,7 +123,7 @@ describe("show", () => {
 
   it("a stale running meta shows interrupted", async () => {
     const s = makeDataDir({ crawls: [{ status: "running", finishedAt: null }] });
-    expect(json((await cli(s.dataDir, ["show", "latest"])).out).displayStatus).toBe("interrupted");
+    expect(json((await cli(s.dataDir, ["show", "latest"])).out)).toMatchObject({ status: "interrupted", storedStatus: "running" });
   });
 });
 
@@ -162,14 +166,37 @@ describe("delete", () => {
     expect(existsSync(d.paths[0])).toBe(true);
   });
 
-  it("is refused for the crawl in a live crawl.lock but not for another", async () => {
+  it("is refused while ANY crawl.lock is live (its record patches would interleave with the list rewrite)", async () => {
     const d = makeDataDir({ crawls: [{}, {}] });
     lock(d.dataDir, CRAWL_LOCK, d.ids[0]);
-    const r = await cli(d.dataDir, ["delete", d.ids[0], "--yes"]);
-    expect(r.code).toBe(4);
-    expect(json(r.err).error.code).toBe("ALREADY_RUNNING");
+    for (const i of [0, 1]) {
+      const r = await cli(d.dataDir, ["delete", d.ids[i], "--yes"]);
+      expect(r.code).toBe(4);
+      expect(json(r.err).error.code).toBe("ALREADY_RUNNING");
+      expect(json(r.err).error.message).toMatch(/crawl is running.*after/i);
+      expect(existsSync(d.paths[i])).toBe(true);
+    }
+    expect(json((await cli(d.dataDir, ["list"])).out).crawls).toHaveLength(2);
+  });
+
+  it("checks the locks again after the prompt: a crawl that started while it waited stops the delete", async () => {
+    const d = makeDataDir({ crawls: [{}] });
+    const t = testIo({ tty: true, env: { NO_COLOR: "1" } });
+    t.io.prompt = async () => { lock(d.dataDir, CRAWL_LOCK, "0123456789abcdef"); return "y"; };
+    const code = await run(["delete", d.ids[0], "--data-dir", d.dataDir], t.io);
+    expect(code).toBe(4);
+    expect(t.stderr.text).toContain("A crawl is running");
     expect(existsSync(d.paths[0])).toBe(true);
-    expect((await cli(d.dataDir, ["delete", d.ids[1], "--yes"])).code).toBe(0);
+    const t2 = testIo({ tty: true, env: { NO_COLOR: "1" } });
+    t2.io.prompt = async () => { lock(d.dataDir, APP_LOCK, null); return "y"; };
+    expect(await run(["delete", d.ids[0], "--data-dir", d.dataDir], t2.io)).toBe(4);
+    expect(existsSync(d.paths[0])).toBe(true);
+  });
+
+  it("takes crawl.lock while it deletes and releases it after", async () => {
+    const d = makeDataDir({ crawls: [{}] });
+    expect((await cli(d.dataDir, ["delete", d.ids[0], "--yes"])).code).toBe(0);
+    expect(existsSync(join(d.dataDir, CRAWL_LOCK))).toBe(false);
   });
 
   it("an unknown id is exit 3; a record without a file still deletes", async () => {

@@ -11,13 +11,14 @@ import { asError, startCrawlSession, type CrawlSession, type SessionEnd, type Sp
 import type { RenderRequest, StartMessage } from "../shared/crawl/protocol";
 import type { CrawlConfig, CrawlMode, CrawlStatus, Severity } from "../shared/crawl/types";
 import type { Context } from "./context";
+import { abortableDb } from "./abortableDb";
 import { withCrawl } from "./crawlAccess";
 import { createReporter, type Reporter } from "./crawlReporter";
 import {
-  failOnExceeded, failureError, finishedEvent, interruptedLine, issueCounts, nextLine, notStartedError, pausedLine, resultLine,
-  signalAction, type RunSummary,
+  EXPORT_INTERRUPTED, NOT_STARTED_INTERRUPTED, failOnExceeded, failureError, finishedEvent, interruptedLine, isInterruptedStart, issueCounts,
+  nextLine, notStartedError, pausedLine, resultLine, signalAction, type RunSummary,
 } from "./crawlRunnerCore";
-import { ERROR_CODES } from "./errors";
+import { ERROR_CODES, toCliError } from "./errors";
 import { NO_SANDBOX_ENV, resolveElectron, startRenderHost, type RenderHost, type StartRenderHostOptions } from "./renderClient";
 
 export interface RunSpec {
@@ -27,7 +28,10 @@ export interface RunSpec {
   resume: boolean;
   config: CrawlConfig;
   failOn?: Severity | undefined;
-  /** After a done or stopped crawl, on its read-only connection (`--export`). Its error is reported after the result. */
+  /**
+   * After a done or stopped crawl, on its read-only connection (`--export`). Its error is reported after the result. The
+   * connection stops yielding rows once a signal arrives (the export then fails and cleans up after itself).
+   */
   after?: ((db: DatabaseSync) => Promise<{ file: string | null; rows: number } | null>) | undefined;
   /** The result line goes to stderr when stdout carries the export (`--export -`). */
   resultOnStderr?: boolean;
@@ -46,7 +50,7 @@ export interface RunDeps {
   signals?: SignalTarget;
   workerPath?: string;
   /** Totals and the `after` callback, read from the crawl file once the worker has exited. */
-  readSummary?: (ctx: Context, spec: RunSpec) => Promise<{ summary: RunSummary; exported: { file: string | null; rows: number } | null; exportError: Error | null }>;
+  readSummary?: (ctx: Context, spec: RunSpec, signal: AbortSignal) => Promise<{ summary: RunSummary; exported: { file: string | null; rows: number } | null; exportError: Error | null }>;
 }
 
 type HostOptions = Omit<StartRenderHostOptions, "electronPath" | "appPath">;
@@ -57,13 +61,13 @@ const spawnQuietWorker: SpawnWorker = (path, opts) =>
 
 const SIGNALS = ["SIGINT", "SIGTERM"] as const;
 
-export async function readCrawlSummary(ctx: Context, spec: RunSpec, withAfter: boolean) {
+export async function readCrawlSummary(ctx: Context, spec: RunSpec, withAfter: boolean, signal: AbortSignal) {
   return withCrawl(ctx, spec.record.id, async ({ db }) => {
     const totals = queryOverview(db).totals;
     let exported: { file: string | null; rows: number } | null = null;
     let exportError: Error | null = null;
     if (withAfter && spec.after) {
-      try { exported = await spec.after(db); } catch (e) { exportError = asError(e); }
+      try { exported = await spec.after(abortableDb(db, signal)); } catch (e) { exportError = asError(e); }
     }
     return { summary: { totals, issues: issueCounts(totals) }, exported, exportError };
   });
@@ -90,9 +94,15 @@ export async function runCrawl(ctx: Context, spec: RunSpec, deps: RunDeps = {}):
   let host: RenderHost | null = null;
   let session: CrawlSession | null = null;
   let signals = 0;
-  // The first signal pauses, a later one kills. A signal that arrives while the host or worker is still starting waits for the session.
+  const abort = new AbortController();
+  // The first signal pauses, a later one kills. A signal that arrives while the host or worker is still starting waits for
+  // the session. Once the session has ended there is nothing to pause: a signal then aborts what is left (the export).
   const applySignal = (): void => {
     if (session === null) return;
+    if ((session as CrawlSession).isEnded()) {
+      abort.abort();
+      return;
+    }
     if (signalAction(signals) === "pause") {
       reporter.notice("Pausing... press Ctrl+C again to stop at once.");
       void session.signal("pause");
@@ -152,6 +162,11 @@ export async function runCrawl(ctx: Context, spec: RunSpec, deps: RunDeps = {}):
       s = await startUp();
     } catch (e) {
       spec.onNotStarted();
+      if (signals > 0 && isInterruptedStart(toCliError(e), true)) {
+        reporter.stop();
+        ctx.out.info(NOT_STARTED_INTERRUPTED);
+        return ERROR_CODES.INTERRUPTED.exit;
+      }
       throw e;
     }
     reporter.started({ crawlId: record.id, url: record.startUrl, mode: record.mode, file: spec.file, config: spec.config, resumed: spec.resume });
@@ -159,7 +174,7 @@ export async function runCrawl(ctx: Context, spec: RunSpec, deps: RunDeps = {}):
     await (host as RenderHost | null)?.close();
     host = null;
     reporter.stop();
-    return await finish(ctx, spec, end, signals > 0, deps);
+    return await finish(ctx, spec, end, signals > 0, deps, abort.signal);
   } finally {
     for (const sig of SIGNALS) target.off(sig, onSignal);
     reporter.stop();
@@ -169,14 +184,14 @@ export async function runCrawl(ctx: Context, spec: RunSpec, deps: RunDeps = {}):
   }
 }
 
-async function finish(ctx: Context, spec: RunSpec, end: SessionEnd, signalled: boolean, deps: RunDeps): Promise<number> {
+async function finish(ctx: Context, spec: RunSpec, end: SessionEnd, signalled: boolean, deps: RunDeps, abort: AbortSignal): Promise<number> {
   const { record } = spec;
   if (end.status === "failed") throw failureError(end.error);
   const resting = end.status === "paused" || end.status === "interrupted";
   const withAfter = !resting;
   const read = deps.readSummary
-    ? await deps.readSummary(ctx, spec)
-    : await readCrawlSummary(ctx, spec, withAfter);
+    ? await deps.readSummary(ctx, spec, abort)
+    : await readCrawlSummary(ctx, spec, withAfter, abort);
   ctx.out.event(finishedEvent({
     status: end.status, crawlId: record.id, file: spec.file, durationMs: end.elapsedMs, summary: read.summary, exported: read.exported,
   }));
@@ -193,7 +208,13 @@ async function finish(ctx: Context, spec: RunSpec, end: SessionEnd, signalled: b
     ctx.out.text(result);
     if (!ctx.mode.quiet) ctx.out.text(ctx.out.ansi.dim(nextLine(record.id)));
   }
-  if (read.exportError !== null) throw read.exportError;
+  if (read.exportError !== null) {
+    if (abort.aborted) {
+      ctx.out.info(EXPORT_INTERRUPTED);
+      return ERROR_CODES.INTERRUPTED.exit;
+    }
+    throw read.exportError;
+  }
   if (failOnExceeded(spec.failOn, read.summary.issues)) {
     ctx.out.info(`--fail-on ${spec.failOn}: the crawl found ${spec.failOn} issues or worse.`);
     return ERROR_CODES.FAIL_ON.exit;

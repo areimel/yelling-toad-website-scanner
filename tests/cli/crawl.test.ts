@@ -37,7 +37,7 @@ describe("events and lines", () => {
   });
   it("finished lists status, totals and issue counts; export only when given", () => {
     const e = finishedEvent({ status: "done", crawlId: "c", file: "/f", durationMs: 5, summary });
-    expect(e).toEqual({ event: "finished", status: "done", crawlId: "c", file: "/f", durationMs: 5, totals, issues: { error: 1, warning: 2, notice: 3 } });
+    expect(e).toEqual({ event: "finished", status: "done", crawlId: "c", file: "/f", durationMs: 5, totals, issueCounts: { error: 1, warning: 2, notice: 3 } });
     expect(finishedEvent({ status: "done", crawlId: "c", file: "/f", durationMs: 5, summary, exported: { file: "/o.csv", rows: 3 } })).toMatchObject({ export: { file: "/o.csv", rows: 3 } });
   });
   it("result and next lines", () => {
@@ -70,14 +70,17 @@ describe("routing and signals", () => {
     expect(failureError(null)).toMatchObject({ code: "CRAWL_FAILED", message: "The crawl failed" });
     expect(failureError("This crawl's data is damaged").code).toBe("DATA_DAMAGED");
     expect(notStartedError("This crawl's data is damaged", new Error("x")).code).toBe("DATA_DAMAGED");
-    expect(notStartedError(null, new Error("The crawl engine did not start in time. Try again.")).code).toBe("INTERNAL");
+    expect(notStartedError(null, new Error("The crawl engine did not start in time. Try again.")).code).toBe("CRAWL_FAILED");
+    // crawled or worker text never carries terminal escapes into a message
+    expect(failureError("bad \u001b[31mred\u001b[0m").message).not.toContain("\u001b");
+    expect(notStartedError("x \u001b]0;t\u0007y", new Error("z")).message).not.toMatch(/[\u0000-\u001f]/);
   });
 });
 
 describe("export flag checks", () => {
   const given = (...n: string[]) => new Set(n);
   it("refuses --export - in json mode and --view/--format without --export", () => {
-    expect(exportFlagError({ export: "-", given: given("export"), json: true })).toMatch(/cannot be used with JSON/);
+    expect(exportFlagError({ export: "-", given: given("export"), json: true })).toMatch(/cannot be used with JSON.*--no-json/);
     expect(exportFlagError({ export: "-", given: given("export"), json: false })).toBeNull();
     expect(exportFlagError({ export: "a.csv", given: given("export"), json: true })).toBeNull();
     expect(exportFlagError({ export: undefined, given: given("view"), json: false })).toMatch(/only apply with --export/);
@@ -98,6 +101,7 @@ describe("command refusals (no worker is started)", () => {
     const { io, stderr } = testIo();
     expect(await run(["crawl", "https://x.test", "--export", "-", "--data-dir", dir], io)).toBe(2);
     expect(stderr.text).toContain("cannot be used with JSON");
+    expect(stderr.text).toContain("--no-json");
   });
   it("resume refuses config flags, an unknown id, and a done crawl", async () => {
     const dir = tempDir();
@@ -130,6 +134,24 @@ describe("writeGuard", () => {
     lock.release();
     fixStaleRecords(ctx);
     expect(ctx.records.get(rec.id)?.status).toBe("interrupted");
+  });
+  it("fixStaleRecords with the caller's own lock id still fixes other stale records, but not another crawl's lock", () => {
+    const ctx = ctxOf();
+    const mk = (name: string) => ctx.records.create({ name, startUrl: `https://${name}.test/`, mode: "raw", status: "running", urlCount: 0, issueCount: 0, startedAt: 1, finishedAt: null });
+    const stale = mk("stale");
+    const mine = "0123456789abcdef";
+    const lock = takeCrawlLock(ctx, mine);
+    fixStaleRecords(ctx, "fedcba9876543210");        // someone else's crawl is the live one
+    expect(ctx.records.get(stale.id)?.status).toBe("running");
+    fixStaleRecords(ctx, mine);                       // the live lock is ours: the others are stale
+    expect(ctx.records.get(stale.id)?.status).toBe("interrupted");
+    lock.release();
+  });
+  it("records.create takes the id it is given (lock first, then the record)", () => {
+    const ctx = ctxOf();
+    const r = ctx.records.create({ name: "a", startUrl: "https://a.test/", mode: "raw", status: "running", urlCount: 0, issueCount: 0, startedAt: 1, finishedAt: null }, { id: "0123456789abcdef" });
+    expect(r.id).toBe("0123456789abcdef");
+    expect(ctx.records.get("0123456789abcdef")?.name).toBe("a");
   });
   it("a damaged crawl list is left for the command", () => {
     const ctx = ctxOf();

@@ -2,6 +2,7 @@
 // stderr, so `yelling-toad ... | jq` always gets clean JSON on stdout.
 import type { CliError } from "../errors";
 import { createAnsi, type Ansi } from "./ansi";
+import { safeText } from "./safeText";
 
 /** The minimum of a stream the CLI writes to (process.stdout / process.stderr, or a test's capture). */
 export interface OutStream {
@@ -57,7 +58,7 @@ export interface Emitter {
   text(s: string): void;
   /** One NDJSON line on stdout, json mode only (crawl and resume events: started, progress, status, log, finished). */
   event(obj: Record<string, unknown>): void;
-  /** A line for people on stderr; human mode only, not with --quiet. */
+  /** A line for people on stderr; human mode only, not with --quiet. Not cleaned (callers may colour it): clean any crawled or typed text with safeText first. */
   info(line: string): void;
   /** A warning on stderr in either mode: `warning: …`, or `{"warning":{"message"}}` in json mode. */
   warn(line: string): void;
@@ -102,8 +103,9 @@ export function createEmitter(stdout: OutStream, stderr: OutStream, mode: Output
         stderr.write(`${JSON.stringify({ error: { code: e.code, message: e.message, ...(e.hint ? { hint: e.hint } : {}) } })}\n`);
         return;
       }
-      stderr.write(line(`${ansiErr.red("error:")} ${e.message}`));
-      if (e.hint) stderr.write(line(ansiErr.dim(`hint: ${e.hint}`)));
+      // Messages quote user input and worker text: cleaned here (json mode needs nothing, JSON.stringify escapes).
+      stderr.write(line(`${ansiErr.red("error:")} ${safeText(e.message)}`));
+      if (e.hint) stderr.write(line(ansiErr.dim(`hint: ${safeText(e.hint)}`)));
     },
     async raw(chunk) {
       if (stdout.write(chunk) || !stdout.once) return;

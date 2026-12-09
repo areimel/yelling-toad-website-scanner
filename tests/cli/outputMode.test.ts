@@ -68,6 +68,17 @@ describe("emitter", () => {
     expect(q.err.text).toBe("");
   });
 
+  it("human errors clean the message and the hint; json errors keep them whole (JSON.stringify escapes)", () => {
+    const evil = new CliError("USAGE", "No URL 'a\u001b[31mb\u001b]0;x\u0007' here", "try\u001b[2Jthis\nnow");
+    const h = make(false);
+    h.e.error(evil);
+    expect(h.err.text).not.toMatch(/[\u0000-\u0008\u000b-\u001f]/);
+    expect(h.err.text).toContain("No URL 'a [31mb ]0;x ' here");
+    const j = make(true);
+    j.e.error(evil);
+    expect(JSON.parse(j.err.text).error.message).toBe("No URL 'a\u001b[31mb\u001b]0;x\u0007' here");
+  });
+
   it("text() prints in both modes", () => {
     for (const json of [true, false]) {
       const { e, out } = make(json);

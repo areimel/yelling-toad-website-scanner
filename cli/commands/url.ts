@@ -9,10 +9,11 @@ import { ISSUE_BY_ID } from "../../shared/crawl/issues";
 import { EMPTY, FETCH_ERROR_TEXT, INDEX_REASON_TEXT, KIND_LABEL, LINK_TYPE_TEXT, yesNo } from "../../shared/crawl/labels";
 import type { LinkKind, LinksPage, UrlDetail } from "../../shared/crawl/types";
 import { formatBytes, formatCount } from "../../shared/format";
-import { brand } from "../../shared/brand";
 import type { ParsedCommand } from "../args";
+import { BIN } from "../bin";
 import type { Context } from "../context";
 import { withCrawl } from "../crawlAccess";
+import { shortId } from "../crawlIds";
 import { CliError } from "../errors";
 import type { Ansi } from "../output/ansi";
 import { safeText } from "../output/safeText";
@@ -101,7 +102,7 @@ export async function url(ctx: Context, args: ParsedCommand<"url">): Promise<num
     const detail = urlId === null ? null : queryUrl(db, urlId);
     if (detail === null) {
       throw new CliError("NOT_FOUND", `No URL '${safeText(input)}' in this crawl`,
-        `Search for it: ${brand.packageName} rows ${record.id.slice(0, 8)} --view url --search <text>`);
+        `Search for it: ${BIN} rows ${shortId(record.id)} --view url --search <text>`);
     }
     const links = flag ? queryLinks(db, { urlId: detail.id, ...LINKS_QUERY[flag], offset: 0, limit: LINKS_LIMIT }) : undefined;
     if (flag === "inlinks" && record.status !== "done" && record.status !== "stopped") {

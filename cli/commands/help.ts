@@ -1,13 +1,16 @@
 // `help [command]`, `--help`, `<command> --help` and a bare `yelling-toad`: text built from the command table.
-// Always text on stdout, also when piped (help is read by people; agents use `schema`).
+// Text on stdout, also when piped (people pipe help into a pager). With an explicit `--json` it is the structure
+// `schema` prints: `{ name, version, commands: [...], globalFlags }` for `help`, `{ name, version, commands: [the one] }`
+// for `help <command>`.
 import { brand } from "../../shared/brand";
+import { BIN } from "../bin";
 import { COMMAND_NAMES, GLOBAL_FLAGS, commandDef, isCommandName, type CommandName, type FlagDef } from "../commandTable";
 import type { Context } from "../context";
 import { CliError } from "../errors";
 import type { ParsedCommand } from "../args";
 import { CLI_VERSION } from "../version";
+import { commandSchema, globalFlagsSchema } from "./schema";
 
-const BIN = brand.packageName;
 
 /** `<url>` / `[command]` for a command's positionals. */
 const positionalsText = (name: CommandName): string =>
@@ -73,6 +76,15 @@ export async function help(ctx: Context, args: ParsedCommand<"help">): Promise<n
   const topic = args.positionals.command;
   if (topic !== undefined && !isCommandName(topic)) {
     throw new CliError("USAGE", `Unknown command '${topic}'`, `The commands are: ${COMMAND_NAMES.join(", ")}.`);
+  }
+  if (ctx.flags.json) {
+    const doc = {
+      name: BIN, version: CLI_VERSION,
+      commands: (topic === undefined ? COMMAND_NAMES : [topic]).map(commandSchema),
+      ...(topic === undefined ? { globalFlags: globalFlagsSchema() } : {}),
+    };
+    ctx.out.result(doc, () => "");
+    return 0;
   }
   ctx.out.text(topic === undefined ? generalHelp() : commandHelp(topic));
   return 0;

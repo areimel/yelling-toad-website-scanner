@@ -4,19 +4,17 @@
 // (csvCore's formula guard applies to CSV only); json is one array of objects keyed by column id; jsonl is one object
 // per line. `-o -` (the default) writes to stdout through ctx.out.raw and prints nothing else there (the count goes
 // to stderr); a file is written to `<file>.<hex>.tmp` (exclusive create) and renamed over the target, for every
-// format, and the temp file is removed on failure. One helper (writeAtomic) does that for all three formats, so
+// format, and the temp file is removed on failure. csvWrite's writeFileAtomic does that for all three formats, so
 // writeCsvFile is not used: it is csv-only and hides the reason a write failed. There is no --force: an explicitly
 // named file is overwritten. A relative path is taken from ctx.io.cwd; the folder must exist.
 //
 // `exportRows` is also what `crawl --export` runs after a crawl ends.
 // JSON result (a file): { crawlId, view, filter, format, file (absolute), rows, partial? }.
-import { randomBytes } from "node:crypto";
-import { open, rename, rm } from "node:fs/promises";
 import { resolve } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { iterateRows } from "../../electron/features/crawl/crawlQuery";
-import { writeCsv, type CsvSink } from "../../electron/features/crawl/csvWrite";
-import { formatCount } from "../../shared/format";
+import { CHUNK_ROWS, writeCsv, writeFileAtomic, type CsvSink } from "../../electron/features/crawl/csvWrite";
+import { plural } from "../output/plural";
 import type { ColumnId } from "../../shared/crawl/columns";
 import type { Cell } from "../../shared/crawl/types";
 import { viewById } from "../../shared/crawl/views";
@@ -28,8 +26,6 @@ import { PARTIAL_NOTE, isPartial, resolveViewQuery, withViewHint, type ViewQuery
 
 export type ExportFormat = "csv" | "json" | "jsonl";
 export type { ViewQuery as ExportRowsQuery } from "../rowsView";
-
-const CHUNK_ROWS = 2000;
 
 /** The rows as JSON text in chunks of 2000 rows: one array (`[`, rows joined by `,\n`, `]`), or one object per line. */
 async function writeJson(write: CsvSink, ids: readonly ColumnId[], rows: Iterable<Cell[]>, lines: boolean): Promise<number> {
@@ -58,25 +54,6 @@ function fileError(e: unknown, target: string): unknown {
   return new CliError("INTERNAL", `Could not write ${target}: ${e instanceof Error ? e.message.replace(/^E\w+: /, "").replace(/, \w+ '.*$/, "") : code}`, "Check that the folder exists and is writable.");
 }
 
-/** Runs `body` against `${target}.<hex>.tmp`, then renames it over `target`; the temp file never outlives a failure. */
-async function writeAtomic(target: string, body: (sink: CsvSink) => Promise<number>): Promise<number> {
-  const temp = `${target}.${randomBytes(4).toString("hex")}.tmp`;
-  try {
-    const fh = await open(temp, "wx");
-    let count: number;
-    try {
-      count = await body(async (chunk) => { await fh.write(chunk); });
-    } finally {
-      await fh.close();
-    }
-    await rename(temp, target);
-    return count;
-  } catch (e) {
-    await rm(temp, { force: true }).catch(() => undefined);
-    throw fileError(e, target);
-  }
-}
-
 /**
  * Writes every row of the query to `output` (`-` is stdout, else a path from ctx.io.cwd) in `format`. Returns the
  * number of data rows and the absolute path (null for stdout). Throws USAGE (with the valid filters and sorts) for a
@@ -91,7 +68,7 @@ export async function exportRows(
     format === "csv" ? writeCsv(sink, header, rows) : writeJson(sink, ids, rows, format === "jsonl");
   if (output === "-") return { rows: await body((chunk) => ctx.out.raw(chunk)), file: null };
   const file = resolve(ctx.io.cwd, output);
-  return { rows: await writeAtomic(file, body), file };
+  return { rows: await writeFileAtomic(file, body).catch((e: unknown) => { throw fileError(e, file); }), file };
 }
 
 export async function exportCmd(ctx: Context, args: ParsedCommand<"export">): Promise<number> {
@@ -101,7 +78,7 @@ export async function exportCmd(ctx: Context, args: ParsedCommand<"export">): Pr
     const partial = isPartial(ctx, record);
     if (partial) ctx.out.info(PARTIAL_NOTE);
     const r = await exportRows(ctx, db, q, f.format, f.output);
-    const count = `${formatCount(r.rows)} ${r.rows === 1 ? "row" : "rows"}`;
+    const count = plural(r.rows, "row");
     if (r.file === null) {
       ctx.out.info(`Exported ${count} to stdout`);
       return 0;

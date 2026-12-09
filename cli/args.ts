@@ -1,6 +1,6 @@
 // Argument parsing over the command table (node:util parseArgs), and crawl id resolution. Pure, tested.
+import { BIN } from "./bin";
 import { parseArgs } from "node:util";
-import { brand } from "../shared/brand";
 import type { Crawl } from "../shared/collections/crawls";
 import {
   COMMAND_NAMES, CONFIG_FLAGS, GLOBAL_FLAGS, commandDef, isCommandName,
@@ -8,7 +8,7 @@ import {
 } from "./commandTable";
 import { CliError } from "./errors";
 
-const BIN = brand.packageName;
+
 
 /** One command's arguments, typed from its table entry: `args.flags["max-urls"]`, `args.positionals.url`. */
 export interface ParsedCommand<N extends CommandName = CommandName> {

@@ -14,8 +14,11 @@ export interface Records {
   /** Every record, in file order (the app's order). */
   list(): Crawl[];
   get(id: string): Crawl | undefined;
-  /** Heals `fields` with the crawls spec; throws "Invalid crawls record" for unusable fields. */
-  create(fields: CrawlFields): Crawl;
+  /**
+   * Heals `fields` with the crawls spec; throws "Invalid crawls record" for unusable fields. `opts.id` is the id to
+   * use (a crawl picks its id first, takes crawl.lock with it, and only then creates the record).
+   */
+  create(fields: CrawlFields, opts?: { id?: string }): Crawl;
   /** Merges and heals; throws "Not found" (NOT_FOUND through toCliError) for an unknown id. */
   update(id: string, patch: Partial<CrawlFields>, opts?: { keepUpdatedAt?: boolean }): Crawl;
   /** Throws "Not found" for an unknown id. */
@@ -52,7 +55,7 @@ export function createRecords(dataDir: string, o: RecordsOptions = {}): Records 
    * A fresh collection over the file as it is now. A damaged file is refused unless `repair`: only create may move
    * it aside and start a new list (as the app does); update and remove could not find their id in it anyway.
    */
-  function open(repair: boolean): Collection<CrawlFields> {
+  function open(repair: boolean, id?: string): Collection<CrawlFields> {
     const read = readJsonFileIn(dataDir, RECORDS_FILE);
     const state = classifyRecordsFile(read);
     if (state === "newer") throw newer();
@@ -68,7 +71,7 @@ export function createRecords(dataDir: string, o: RecordsOptions = {}): Records 
         o.warn?.(`${RECORDS_FILE} could not be read and was moved aside to ${to}`);
       },
       ...(o.now ? { now: o.now } : {}),
-      ...(o.newId ? { newId: o.newId } : {}),
+      ...(id !== undefined ? { newId: () => id } : o.newId ? { newId: o.newId } : {}),
     };
     return createCollection(crawls, io);
   }
@@ -76,7 +79,7 @@ export function createRecords(dataDir: string, o: RecordsOptions = {}): Records 
   return {
     list: () => open(false).list(),
     get: (id) => open(false).get(id),
-    create: (fields) => open(true).create(fields),
+    create: (fields, opts) => open(true, opts?.id).create(fields),
     update: (id, patch, opts) => open(false).update(id, patch, opts),
     remove: (id) => open(false).remove(id).record,
   };

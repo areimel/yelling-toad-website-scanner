@@ -2,13 +2,12 @@
 // Read only (the file is opened read-only, so it works while the crawl runs). The crawl file's meta is the truth; the
 // shown status is the meta's, or `interrupted` when it says running/analysing and no live crawl.lock backs it.
 //
-// JSON: `{ crawl: <record as stored>, file: path, displayStatus, meta: { startUrl, mode, status, startedAt, finishedAt,
+// JSON: `{ crawl: <record as stored>, file: path, status (what is true now), storedStatus (the record's), meta: { startUrl, mode, status, startedAt, finishedAt,
 // elapsedMs, config } (null for a missing value), totals: OverviewTotals, views: { <viewId>: count },
-// issues: { error, warning, notice, distinct } }`.
+// issueCounts: { error, warning, notice }, distinctIssues: number }`.
 import type { DatabaseSync } from "node:sqlite";
 import { META_KEYS } from "../../electron/engine/schema";
 import { queryOverview } from "../../electron/features/crawl/crawlQuery";
-import { brand } from "../../shared/brand";
 import { CRAWL_STATUSES, RESUMABLE, type CrawlStatus } from "../../shared/crawl/status";
 import { crawlStatusLabel } from "../../shared/crawl/labels";
 import { isCrawlConfig } from "../../shared/crawl/protocol";
@@ -16,13 +15,14 @@ import type { CrawlConfig } from "../../shared/crawl/types";
 import { VIEWS } from "../../shared/crawl/views";
 import { durationLabel, formatCount } from "../../shared/format";
 import type { ParsedCommand } from "../args";
+import { BIN } from "../bin";
 import type { Context } from "../context";
 import { withCrawl } from "../crawlAccess";
+import { liveCrawlId, shortId } from "../crawlIds";
+import { issueCounts } from "../issueCounts";
 import { safeText } from "../output/safeText";
 import { renderKeyValues, renderTable } from "../output/table";
-import { displayStatus, liveCrawlId, localTime, shortId } from "./crawlView";
-
-const BIN = brand.packageName;
+import { displayStatus, localTime } from "./crawlView";
 
 interface Meta {
   startUrl: string | null; mode: string | null; status: CrawlStatus | null;
@@ -59,10 +59,9 @@ export async function show(ctx: Context, args: ParsedCommand<"show">): Promise<n
     const meta = readMeta(db);
     const overview = queryOverview(db);
     const status = displayStatus(meta.status ?? record.status, record.id, live);
-    const bySeverity = { error: overview.totals.errors, warning: overview.totals.warnings, notice: overview.totals.notices };
     const json = {
-      crawl: record, file: path, displayStatus: status, meta, totals: overview.totals, views: overview.views,
-      issues: { ...bySeverity, distinct: overview.issues.length },
+      crawl: record, file: path, status, storedStatus: record.status, meta, totals: overview.totals, views: overview.views,
+      issueCounts: issueCounts(overview.totals), distinctIssues: overview.issues.length,
     };
     ctx.out.result(json, () => {
       const a = ctx.out.ansi;
@@ -73,14 +72,16 @@ export async function show(ctx: Context, args: ParsedCommand<"show">): Promise<n
         ["Status", crawlStatusLabel(status)], ["Started", localTime(meta.startedAt ?? record.startedAt)], ["Duration", durationLabel(meta.elapsedMs)],
         ["URLs crawled", `${formatCount(t.crawled)} of ${formatCount(t.discovered)} discovered`],
         ["Internal", formatCount(t.internal)], ["External", formatCount(t.external)],
-        ["Errors", t.errors > 0 ? a.red(formatCount(t.errors)) : formatCount(t.errors)],
-        ["Warnings", t.warnings > 0 ? a.yellow(formatCount(t.warnings)) : formatCount(t.warnings)],
+        ["Errors", formatCount(t.errors)],
+        ["Warnings", formatCount(t.warnings)],
         ["Notices", formatCount(t.notices)],
         ["Settings", meta.config ? settingsLine(meta.config) : "—"],
       ];
       const views = renderTable(["View", "URLs"], VIEWS.map((v) => [v.label, formatCount(overview.views[v.id])]), { ansi: a, align: ["start", "end"] });
       const next = [`${BIN} issues ${id8}`, `${BIN} export ${id8} -o site.csv`, ...(RESUMABLE.includes(status) ? [`${BIN} resume ${id8}`] : [])];
-      return `${renderKeyValues(pairs, a)}\n\n${views}\n\n${a.dim(`Next: ${next.join("   |   ")}`)}`;
+      // Plain values; colour is added after cleaning (a non-zero count of errors is red, of warnings yellow).
+      const paint = (row: number, text: string): string => (pairs[row]![0] === "Errors" && t.errors > 0 ? a.red(text) : pairs[row]![0] === "Warnings" && t.warnings > 0 ? a.yellow(text) : text);
+      return `${renderKeyValues(pairs, a, paint)}\n\n${views}\n\n${a.dim(`Next: ${next.join("   |   ")}`)}`;
     });
     return 0;
   });

@@ -58,7 +58,9 @@ describe("issues", () => {
     expect(code).toBe(0);
     expect(doc).toMatchObject({ crawlId: fx.ids[0], status: "done", analysed: true });
     expect(doc.partial).toBeUndefined();
-    expect(doc.totals.error + doc.totals.warning + doc.totals.notice).toBeGreaterThan(0);
+    expect(doc.issueCounts.error + doc.issueCounts.warning + doc.issueCounts.notice).toBeGreaterThan(0);
+    expect(doc.issueCounts).toEqual({ error: doc.totals.errors, warning: doc.totals.warnings, notice: doc.totals.notices });
+    expect(doc.storedStatus).toBe("done");
     const dup = doc.issues.find((i: { id: string }) => i.id === "title_duplicate");
     expect(dup).toMatchObject({ count: 2, severity: expect.any(String), group: expect.any(String), label: expect.any(String), view: "titles", help: expect.any(String) });
     expect(doc.issues.every((i: { count: number }) => i.count > 0)).toBe(true);
@@ -73,6 +75,7 @@ describe("issues", () => {
     expect(err.issues.every((i: { severity: string }) => i.severity === "error")).toBe(true);
     expect(err.issues.length).toBeLessThan(all.issues.length);
     expect(err.totals).toEqual(all.totals);
+    expect(err.issueCounts).toEqual(all.issueCounts);
   });
 
   it("a paused crawl is not analysed; a running one is partial; human mode says so on stderr", async () => {
@@ -90,7 +93,8 @@ describe("issues", () => {
     const fx = setup();
     const h = await go(fx, ["issues", "latest", "--no-json"]);
     expect(h.code).toBe(0);
-    expect(h.out).toMatch(/Errors \(\d+ issues?, \d+ URLs\)/);
+    expect(h.out).toMatch(/Errors \(\d+ issues?, \d+ URLs?\)/);
+    expect(h.out).not.toMatch(/\b1 (issues|URLs|errors|warnings|notices)\b/);
     expect(h.out).toContain("title_duplicate");
     expect(h.out).toContain(`yelling-toad rows ${fx.ids[0]!.slice(0, 8)} --view `);
     expect(h.out).toMatch(/\d+ errors, \d+ warnings, \d+ notices/);

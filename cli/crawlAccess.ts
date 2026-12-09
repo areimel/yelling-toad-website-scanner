@@ -5,6 +5,7 @@ import type { Crawl } from "../shared/collections/crawls";
 import { resolveCrawlId } from "./args";
 import type { Context } from "./context";
 import { crawlPathOf } from "./dataDir";
+import { safeText } from "./output/safeText";
 
 export interface OpenCrawl {
   record: Crawl;
@@ -27,7 +28,7 @@ export function findCrawl(ctx: Context, idInput: string): Crawl {
 export async function withCrawl<T>(ctx: Context, idInput: string, fn: (c: OpenCrawl) => T | Promise<T>): Promise<T> {
   const record = findCrawl(ctx, idInput);
   const path = crawlPathOf(ctx.dataDir, record.id);
-  const db = openCrawlReader(path, (m) => { if (ctx.mode.verbose) ctx.out.warn(m); });
+  const db = openCrawlReader(path, (m) => { if (ctx.mode.verbose) ctx.out.warn(safeText(m)); });
   try {
     return await fn({ record, path, db });
   } finally {

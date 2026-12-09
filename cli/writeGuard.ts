@@ -21,11 +21,13 @@ export function assertNoCrawl(ctx: Context): void {
 
 /**
  * Records left `running` or `analysing` by a CLI killed hard become `interrupted` (resumable), as the app does at
- * startup (reconcilePlan). Does nothing while a crawl.lock is live: that crawl really is running. A damaged crawl list
- * is left for the command to deal with (create moves it aside; the others report it).
+ * startup (reconcilePlan). Does nothing while a crawl.lock is live that is not the caller's own (`ownCrawlId`, the id the
+ * caller took the lock for): that other crawl really is running. A damaged crawl list is left for the command to deal
+ * with (create moves it aside; the others report it).
  */
-export function fixStaleRecords(ctx: Context): void {
-  if (readLock(ctx.dataDir, CRAWL_LOCK) !== null) return;
+export function fixStaleRecords(ctx: Context, ownCrawlId?: string): void {
+  const held = readLock(ctx.dataDir, CRAWL_LOCK);
+  if (held !== null && (ownCrawlId === undefined || held.crawlId !== ownCrawlId)) return;
   let records;
   try {
     records = ctx.records.list();
@@ -42,8 +44,9 @@ export function fixStaleRecords(ctx: Context): void {
 
 /**
  * Takes crawl.lock for `crawlId` ({pid, owner "cli"}); the caller releases it in a finally. Throws APP_RUNNING or
- * ALREADY_RUNNING when someone else holds a lock. `crawl` checks assertNoApp and assertNoCrawl before it creates the
- * record and calls this right after (the exclusive create here decides a race between two CLIs).
+ * ALREADY_RUNNING when someone else holds a lock. The order every writer follows: take this lock FIRST, and only then
+ * touch crawls.json (fixStaleRecords, create, update). crawls.json is a read-modify-write with no lock of its own; this
+ * lock is what keeps two CLIs from writing it at once. (The exclusive create in acquireLock decides a race.)
  */
 export function takeCrawlLock(ctx: Context, crawlId: string): { release(): void } {
   assertNoApp(ctx);

@@ -1,16 +1,19 @@
 import { type Ansi, createAnsi, visibleWidth } from "./ansi";
+import { safeText } from "./safeText";
 
 const SEPARATOR = "  ";
 const ELLIPSIS = "…";
 
-// Cells and values hold text from crawled pages: every control character
-// (ESC included, so no escape sequence survives) becomes a space, which also
-// keeps each cell on one line.
-const CONTROL_PATTERN = /[\x00-\x1f\x7f-\x9f\u2028\u2029]/g;
+/** Terminal width assumed when stdout reports none (a pipe). */
+export const DEFAULT_WIDTH = 100;
 
-function clean(text: string): string {
-  return text.replace(CONTROL_PATTERN, " ");
-}
+// Cells and values hold text from crawled pages: safeText turns every control character (ESC included, so no escape
+// sequence survives) into a space, which also keeps each cell on one line. Callers pass PLAIN text; colour is added
+// by `style` after cleaning and padding, so widths come from the plain text and a cell can never carry its own escapes.
+const clean = safeText;
+
+/** Colours the body cell at (row, col), both 0-based, given its cleaned and fitted text. Not called for empty cells. */
+export type CellStyle = (row: number, col: number, text: string) => string;
 
 // Cuts text to at most `limit` columns, ending a cut with an ellipsis.
 function fitWidth(text: string, limit: number): string {
@@ -26,9 +29,9 @@ function fitWidth(text: string, limit: number): string {
   return out + ELLIPSIS;
 }
 
-function pad(text: string, width: number, align: "start" | "end"): string {
-  const gap = " ".repeat(Math.max(0, width - visibleWidth(text)));
-  return align === "end" ? gap + text : text + gap;
+function pad(plain: string, shown: string, width: number, align: "start" | "end"): string {
+  const gap = " ".repeat(Math.max(0, width - visibleWidth(plain)));
+  return align === "end" ? gap + shown : shown + gap;
 }
 
 // Shrinks the widest column one step at a time until the total fits, but never
@@ -49,7 +52,7 @@ function fitColumns(widths: number[], maxWidth: number): void {
 export function renderTable(
   headers: readonly string[],
   rows: readonly (readonly string[])[],
-  o: { maxWidth?: number; align?: readonly ("start" | "end")[]; ansi?: Ansi } = {},
+  o: { maxWidth?: number; align?: readonly ("start" | "end")[]; ansi?: Ansi; style?: CellStyle } = {},
 ): string {
   const cols = headers.length;
   if (cols === 0) return "";
@@ -62,11 +65,13 @@ export function renderTable(
   if (o.maxWidth !== undefined) fitColumns(widths, o.maxWidth);
 
   const alignAt = (i: number): "start" | "end" => o.align?.[i] ?? "start";
-  const line = (cells: readonly string[]): string =>
+  const line = (cells: readonly string[], row?: number): string =>
     cells
       .map((cell, i) => {
         const w = widths[i]!;
-        return pad(fitWidth(cell, w), w, alignAt(i));
+        const plain = fitWidth(cell, w);
+        const shown = row !== undefined && o.style && plain !== "" ? o.style(row, i, plain) : plain;
+        return pad(plain, shown, w, alignAt(i));
       })
       .join(SEPARATOR)
       .replace(/\s+$/, "");
@@ -74,21 +79,22 @@ export function renderTable(
   const out: string[] = [];
   const headLine = line(head);
   out.push(o.ansi ? o.ansi.bold(headLine) : headLine);
-  for (const row of body) out.push(line(row));
+  body.forEach((row, r) => out.push(line(row, r)));
   return out.join("\n");
 }
 
 export function renderKeyValues(
   pairs: readonly (readonly [string, string])[],
   ansi: Ansi = createAnsi(false),
+  style?: (row: number, text: string) => string,
 ): string {
   const keyWidth = pairs.reduce((max, [key]) => Math.max(max, visibleWidth(clean(key))), 0);
   return pairs
-    .map(([rawKey, rawValue]) => {
+    .map(([rawKey, rawValue], row) => {
       const key = clean(rawKey);
       const value = clean(rawValue);
       if (value === "") return ansi.dim(key);
-      return ansi.dim(key) + " ".repeat(keyWidth - visibleWidth(key)) + SEPARATOR + value;
+      return ansi.dim(key) + " ".repeat(keyWidth - visibleWidth(key)) + SEPARATOR + (style ? style(row, value) : value);
     })
     .join("\n");
 }
