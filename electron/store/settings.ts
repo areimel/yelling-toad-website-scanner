@@ -1,4 +1,4 @@
-import { BrowserWindow, nativeTheme } from "electron";
+import { nativeTheme, type BrowserWindow } from "electron";
 import { SETTINGS_VERSION, classifySettingsFile, defaultSettings, healSettings, healSettingsPatch, windowBackground, type Settings } from "../../shared/settings";
 import { log } from "../features/logger";
 import { getBackend } from "./backend";
@@ -41,11 +41,14 @@ function persist(next: Settings): void {
   } catch (e) { log.error("settings", "Could not save the settings", e); }
 }
 
-/** nativeTheme follows the mode (menus, dialogs, prefers-color-scheme); the window background follows the theme. */
-export function applySettingsToNative(s: Settings = getSettings()): void {
+/**
+ * nativeTheme follows the mode (menus, dialogs, prefers-color-scheme); the window background follows the theme.
+ * Only the main window is repainted (hidden crawl-render windows keep their own colour). window.ts imports this
+ * module, so the window is passed in rather than imported; window.ts also repaints itself on every change.
+ */
+export function applySettingsToNative(s: Settings = getSettings(), main?: BrowserWindow | null): void {
   nativeTheme.themeSource = s.mode;
-  const bg = windowBackground(s, nativeTheme.shouldUseDarkColors);
-  for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed()) win.setBackgroundColor(bg);
+  if (main && !main.isDestroyed()) main.setBackgroundColor(windowBackground(s, nativeTheme.shouldUseDarkColors));
 }
 
 function notify(s: Settings): void {

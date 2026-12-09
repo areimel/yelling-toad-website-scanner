@@ -3,6 +3,7 @@ import { Switch } from "../components/common/Switch";
 import { useSetting } from "../hooks/useSettings";
 import { AboutSection } from "./AboutSection";
 import { AppearanceSection } from "./AppearanceSection";
+import { CrawlSection } from "./CrawlSection";
 import { DataSection } from "./DataSection";
 import "./settings.css";
 
@@ -29,6 +30,7 @@ export function SettingsScreen() {
       <div className="settings-sheet">
         <h1>Settings</h1>
         <AppearanceSection />
+        <CrawlSection />
         <BehaviourSection />
         <DataSection />
         <AboutSection />

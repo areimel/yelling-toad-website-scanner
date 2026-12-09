@@ -24,7 +24,7 @@ export function DataSection() {
   const importData = () => run(async () => {
     const ok = await confirm({
       title: "Import data", confirmLabel: "Choose file",
-      body: "Importing replaces the notes, tasks and snippets that are in the file you choose, and applies the settings in it. Anything the file does not contain stays as it is. Export first if you want a copy of what you have now.",
+      body: "This replaces your saved crawl list and settings with the ones in the file. Crawl data files are not part of an export.",
     });
     if (!ok) return;
     const r = await window.app.invoke("data:import");
