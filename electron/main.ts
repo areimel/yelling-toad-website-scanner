@@ -3,6 +3,8 @@ import { brand } from "../shared/brand";
 import { setupDevCapture } from "./devCapture";
 import { deliverDeepLink, markRendererGone, registerDeepLinks } from "./features/deepLink";
 import { argvLink } from "./features/deepLinkParse";
+import { hasActiveCrawl, shutdownCrawls } from "./features/crawl/crawlManager";
+import { reconcileCrawls } from "./features/crawl/crawlReconcile";
 import { log } from "./features/logger";
 import { APP_SCHEME_ENTRY, applyDevCsp, registerAppProtocol } from "./features/appProtocol";
 import { createTray, hasTray } from "./features/tray";
@@ -22,7 +24,7 @@ function closeStore(): void {
 }
 
 function openMainWindow(): void {
-  createWindow({ canHideToTray: hasTray, onClosed: markRendererGone });
+  createWindow({ canHideToTray: hasTray, onClosed: () => { markRendererGone(); void shutdownCrawls(); } });
 }
 
 
@@ -42,12 +44,21 @@ if (!app.requestSingleInstanceLock()) {
   });
   app.on("web-contents-created", (_e, contents) => lockDownContents(contents));
   app.on("activate", () => { if (!getWindow()) openMainWindow(); });                // macOS dock click
-  app.on("before-quit", (e) => { handleBeforeQuit(e); if (!e.defaultPrevented) shutdown(); });
+  app.on("before-quit", (e) => {
+    handleBeforeQuit(e);
+    if (e.defaultPrevented) return;
+    if (hasActiveCrawl()) {                       // pause the crawl (up to 3 s), then quit again
+      e.preventDefault();
+      void shutdownCrawls().finally(() => app.quit());
+      return;
+    }
+    shutdown();
+  });
   app.on("will-quit", closeStore);
   // The app stays alive without a window on macOS only. With close-to-tray the window is hidden, not closed.
   app.on("window-all-closed", () => { if (process.platform !== "darwin") app.quit(); });
   for (const sig of ["SIGINT", "SIGTERM"] as const) {
-    process.on(sig, () => { shutdown(); closeStore(); app.exit(0); });
+    process.on(sig, () => { void shutdownCrawls().finally(() => { shutdown(); closeStore(); app.exit(0); }); });
   }
   registerDeepLinks(deliverDeepLink);
 
@@ -66,6 +77,7 @@ if (!app.requestSingleInstanceLock()) {
       app.exit(1);
       return;
     }
+    reconcileCrawls();
     openMainWindow();
     applySettingsToNative();
     const win = getWindow();

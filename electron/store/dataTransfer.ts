@@ -2,6 +2,7 @@
 import { readFile, stat, writeFile } from "node:fs/promises";
 import { brand } from "../../shared/brand";
 import { COLLECTIONS, type CollectionName } from "../../shared/collections";
+import { resetCrawls } from "../features/crawl/crawlManager";
 import { pickOpenFile, pickSaveFile } from "../features/files";
 import { getWindow } from "../window";
 import { getBackend } from "./backend";
@@ -45,7 +46,8 @@ export async function importData(): Promise<{ imported: boolean; counts: Record<
  * Data reset: every collection, and the settings are deleted; each change is
  * pushed to the renderer by the listeners. The window position and the log files are kept on purpose.
  */
-export function resetData(): void {
+export async function resetData(): Promise<void> {
+  await resetCrawls();                       // stop a running crawl and delete the crawl files before the records go
   const store = getBackend();
   if (store.isNewer()) store.resetNewer();   // data from a newer version is moved aside, not deleted
   for (const n of names) collection(n).clear();
