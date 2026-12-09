@@ -1,5 +1,5 @@
-import type { CollectionSpec, RecordBase } from "./base";
-import { bool, isObject, str } from "./heal";
+import type { CollectionSpec, RecordBase } from "../../../shared/collections/base";
+import { bool, isObject, str } from "../../../shared/collections/heal";
 
 export interface NoteFields { title: string; body: string; pinned: boolean }  // title <= 200, body <= 100_000
 export type Note = RecordBase & NoteFields;

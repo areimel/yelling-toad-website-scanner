@@ -3,7 +3,7 @@ export const brand = {
   tagline: "A starter for desktop apps, one sheet per skill",
   packageName: "electron-app-template", // package.json "name", .deb name, executable
   appId: "com.example.apptemplate",     // electron-builder appId, Windows AppUserModelId
-  scheme: "app-template",               // deep links: app-template://open/notes
+  scheme: "app-template",               // deep links: app-template://open/<appId>
   envPrefix: "APP",                     // APP_CAPTURE, APP_LOG_LEVEL, APP_WINDOW_BOUNDS
   author: "Alec Reimel",
   copyright: "Copyright © Alec Reimel. MIT licence.",

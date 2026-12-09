@@ -36,7 +36,7 @@ export function DataSection() {
   const reset = () => run(async () => {
     const ok = await confirm({
       title: "Reset all data", confirmLabel: "Reset all data", danger: true,
-      body: "This permanently deletes every note, task and snippet and your settings. The window size and position and the log files are kept. It cannot be undone. Export your data first if you may want it back.",
+      body: "This permanently deletes every saved crawl and your settings. The window size and position and the log files are kept. It cannot be undone. Export your data first if you may want it back.",
     });
     if (!ok) return;
     await window.app.invoke("data:reset");

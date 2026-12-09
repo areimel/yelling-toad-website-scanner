@@ -48,7 +48,7 @@ describe("v checks", () => {
     }
   });
   it("collection: allowlisted names only, no prototype keys", () => {
-    expect(v.collection("notes", at)).toBe("notes");
+    expect(v.collection("crawls", at)).toBe("crawls");
     for (const x of ["settings", "constructor", "__proto__", "toString", "", 1]) {
       expect(() => v.collection(x, at)).toThrow(IpcArgError);
     }
@@ -62,14 +62,14 @@ describe("v checks", () => {
 describe("v.args and v.none", () => {
   const check = v.args(v.collection, v.recordId, v.raw);
   it("returns checked values and numbers the failing position", () => {
-    expect(check(["tasks", "0123456789abcdef", { a: 1 }])).toEqual(["tasks", "0123456789abcdef", { a: 1 }]);
-    expect(() => check(["tasks", "nope", 1])).toThrow(/#2/);
+    expect(check(["crawls", "0123456789abcdef", { a: 1 }])).toEqual(["crawls", "0123456789abcdef", { a: 1 }]);
+    expect(() => check(["crawls", "nope", 1])).toThrow(/#2/);
   });
   it("refuses extra arguments", () => {
-    expect(() => check(["tasks", "0123456789abcdef", 1, 2])).toThrow(IpcArgError);
+    expect(() => check(["crawls", "0123456789abcdef", 1, 2])).toThrow(IpcArgError);
   });
   it("missing arguments are checked as undefined", () => {
-    expect(() => check(["tasks"])).toThrow(/#2/);
+    expect(() => check(["crawls"])).toThrow(/#2/);
   });
   it("none accepts only an empty list", () => {
     expect(v.none([])).toEqual([]);

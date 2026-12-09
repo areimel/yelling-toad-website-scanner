@@ -72,9 +72,9 @@ export function useCollection<N extends CollectionName>(name: N): {
   useEffect(() => { load(name); }, [name]);
 
   const api = useMemo(() => ({
-    create: (input: Partial<FieldsOf<N>>) => window.app.invoke("data:create", name, input) as Promise<RecordOf<N>>,
-    update: (id: string, patch: Partial<FieldsOf<N>>) => window.app.invoke("data:update", name, id, patch) as Promise<RecordOf<N>>,
-    remove: (id: string) => window.app.invoke("data:remove", name, id) as Promise<Removed<RecordOf<N>>>,
+    create: (input: Partial<FieldsOf<N>>) => window.app.invoke("data:create", name, input) as unknown as Promise<RecordOf<N>>,
+    update: (id: string, patch: Partial<FieldsOf<N>>) => window.app.invoke("data:update", name, id, patch) as unknown as Promise<RecordOf<N>>,
+    remove: (id: string) => window.app.invoke("data:remove", name, id) as unknown as Promise<Removed<RecordOf<N>>>,
     restore: async (removed: Removed<RecordOf<N>>) => { await window.app.invoke("data:restore", name, removed.record, removed.index); },
     reorder: (ids: string[]) => window.app.invoke("data:reorder", name, ids),
   }), [name]);
@@ -85,5 +85,5 @@ export function useCollection<N extends CollectionName>(name: N): {
     load(name);
   }, [name]);
 
-  return { items: snap.items as RecordOf<N>[], status: snap.status, error: snap.error, reload, ...api };
+  return { items: snap.items as unknown as RecordOf<N>[], status: snap.status, error: snap.error, reload, ...api };
 }

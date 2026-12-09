@@ -91,8 +91,8 @@ export type Invoke = (channel: string, ...args: unknown[]) => Promise<unknown>;
 export const invokeIn = <T = unknown>(page: Page, channel: string, ...args: unknown[]): Promise<T> =>
   page.evaluate(([c, a]) => (window as unknown as { app: { invoke: Invoke } }).app.invoke(c as string, ...(a as unknown[])), [channel, args] as const) as Promise<T>;
 
-/** Names of the demos, as shown on the sheet index (the registry names are the capitalised ids). */
-export const DEMOS = ["Notes", "Tasks"] as const;
+/** Names of the apps (the sheets), as shown on the sheet index (the registry names are the capitalised ids). */
+export const DEMOS: readonly string[] = [];
 
 /** Fails when the shell shows an error sheet ("This sheet stopped working") instead of the app. */
 export async function expectNoErrorSheet(page: Page): Promise<void> {

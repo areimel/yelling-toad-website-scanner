@@ -23,7 +23,7 @@ describe("openStore", () => {
     const { db, newer } = openStore(path, opts);
     expect(newer).toBe(false);
     expect(userVersion(db)).toBe(MIGRATIONS[MIGRATIONS.length - 1].version);
-    expect(tables(db)).toEqual(expect.arrayContaining(["meta", "notes", "settings", "snippets", "tasks"]));
+    expect(tables(db)).toEqual(expect.arrayContaining(["meta", "crawls", "notes", "settings", "snippets", "tasks"]));
     db.close();
   });
 

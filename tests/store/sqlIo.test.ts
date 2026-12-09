@@ -2,8 +2,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 import { createCollection } from "../../electron/store/collectionCore";
 import { createSqlIo } from "../../electron/store/sql/sqlIo";
-import { TABLE_DEFS } from "../../electron/store/sql/tables";
-import { tasks } from "../../shared/collections/tasks";
+import { FIXTURE_DEFS, tasks } from "./fixtures";
 import { counters, memoryDb } from "./sqlHelpers";
 
 const rows = (db: DatabaseSync): { id: string; title: string; position: number; updated_at: number }[] =>
@@ -11,7 +10,7 @@ const rows = (db: DatabaseSync): { id: string; title: string; position: number; 
 
 function setup(stringify?: (v: unknown) => string) {
   const db = memoryDb();
-  const io = createSqlIo({ db: () => db, def: TABLE_DEFS.tasks, version: 1, newer: () => false, ...counters(), stringify });
+  const io = createSqlIo({ db: () => db, def: FIXTURE_DEFS.tasks, version: 1, newer: () => false, ...counters(), stringify });
   return { db, io, c: createCollection(tasks, io) };
 }
 

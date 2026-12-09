@@ -2,8 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { createCollection, type CollectionIo } from "../../electron/store/collectionCore";
 import { createSqlIo } from "../../electron/store/sql/sqlIo";
-import { TABLE_DEFS } from "../../electron/store/sql/tables";
-import { tasks } from "../../shared/collections/tasks";
+import { FIXTURE_DEFS, tasks } from "./fixtures";
 import { counters, id, memoryDb } from "./sqlHelpers";
 
 /** Each factory gives an io over fresh storage; `again` is a second io over the same storage (a restart). */
@@ -18,7 +17,7 @@ const memory: Make = () => {
 const sqlite: Make = () => {
   const db = memoryDb();
   const c = counters();
-  return { io: () => createSqlIo({ db: () => db, def: TABLE_DEFS.tasks, version: 1, newer: () => false, ...c }) };
+  return { io: () => createSqlIo({ db: () => db, def: FIXTURE_DEFS.tasks, version: 1, newer: () => false, ...c }) };
 };
 
 describe.each([["memory", memory], ["sqlite", sqlite]] as const)("collection over %s", (_name, make) => {

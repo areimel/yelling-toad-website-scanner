@@ -1,15 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { COLLECTIONS } from "../../shared/collections";
 import { isoDate } from "../../shared/collections/heal";
-import { notes } from "../../shared/collections/notes";
-import { snippets } from "../../shared/collections/snippets";
-import { tasks } from "../../shared/collections/tasks";
+import { FIXTURE_SPECS, notes, snippets, tasks } from "./fixtures";
 
 const garbage = [undefined, null, 0, 1, "x", true, [], [1], () => 1];
 
 describe("collection heal", () => {
   it("never throws, and non-objects are unusable", () => {
-    for (const spec of Object.values(COLLECTIONS)) for (const g of garbage) expect(spec.heal(g)).toBeNull();
+    for (const spec of [...Object.values(COLLECTIONS), ...Object.values(FIXTURE_SPECS)]) for (const g of garbage) expect(spec.heal(g)).toBeNull();
   });
 
   it("notes: defaults, trims to limits, drops unknown keys", () => {

@@ -1,4 +1,4 @@
-import type { TableDef } from "../tableDef";
+import type { TableDef } from "../../../electron/store/sql/tableDef";
 
 export const tasksDef: TableDef = {
   table: "tasks", fk: "task_id", children: [],

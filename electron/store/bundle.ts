@@ -27,14 +27,14 @@ export function buildBundle(settings: Settings, collections: Record<CollectionNa
  * Checks the envelope only; items are healed per collection when they are imported (`replaceAll`).
  * Only the collections that are present as lists are returned, and settings are a patch of the valid keys,
  * so importing a partial file leaves everything else as it is. Null when it is not one of our bundles or
- * comes from a newer version.
+ * comes from a newer version. `known` is the collection names to read: the app's own unless a test passes others.
  */
-export function healBundle(raw: unknown): ImportBundle | null {
+export function healBundle(raw: unknown, known: readonly string[] = names): ImportBundle | null {
   if (!isObject(raw) || raw.format !== brand.packageName) return null;
   if (typeof raw.version !== "number" || !Number.isInteger(raw.version) || raw.version < 1 || raw.version > BUNDLE_VERSION) return null;
   const src = isObject(raw.collections) ? raw.collections : {};
-  const collections: Partial<Record<CollectionName, unknown[]>> = {};
-  for (const name of names) {
+  const collections: Record<string, unknown[]> = {};
+  for (const name of known) {
     const items = Object.hasOwn(src, name) ? src[name] : undefined;
     if (Array.isArray(items)) collections[name] = items;
   }
@@ -42,7 +42,7 @@ export function healBundle(raw: unknown): ImportBundle | null {
     format: raw.format, version: raw.version,
     exportedAt: typeof raw.exportedAt === "string" ? raw.exportedAt.slice(0, 64) : "",
     settings: healSettingsPatch(raw.settings),
-    collections,
+    collections: collections as Partial<Record<CollectionName, unknown[]>>,
   };
 }
 
@@ -58,13 +58,16 @@ export interface BundleCollection {
  * so one from a newer version (list() throws) refuses the whole import before anything is replaced. When a later
  * write or `andThen` fails, the collections already replaced are put back from those lists and the error is
  * rethrown, so a failed import leaves the data as it was (as far as the put-back writes succeed).
+ * `known` is as for healBundle.
  */
 export function applyCollections(
-  bundle: ImportBundle, targets: Partial<Record<CollectionName, BundleCollection>>, andThen: () => void = () => undefined,
+  bundle: ImportBundle, targets: Partial<Record<CollectionName, BundleCollection>>, andThen: () => void = () => undefined, known: readonly string[] = names,
 ): Record<string, number> {
-  const todo = names.flatMap((n) => {
-    const items = bundle.collections[n];
-    const target = targets[n];
+  const itemsByName = bundle.collections as Record<string, unknown[] | undefined>;
+  const targetsByName = targets as Record<string, BundleCollection | undefined>;
+  const todo = known.flatMap((n) => {
+    const items = itemsByName[n];
+    const target = targetsByName[n];
     return Array.isArray(items) && target ? [{ name: n, items, target }] : [];
   });
   const before = todo.map((t) => t.target.list());

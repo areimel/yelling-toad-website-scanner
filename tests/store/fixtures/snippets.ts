@@ -1,5 +1,5 @@
-import type { CollectionSpec, RecordBase } from "./base";
-import { isObject, str } from "./heal";
+import type { CollectionSpec, RecordBase } from "../../../shared/collections/base";
+import { isObject, str } from "../../../shared/collections/heal";
 
 export interface SnippetFields { label: string; text: string }  // label <= 100, text <= 20_000
 export type Snippet = RecordBase & SnippetFields;

@@ -1,43 +1,29 @@
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { brand } from "../shared/brand";
-import { countOf, expect, expectText, test } from "./app";
+import { countOf, test, expect } from "./app";
 
 // The SQLite backend (dev override APP_STORE_BACKEND=sqlite): JSON import on first open, and a damaged database.
 const DB = `${brand.packageName}.db`;   // electron/store/backends/sqlite.ts
-const COLLECTIONS = ["notes", "tasks", "snippets"];
 const names = (dir: string): string[] => readdirSync(dir);
 const migrated = (dir: string): string[] => names(dir).filter((n) => /\.json\.migrated-\d+$/.test(n)).sort();
+const RECORD = { id: "0123456789abcdef", createdAt: 1, updatedAt: 2, name: "Old JSON crawl", startUrl: "", mode: "raw", status: "done", urlCount: 0, issueCount: 0, startedAt: 1, finishedAt: 2 };
 
-test.describe("seeded JSON profile", () => {
+test.describe("JSON profile", () => {
   test.use({ backend: "sqlite" });
 
-  test("first launch imports the JSON files", async ({ launch, profile }) => {
-    for (const c of COLLECTIONS) expect(names(profile)).toContain(`${c}.json`);
-    const { page } = await launch("app-template://open/notes");
-    await expectText(page, "Shopping list", "Meeting notes");
+  test("first launch imports the JSON file, a second one imports nothing", async ({ launch, relaunch, profile }) => {
+    writeFileSync(join(profile, "crawls.json"), JSON.stringify({ version: 1, items: [RECORD] }));
+    let { page } = await launch("app-template://settings");
     await expect.poll(() => existsSync(join(profile, DB))).toBe(true);
-    const after = names(profile);
-    for (const c of COLLECTIONS) {
-      expect(after).not.toContain(`${c}.json`);
-      expect(after.some((f) => f.startsWith(`${c}.json.migrated-`))).toBe(true);
-    }
-    expect(await countOf(page, "notes")).toBe(5);
-    expect(await countOf(page, "tasks")).toBe(6);
-    expect(await countOf(page, "snippets")).toBe(3);
-  });
+    expect(names(profile)).not.toContain("crawls.json");
+    expect(names(profile).some((f) => f.startsWith("crawls.json.migrated-"))).toBe(true);
+    await expect.poll(() => countOf(page, "crawls")).toBe(1);
 
-  test("second launch shows the same data and imports nothing", async ({ launch, relaunch, profile }) => {
-    let { page } = await launch();
-    await expect.poll(() => countOf(page, "notes")).toBe(5);
     const files = migrated(profile);
-    expect(files).toHaveLength(COLLECTIONS.length);
     const mtimes = files.map((f) => statSync(join(profile, f)).mtimeMs);
-
-    ({ page } = await relaunch("app-template://open/notes"));
-    await expectText(page, "Shopping list");
-    expect(await countOf(page, "notes")).toBe(5);
-    expect(await countOf(page, "tasks")).toBe(6);
+    ({ page } = await relaunch("app-template://settings"));
+    expect(await countOf(page, "crawls")).toBe(1);
     expect(migrated(profile)).toEqual(files);
     expect(migrated(profile).map((f) => statSync(join(profile, f)).mtimeMs)).toEqual(mtimes);
   });
@@ -48,9 +34,8 @@ test.describe("garbage database", () => {
 
   test("is moved aside and the app opens empty", async ({ launch, profile }) => {
     writeFileSync(join(profile, DB), "garbage");
-    const { page } = await launch("app-template://open/notes");
-    await expectText(page, "Write your first note");
-    expect(await countOf(page, "notes")).toBe(0);
+    const { page } = await launch("app-template://settings");
+    expect(await countOf(page, "crawls")).toBe(0);
     const aside = names(profile).filter((n) => n.startsWith(`${DB}.unreadable-`));
     expect(aside).toHaveLength(1);
     expect(readFileSync(join(profile, aside[0]), "utf8")).toBe("garbage");

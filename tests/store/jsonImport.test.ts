@@ -1,27 +1,29 @@
 import type { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
-import { COLLECTIONS, type CollectionName } from "../../shared/collections";
 import type { CollectionSpec } from "../../shared/collections/base";
 import { defaultSettings } from "../../shared/settings";
 import { createSqlIo } from "../../electron/store/sql/sqlIo";
-import { importJson, planRenames, resetJsonNewerFiles, type JsonSource } from "../../electron/store/sql/jsonImport";
+import { importJson as importWith, planRenames, resetJsonNewerFiles, type JsonSettings, type JsonSource } from "../../electron/store/sql/jsonImport";
 import { readSettingsRows } from "../../electron/store/sql/settingsRows";
-import { TABLE_DEFS } from "../../electron/store/sql/tables";
 import { getMeta } from "../../electron/store/sql/dbCore";
+import { FIXTURE_DEFS, FIXTURE_ORDER, FIXTURE_SPECS, type FixtureName } from "./fixtures";
 import { memoryDb } from "./sqlHelpers";
+
+const importJson = (db: DatabaseSync, src: JsonSource[], settings: JsonSettings | null) =>
+  importWith(db, src, settings, { order: FIXTURE_ORDER, defs: FIXTURE_DEFS });
 
 const rec = (n: number, extra: object = {}) => ({ id: n.toString(16).padStart(16, "0"), createdAt: n, updatedAt: n + 1, ...extra });
 const missing = (): unknown => undefined;
 
 /** Sources for all collections; `files` gives each its parsed JSON (a function to throw, a value, or undefined for no file). */
-function sources(files: Partial<Record<CollectionName, unknown>>): JsonSource[] {
-  return (Object.keys(COLLECTIONS) as CollectionName[]).map((name) => ({
-    name, spec: COLLECTIONS[name] as CollectionSpec<unknown>,
+function sources(files: Partial<Record<FixtureName, unknown>>): JsonSource[] {
+  return FIXTURE_ORDER.map((name) => ({
+    name, spec: FIXTURE_SPECS[name] as CollectionSpec<unknown>,
     read: () => { const f = files[name]; return typeof f === "function" ? (f as () => unknown)() : f; },
   }));
 }
-const listOf = (db: DatabaseSync, name: CollectionName) =>
-  (db.prepare(`SELECT * FROM ${TABLE_DEFS[name].table} ORDER BY position`).all() as { id: string }[]).map((r) => r.id);
+const listOf = (db: DatabaseSync, name: FixtureName) =>
+  (db.prepare(`SELECT * FROM ${FIXTURE_DEFS[name].table} ORDER BY position`).all() as { id: string }[]).map((r) => r.id);
 
 describe("importJson", () => {
   it("imports healed records in order, then does nothing the second time", () => {
@@ -40,7 +42,7 @@ describe("importJson", () => {
   it("imported rows read back through a collection", () => {
     const db = memoryDb();
     importJson(db, sources({ notes: { version: 1, items: [rec(1, { title: "T", body: "B", pinned: true })] } }), null);
-    const io = createSqlIo({ db: () => db, def: TABLE_DEFS.notes, version: 1, newer: () => false });
+    const io = createSqlIo({ db: () => db, def: FIXTURE_DEFS.notes, version: 1, newer: () => false });
     expect(io.read?.()).toEqual({ version: 1, items: [{ id: rec(1).id, createdAt: 1, updatedAt: 2, title: "T", body: "B", pinned: true }] });
   });
 

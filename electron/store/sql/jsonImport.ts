@@ -4,11 +4,15 @@ import { isObject } from "../../../shared/collections/heal";
 import type { CollectionSpec } from "../../../shared/collections/base";
 import { classifySettingsFile, healSettings, SETTINGS_VERSION } from "../../../shared/settings";
 import { createCollection } from "../collectionCore";
-import type { CollectionName } from "../../../shared/collections";
+import type { TableDef } from "./tableDef";
 import { IMPORT_ORDER, TABLE_DEFS } from "./tables";
 import { getMeta, setMeta, transaction } from "./dbCore";
 import { writeSettingsRows } from "./settingsRows";
 import { insertRecord } from "./tableEngine";
+
+/** Which collections to import and into which tables; the app's own by default, other ones in tests. */
+export interface ImportPlan { order: readonly string[]; defs: Record<string, TableDef> }
+const APP_PLAN: ImportPlan = { order: IMPORT_ORDER, defs: TABLE_DEFS };
 
 /** `read` returns the parsed JSON; undefined = no file; a throw = the file could not be read or parsed. */
 export interface JsonSource { name: string; spec: CollectionSpec<unknown>; read: () => unknown }
@@ -36,11 +40,11 @@ const stamp = (db: DatabaseSync, name: string): void => setMeta(db, marker(name)
  * unmarked. A file that cannot be read for an I/O reason (not a JSON parse error) is `skipped`: unmarked too. The markers are committed with the data, so the file renames the caller does afterwards can fail
  * or be cut short without a second import. Any other error rolls everything back.
  */
-export function importJson(db: DatabaseSync, sources: JsonSource[], settings: JsonSettings | null): JsonResult {
+export function importJson(db: DatabaseSync, sources: JsonSource[], settings: JsonSettings | null, plan: ImportPlan = APP_PLAN): JsonResult {
   const result: JsonResult = { imported: [], newer: [], damaged: [], missing: [], skipped: [] };
   const byName = new Map(sources.map((s) => [s.name, s]));
   transaction(db, () => {
-    for (const name of IMPORT_ORDER) {
+    for (const name of plan.order) {
       const src = byName.get(name);
       if (src === undefined || getMeta(db, marker(name)) !== null) continue;
       const raw = readRaw(src.read);
@@ -62,7 +66,7 @@ export function importJson(db: DatabaseSync, sources: JsonSource[], settings: Js
         continue;
       }
       const items = createCollection(src.spec, { read: () => file, write: () => { throw new Error("read-only"); } }).list();
-      items.forEach((rec, i) => insertRecord(db, TABLE_DEFS[name as CollectionName], rec as unknown as Record<string, unknown>, i));
+      items.forEach((rec, i) => insertRecord(db, plan.defs[name], rec as unknown as Record<string, unknown>, i));
       stamp(db, name);
       result.imported.push(name);
     }

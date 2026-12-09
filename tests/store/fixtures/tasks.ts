@@ -1,5 +1,5 @@
-import type { CollectionSpec, RecordBase } from "./base";
-import { bool, isObject, isoDate, str } from "./heal";
+import type { CollectionSpec, RecordBase } from "../../../shared/collections/base";
+import { bool, isObject, isoDate, str } from "../../../shared/collections/heal";
 
 export interface TaskFields { title: string; done: boolean; due: string | null }  // title <= 500, due YYYY-MM-DD; order = array order
 export type Task = RecordBase & TaskFields;

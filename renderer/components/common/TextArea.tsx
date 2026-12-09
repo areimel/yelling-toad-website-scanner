@@ -14,7 +14,7 @@ type Props = Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "onChange"> & {
   ref?: Ref<HTMLTextAreaElement>;
 };
 
-/** A multi-line input with its label. `mono` is for the Editor only. */
+/** A multi-line input with its label. `mono` is for code-like text. */
 export function TextArea({ label, hideLabel, value, onChange, mono, fill, invalid, error, className, id, ...rest }: Props) {
   const auto = useId();
   const areaId = id ?? auto;
