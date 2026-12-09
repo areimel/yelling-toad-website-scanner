@@ -21,7 +21,7 @@ export function clip(s: string, max: number): string {
 /** Lowercased, de-duplicated whitespace-separated tokens (rel values). */
 export function relTokens(value: string | undefined): string[] {
   if (!value) return [];
-  return [...new Set(value.toLowerCase().split(/\s+/).filter(Boolean))];
+  return [...new Set(value.slice(0, 200).toLowerCase().split(/\s+/).filter(Boolean))];
 }
 
 /** Lowercased, trimmed, de-duplicated comma-separated tokens (meta robots). */
@@ -29,11 +29,22 @@ export function robotsTokens(value: string): string[] {
   return [...new Set(value.toLowerCase().split(",").map((t) => t.trim()).filter(Boolean))];
 }
 
+/** The first whitespace-delimited token, found by scanning (no regex, no copy of the rest of a huge value). */
+function firstToken(s: string): string {
+  let start = 0;
+  while (start < s.length && /\s/.test(s[start])) start++;
+  let end = start;
+  while (end < s.length && !/\s/.test(s[end])) end++;
+  return s.slice(start, end);
+}
+
 /** The URL of the first srcset candidate ("a.png 1x, b.png 2x" gives "a.png"), or null. */
 export function firstSrcsetUrl(srcset: string | undefined): string | null {
   if (!srcset) return null;
-  const token = srcset.trim().split(/\s+/)[0] ?? "";
-  const url = token.replace(/,+$/, "");
+  const token = firstToken(srcset);
+  let end = token.length;
+  while (end > 0 && token.charCodeAt(end - 1) === 44) end--;     // trailing commas
+  const url = token.slice(0, end);
   return url === "" ? null : url;
 }
 
@@ -64,37 +75,39 @@ export const INLINE_TAGS: ReadonlySet<string> = new Set([
 // Letters, numbers and combining marks, with internal apostrophes or hyphens ("don't", "well-known").
 const WORD = /[\p{L}\p{N}\p{M}]+(?:['’‐‑-][\p{L}\p{N}\p{M}]+)*/gu;
 
+const JOINER = /['\u2019\u2010\u2011-]/;
+
 /**
- * Streaming word counter. Text arrives in pieces (htmlparser2 splits at entities); a word that touches the end
- * of a piece is held back until the next piece or `boundary()`, so "it&#39;s" is one word. A run of CJK
- * characters counts as one word (there are no spaces to split on).
+ * Streaming word counter. Text arrives in pieces (htmlparser2 splits at entities, so "it&#39;s" is "it", "'", "s");
+ * a word that touches the end of a piece may continue in the next one. Only a tiny state is kept between pieces
+ * (never the word itself, so one huge word split into a million pieces stays linear): 0 the last piece did not end
+ * in a word, 1 it ended inside a word (already counted), 2 it ended in a word plus one joiner ("don'"). A run of
+ * CJK characters counts as one word (there are no spaces to split on).
  */
 export class WordCounter {
   count = 0;
-  private held = "";
+  private open: 0 | 1 | 2 = 0;
 
   add(text: string): void {
-    const s = this.held + text;
-    this.held = "";
+    if (text === "") return;
+    const joinerFirst = this.open === 1 && JOINER.test(text[0]);
+    const continuesAt = this.open === 0 ? -1 : joinerFirst ? 1 : 0;
     let lastEnd = -1;
-    let lastStart = -1;
-    for (const m of s.matchAll(WORD)) {
+    let first = true;
+    for (const m of text.matchAll(WORD)) {
       this.count++;
-      lastStart = m.index;
+      if (first && m.index === continuesAt) this.count--;   // the same word as the one ending the previous piece
+      first = false;
       lastEnd = m.index + m[0].length;
     }
-    const joiner = lastEnd >= 0 && s.length === lastEnd + 1 && /['\u2019\u2010\u2011-]/.test(s[lastEnd]);
-    if ((lastEnd === s.length || joiner) && lastStart >= 0) {
-      this.count--;
-      this.held = s.slice(lastStart);
-    }
+    if (lastEnd === text.length) this.open = 1;
+    else if (lastEnd >= 0 && lastEnd === text.length - 1 && JOINER.test(text[lastEnd])) this.open = 2;
+    else if (lastEnd < 0 && this.open === 1 && text.length === 1 && joinerFirst) this.open = 2;
+    else this.open = 0;
   }
 
-  /** A block-level element opened or closed: the held word, if any, is complete. */
+  /** A block-level element opened or closed: a word in progress is complete (it is already counted). */
   boundary(): void {
-    if (this.held !== "") {
-      this.held = "";
-      this.count++;
-    }
+    this.open = 0;
   }
 }

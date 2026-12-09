@@ -73,3 +73,18 @@ export function baseWhere(view: ViewDef): string {
 export const SEARCH_COLUMNS = Object.fromEntries(
   VIEWS.map((v) => [v.id, v.columns.filter((c) => COLUMNS[c].type === "text" || COLUMNS[c].type === "url")]),
 ) as Record<ViewId, ColumnId[]>;
+
+/** Longest text a grid cell or a detail field carries out of the database; the stored value may be longer. */
+export const CELL_TEXT_MAX = 4000;
+
+/** `expr` clipped to CELL_TEXT_MAX characters in SQL, so a huge stored value is never read into memory. */
+export const clipSql = (expr: string): string => `substr(${expr}, 1, ${CELL_TEXT_MAX})`;
+
+/** The select expression of a grid column: text and url columns are clipped, the rest are read as they are. */
+export function cellSql(column: ColumnId): string {
+  const t = COLUMNS[column].type;
+  return t === "text" || t === "url" ? clipSql(COLUMN_SQL[column]) : COLUMN_SQL[column];
+}
+
+/** Columns declared NOT NULL in the crawl schema (so ORDER BY needs no `IS NULL` term and can use an index). */
+export const NOT_NULL_COLUMNS: ReadonlySet<ColumnId> = new Set<ColumnId>(["address", "inlinks", "outlinks", "extOutlinks", "rendered"]);

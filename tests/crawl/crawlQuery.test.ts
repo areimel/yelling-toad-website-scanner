@@ -181,3 +181,37 @@ describe("overview", () => {
     }
   });
 });
+
+describe("hostile stored values", () => {
+  it("clips text cells to 4000 characters, still searches the full text and keeps numbers whole", () => {
+    const d2 = sampleCrawlDb();
+    const long = "a".repeat(99_990) + "NEEDLE";
+    d2.prepare("UPDATE urls SET title = ?, meta_desc = ?, h1 = ? WHERE id = 1").run(long, long, long);
+    const page = queryRows(d2, q("titles", { sort: "address" }), 1);
+    const cols = viewById("titles").columns;
+    const row = page.rows[page.ids.indexOf(1)];
+    expect((row[cols.indexOf("title")] as string).length).toBe(4000);
+    const hit = queryRows(d2, q("titles", { search: "NEEDLE" }), 1);
+    expect(hit.ids).toEqual([1]);
+    expect(row[cols.indexOf("titleLen")]).toBe(4);
+  });
+});
+
+describe("order by", () => {
+  it("skips the IS NULL term only for columns declared NOT NULL", () => {
+    expect(buildRowsSql(q("internal", { sort: "inlinks" })).sql).toContain("ORDER BY u.inlinks ASC, u.id ASC");
+    expect(buildRowsSql(q("internal", { sort: "address", dir: "desc" })).sql).toContain("ORDER BY u.url COLLATE NOCASE DESC, u.id ASC");
+    expect(buildRowsSql(q("internal", { sort: "title" })).sql).toContain("u.title IS NULL, u.title COLLATE NOCASE ASC");
+    expect(buildRowsSql(q("internal", { sort: "crawledAt" })).sql).toContain("u.crawled_at IS NULL, ");
+  });
+  it("NOT_NULL_COLUMNS matches the schema", async () => {
+    const { NOT_NULL_COLUMNS, COLUMN_SQL } = await import("../../electron/features/crawl/viewSql");
+    const notNull = new Set((db.prepare("PRAGMA table_info(urls)").all() as { name: string; notnull: number }[]).filter((c) => c.notnull === 1).map((c) => c.name));
+    for (const col of NOT_NULL_COLUMNS) expect(notNull.has(COLUMN_SQL[col].slice(2))).toBe(true);
+  });
+  it("sorting by a NOT NULL column gives the same order as before", () => {
+    const asc = queryRows(db, q("internal", { sort: "inlinks" }), 1);
+    const expected = (db.prepare(`SELECT u.id FROM urls u WHERE ${baseWhere(viewById("internal"))} ORDER BY u.inlinks ASC, u.id ASC`).all() as { id: number }[]).map((r) => r.id);
+    expect(asc.ids).toEqual(expected);
+  });
+});

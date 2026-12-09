@@ -20,7 +20,7 @@ import type { LiveIssueId } from "../../shared/crawl/issues";
 import type { RenderResult } from "../../shared/crawl/protocol";
 import type { CrawlStore, LinkInput, QueuedUrl } from "./crawlStore";
 import type { FetchOptions } from "./fetcher";
-import { extractPage } from "./htmlExtract";
+import { MAX_LINKS_PER_PAGE, extractPageEx } from "./htmlExtract";
 import { hasNofollow, xRobotsTokens } from "./indexability";
 import { liveIssues } from "./issueRules";
 import type { RobotsCache } from "./robotsCache";
@@ -53,6 +53,8 @@ export type Outcome =
   | {
     kind: "saved"; facts: UrlFacts; headers: [string, string][]; issues: LiveIssueId[];
     targets: Target[]; redirectIndex: number | null; savesLinks: boolean;
+    /** A message for the worker log (a page that hit a cap), if any. */
+    note?: string;
   };
 
 const ABORTED: Outcome = { kind: "aborted" };
@@ -93,6 +95,7 @@ export function pageTargets(item: QueuedUrl, page: PageFacts, headers: [string, 
 
 function saved(item: QueuedUrl, fetch: FetchResult, d: PipelineDeps, extra: {
   page?: PageFacts | null; rendered?: boolean; renderError?: string | null; targets?: Target[]; redirectIndex?: number | null;
+  note?: string;
 } = {}): Outcome {
   const page = extra.page ?? null;
   const facts = buildUrlFacts({
@@ -103,6 +106,7 @@ function saved(item: QueuedUrl, fetch: FetchResult, d: PipelineDeps, extra: {
   return {
     kind: "saved", facts, headers: fetch.headers, issues: liveIssues(facts, d.ruleCtx), targets,
     redirectIndex: extra.redirectIndex ?? null, savesLinks: targets.length > 0 || page !== null,
+    ...(extra.note !== undefined ? { note: extra.note } : {}),
   };
 }
 
@@ -166,8 +170,9 @@ async function internalOutcome(item: QueuedUrl, fetch: FetchResult, d: PipelineD
       renderError = r.error ?? "Rendering failed";
     }
   }
-  const page = extractPage(html, base, normalizeUrl);
-  return saved(item, used, d, { page, rendered, renderError, targets: pageTargets(item, page, fetch.headers, d) });
+  const { facts: page, droppedLinks } = extractPageEx(html, base, normalizeUrl);
+  const note = droppedLinks > 0 ? `${item.url} has more than ${MAX_LINKS_PER_PAGE} links: ${droppedLinks} were not recorded` : undefined;
+  return saved(item, used, d, { page, rendered, renderError, note, targets: pageTargets(item, page, fetch.headers, d) });
 }
 
 /** Robots check, fetch (or external check), render and extract one URL. Never writes; never throws on a fetch error. */
@@ -212,4 +217,20 @@ export function applyOutcome(store: CrawlStore, item: QueuedUrl, outcome: Outcom
   });
   if (outcome.savesLinks) store.saveLinks(item.id, links);
   store.saveUrl(item.id, outcome.facts, { headers: outcome.headers, issues: outcome.issues, redirectTo, state: URL_STATE.done });
+}
+
+/**
+ * applyOutcome with a safety net: the page's writes run in a savepoint, so if one throws, everything it wrote and every
+ * counter it moved is undone before the fallback error row is written (the counters then match the database).
+ * Returns the error message when the fallback was used, else null.
+ */
+export function applyGuarded(store: CrawlStore, item: QueuedUrl, outcome: Outcome, held: Set<number>, d: PipelineDeps): string | null {
+  try {
+    store.guarded(() => applyOutcome(store, item, outcome, held));
+    return null;
+  } catch (e) {
+    const msg = (e instanceof Error ? e.message : String(e)).replace(/\s+/g, " ").slice(0, 300);
+    store.guarded(() => applyOutcome(store, item, errorOutcome(item, d, msg), held));
+    return msg;
+  }
 }

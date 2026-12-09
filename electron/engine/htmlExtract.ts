@@ -21,6 +21,15 @@ import {
 export type Resolver = (raw: string, base: string) => string | null;
 
 const TEXT_MAX = 2000;
+/** Links kept per page; the rest are counted and dropped so a 10 MB page of anchors cannot exhaust the worker. */
+export const MAX_LINKS_PER_PAGE = 20000;
+const DESC_MAX = 10000;               // storage clips to 2000 but keeps this length for desc_len
+const LANG_MAX = 35;
+const ROBOTS_TOKEN_MAX = 50;
+const ROBOTS_TOKENS_MAX = 20;
+const ALT_MAX = 500;
+const RAW_URL_MAX = 4096;             // a longer href is never resolved (urlNorm refuses it), so it is not even kept
+const LIST_MAX = 100;                 // entries kept of titles, descriptions, headings and canonicals
 const RAW_CHUNK_MAX = 4000;           // stop collecting raw text for one anchor or heading past this
 const SKIP_TAGS = new Set(["script", "style", "noscript", "template", "svg", "title"]);
 const HEAD_TAGS = new Set(["html", "head", "meta", "link", "title", "base", "script", "style", "noscript", "template"]);
@@ -35,8 +44,9 @@ const newCollector = (): Collector => ({ chunks: [], len: 0, imgAlt: null });
 
 function collect(c: Collector, text: string): void {
   if (c.len >= RAW_CHUNK_MAX) return;
-  c.chunks.push(text);
-  c.len += text.length;
+  const piece = text.length > RAW_CHUNK_MAX ? text.slice(0, RAW_CHUNK_MAX) : text;
+  c.chunks.push(piece);
+  c.len += piece.length;
 }
 
 function textOf(c: Collector, max: number): string {
@@ -46,6 +56,12 @@ function textOf(c: Collector, max: number): string {
 
 /** Extract the SEO-relevant facts from one HTML document. Never throws; on an unexpected error it returns what it has. */
 export function extractPage(html: string, pageUrl: string, resolve: Resolver): PageFacts {
+  return extractPageEx(html, pageUrl, resolve).facts;
+}
+
+/** As extractPage, plus how many links were dropped past MAX_LINKS_PER_PAGE (PageFacts itself is unchanged). */
+export function extractPageEx(html: string, pageUrl: string, resolve: Resolver): { facts: PageFacts; droppedLinks: number } {
+  let droppedLinks = 0;
   const titles: string[] = [];
   const descriptions: string[] = [];
   const h1: string[] = [];
@@ -74,19 +90,20 @@ export function extractPage(html: string, pageUrl: string, resolve: Resolver): P
   const closeHeading = (): void => {
     if (!heading) return;
     const text = textOf(heading, TEXT_MAX);
-    if (heading.level === 1) h1.push(text);
-    else if (heading.level === 2) h2.push(text);
+    if (heading.level === 1) { if (h1.length < LIST_MAX) h1.push(text); }
+    else if (heading.level === 2 && h2.length < LIST_MAX) h2.push(text);
     heading = null;
   };
   const closeTitle = (): void => {
     if (!title) return;
     const text = textOf(title, TEXT_MAX);
-    if (text !== "") titles.push(text);
+    if (text !== "" && titles.length < LIST_MAX) titles.push(text);
     title = null;
   };
 
   const addLink = (type: LinkType, raw: string | undefined, rel: string[] = [], alt: string | null = null): RawLink | null => {
-    if (raw === undefined) return null;
+    if (raw === undefined || raw.length > RAW_URL_MAX) return null;
+    if (links.length >= MAX_LINKS_PER_PAGE) { droppedLinks++; return null; }
     const link: RawLink = { raw: raw.trim(), rel, nofollow: rel.includes("nofollow"), text: "", type, alt };
     links.push(link);
     return link;
@@ -96,10 +113,13 @@ export function extractPage(html: string, pageUrl: string, resolve: Resolver): P
     const name = (a.name ?? "").trim().toLowerCase();
     const content = a.content ?? "";
     if (name === "description") {
-      const d = collapse(content);
-      if (d !== "") descriptions.push(d);
+      const d = clip(collapse(clip(content, DESC_MAX * 2)), DESC_MAX);
+      if (d !== "" && descriptions.length < LIST_MAX) descriptions.push(d);
     } else if (name === "robots" || name === "yellingtoad") {
-      for (const t of robotsTokens(content)) metaRobots.add(t);
+      for (const t of robotsTokens(clip(content, ROBOTS_TOKEN_MAX * ROBOTS_TOKENS_MAX * 2))) {
+        if (metaRobots.size >= ROBOTS_TOKENS_MAX) break;
+        metaRobots.add(clip(t, ROBOTS_TOKEN_MAX));
+      }
     }
     if (!refresh && (a["http-equiv"] ?? "").trim().toLowerCase() === "refresh") refresh = parseRefresh(content);
   };
@@ -115,11 +135,11 @@ export function extractPage(html: string, pageUrl: string, resolve: Resolver): P
         case "html":
           if (!sawHtml) {
             sawHtml = true;
-            lang = (a.lang ?? "").trim() || null;
+            lang = clip((a.lang ?? "").slice(0, 200).trim(), LANG_MAX) || null;
           }
           break;
         case "base":
-          if (rawBase === null && (a.href ?? "").trim() !== "") rawBase = a.href.trim();
+          if (rawBase === null && (a.href ?? "").trim() !== "" && a.href.length <= RAW_URL_MAX) rawBase = a.href.trim();
           break;
         case "title":
           if (!inBody && svg === 0 && !title) title = newCollector();
@@ -137,7 +157,7 @@ export function extractPage(html: string, pageUrl: string, resolve: Resolver): P
         case "img": {
           const src = a.src !== undefined && a.src.trim() !== "" ? a.src : firstSrcsetUrl(a.srcset) ?? undefined;
           const alt = a.alt;
-          addLink("img", src, [], alt === undefined ? null : alt);
+          addLink("img", src, [], alt === undefined ? null : clip(alt, ALT_MAX));
           const text = collapse(alt ?? "");
           if (text !== "") {
             if (anchor && anchor.imgAlt === null) anchor.imgAlt = text;
@@ -147,7 +167,7 @@ export function extractPage(html: string, pageUrl: string, resolve: Resolver): P
         }
         case "link": {
           const rel = relTokens(a.rel);
-          if (rel.includes("canonical") && a.href !== undefined) rawCanonicals.push(a.href.trim());
+          if (rel.includes("canonical") && a.href !== undefined && a.href.length <= RAW_URL_MAX && rawCanonicals.length < LIST_MAX) rawCanonicals.push(a.href.trim());
           if (rel.includes("stylesheet") && (a.href ?? "").trim() !== "") addLink("css", a.href, rel);
           break;
         }
@@ -218,7 +238,7 @@ export function extractPage(html: string, pageUrl: string, resolve: Resolver): P
   const canonicals = [...new Set(rawCanonicals.map((c) => safeResolve(resolve, c, base)).filter((c): c is string => c !== null))];
   const refreshOut = refresh as { seconds: number; url: string | null } | null;
 
-  return {
+  const facts: PageFacts = {
     titles, descriptions, h1, h2, canonicals,
     metaRobots: [...metaRobots],
     lang,
@@ -227,6 +247,7 @@ export function extractPage(html: string, pageUrl: string, resolve: Resolver): P
     metaRefresh: refreshOut ? { seconds: refreshOut.seconds, url: refreshOut.url === null ? null : safeResolve(resolve, refreshOut.url, base) } : null,
     baseHref,
   };
+  return { facts, droppedLinks };
 }
 
 function safeResolve(resolve: Resolver, raw: string, base: string): string | null {

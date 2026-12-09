@@ -89,3 +89,28 @@ describe("queryLinks", () => {
     expect(() => queryLinks(db, { urlId: 1, dir: "up" as "in", kind: "link", ...L })).toThrow();
   });
 });
+
+describe("hostile stored values", () => {
+  it("clips every text field of a URL to 4000 characters", () => {
+    const d2 = sampleCrawlDb();
+    const long = "z".repeat(100_000);
+    d2.prepare("UPDATE urls SET title = ?, meta_desc = ?, h1 = ?, h2 = ?, meta_robots = ?, x_robots = ?, lang = ?, status_text = ?, content_type = ? WHERE id = 1")
+      .run(long, long, long, long, long, long, long, long, long);
+    const d = queryUrl(d2, 1)!;
+    for (const k of ["title", "metaDesc", "h1", "h2", "metaRobots", "xRobots", "lang", "statusText", "contentType"] as const) {
+      expect((d[k] as string).length, k).toBe(4000);
+    }
+    expect(d.titleLen).toBe(4);
+  });
+  it("clips link anchors and alt text", () => {
+    const d2 = sampleCrawlDb();
+    d2.prepare("UPDATE links SET anchor = ?, alt = ?").run("a".repeat(100_000), "b".repeat(100_000));
+    const page = queryLinks(d2, { urlId: 1, dir: "out", kind: "link", ...L });
+    expect(page.rows.length).toBeGreaterThan(0);
+    for (const r of page.rows) {
+      expect((r.anchor ?? "").length).toBeLessThanOrEqual(4000);
+      expect((r.alt ?? "").length).toBeLessThanOrEqual(4000);
+    }
+    expect(page.rows.some((r) => (r.anchor ?? "").length === 4000)).toBe(true);
+  });
+});

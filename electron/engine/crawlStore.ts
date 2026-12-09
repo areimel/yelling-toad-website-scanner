@@ -222,6 +222,27 @@ export function createCrawlStore(db: DatabaseSync, o: { now(): number; batchSize
     isOpen(): boolean { return inTx; },
     /** True once saveUrl/markSkipped ran batchSize times in this transaction: time to commit. */
     due(): boolean { return pending >= batchSize; },
+    /**
+     * Runs fn inside the open transaction as a savepoint. If it throws, its writes are rolled back, the in-memory
+     * counters return to what they were before it ran, and the error is rethrown (the transaction stays open).
+     */
+    guarded<T>(fn: () => T): T {
+      if (!inTx) throw new Error("guarded() needs an open transaction");
+      const before = { c: { ...state.c }, waiting: state.waiting, maxId: state.maxId, epoch: state.epoch };
+      const pendingBefore = pending;
+      db.exec("SAVEPOINT page");
+      try {
+        const out = fn();
+        db.exec("RELEASE page");
+        return out;
+      } catch (e) {
+        db.exec("ROLLBACK TO page");
+        db.exec("RELEASE page");
+        Object.assign(state, before);
+        pending = pendingBefore;
+        throw e;
+      }
+    },
     /** Runs fn in its own transaction (joins an open one); rolls back, restoring counters, and rethrows on error. */
     batch<T>(fn: () => T): T {
       if (inTx) return fn();

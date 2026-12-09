@@ -2,6 +2,17 @@
 import type { ResourceKind } from "../../shared/crawl/facts";
 
 const MAX_URL_LENGTH = 2048;
+/** Longest raw attribute value looked at; anything longer is refused before any other work. */
+const MAX_RAW_LENGTH = 4096;
+
+/** Trim C0 controls and spaces from both ends with a char-code loop (a regex with an end-anchored branch is quadratic). */
+function trimControls(s: string): string {
+  let start = 0;
+  let end = s.length;
+  while (start < end && s.charCodeAt(start) <= 0x20) start++;
+  while (end > start && s.charCodeAt(end - 1) <= 0x20) end--;
+  return s.slice(start, end);
+}
 
 /**
  * Resolve `raw` against `base` and return the canonical absolute http(s) URL, or null.
@@ -10,7 +21,8 @@ const MAX_URL_LENGTH = 2048;
  */
 export function normalizeUrl(raw: string, base?: string): string | null {
   // Browsers trim C0 controls and spaces at both ends, then drop tabs and newlines inside.
-  const cleaned = raw.replace(/^[\u0000- ]+|[\u0000- ]+$/g, "").replace(/[\t\n\r]/g, "");
+  if (raw.length > MAX_RAW_LENGTH) return null;
+  const cleaned = trimControls(raw).replace(/[\t\n\r]/g, "");
   if (cleaned === "") return null;
   let url: URL;
   try {

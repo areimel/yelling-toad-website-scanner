@@ -2,6 +2,8 @@
 
 const MAX_BYTES = 500 * 1024;
 const MAX_DELAY_MS = 10_000;
+/** Allow/Disallow rules kept per file; the rest are ignored. */
+export const MAX_RULES = 20_000;
 
 interface Rule {
   allow: boolean;
@@ -68,6 +70,7 @@ export function parseRobots(text: string): RobotsRules {
   const sitemapList: string[] = [];
   let current: Group | null = null;
   let collectingAgents = false;
+  let ruleCount = 0;
   for (const rawLine of input.replace(/^﻿/, "").split(/\r\n|\r|\n/)) {
     const hash = rawLine.indexOf("#");
     const line = (hash >= 0 ? rawLine.slice(0, hash) : rawLine).trim();
@@ -86,7 +89,8 @@ export function parseRobots(text: string): RobotsRules {
       if (value !== "") sitemapList.push(value);
     } else if (key === "allow" || key === "disallow") {
       collectingAgents = false;
-      if (!current || value === "") continue;
+      if (!current || value === "" || ruleCount >= MAX_RULES) continue;
+      ruleCount++;
       const { match, length } = compile(value);
       current.rules.push({ allow: key === "allow", length, match });
     } else if (key === "crawl-delay") {
@@ -98,11 +102,22 @@ export function parseRobots(text: string): RobotsRules {
   return { groups, sitemaps: sitemapList };
 }
 
-/** The groups that apply to a token: all groups naming it, else all "*" groups, else none. */
-function groupsFor(rules: RobotsRules, token: string): Group[] {
+interface Applicable { rules: Rule[]; crawlDelays: (number | null)[] }
+const applicableCache = new WeakMap<RobotsRules, Map<string, Applicable>>();
+
+/** The rules and delays of the groups that apply to a token (all groups naming it, else all "*" groups), built once per token. */
+function applicableFor(rules: RobotsRules, token: string): Applicable {
+  let byToken = applicableCache.get(rules);
+  if (byToken === undefined) { byToken = new Map(); applicableCache.set(rules, byToken); }
   const t = token.toLowerCase();
-  const specific = rules.groups.filter((g) => g.agents.includes(t));
-  return specific.length > 0 ? specific : rules.groups.filter((g) => g.agents.includes("*"));
+  let a = byToken.get(t);
+  if (a === undefined) {
+    const specific = rules.groups.filter((g) => g.agents.includes(t));
+    const groups = specific.length > 0 ? specific : rules.groups.filter((g) => g.agents.includes("*"));
+    a = { rules: groups.flatMap((g) => g.rules), crawlDelays: groups.map((g) => g.crawlDelay) };
+    byToken.set(t, a);
+  }
+  return a;
 }
 
 /**
@@ -120,19 +135,17 @@ export function isAllowed(rules: RobotsRules, url: string, agentToken = "yelling
   if (target === "/robots.txt") return true;
   target = canon(target);
   let best: Rule | null = null;
-  for (const group of groupsFor(rules, agentToken)) {
-    for (const rule of group.rules) {
-      if (!rule.match(target)) continue;
-      if (!best || rule.length > best.length || (rule.length === best.length && rule.allow && !best.allow)) best = rule;
-    }
+  for (const rule of applicableFor(rules, agentToken).rules) {
+    if (!rule.match(target)) continue;
+    if (!best || rule.length > best.length || (rule.length === best.length && rule.allow && !best.allow)) best = rule;
   }
   return best ? best.allow : true;
 }
 
 /** Crawl-delay in milliseconds for the token's group (capped at 10 s), or null when none is set. */
 export function crawlDelayMs(rules: RobotsRules, agentToken = "yellingtoad"): number | null {
-  for (const group of groupsFor(rules, agentToken)) {
-    if (group.crawlDelay !== null) return Math.min(MAX_DELAY_MS, Math.round(group.crawlDelay * 1000));
+  for (const delay of applicableFor(rules, agentToken).crawlDelays) {
+    if (delay !== null) return Math.min(MAX_DELAY_MS, Math.round(delay * 1000));
   }
   return null;
 }

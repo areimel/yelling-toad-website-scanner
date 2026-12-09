@@ -1,5 +1,13 @@
 // The SQL text and row mapping of the crawl store. Pure: no electron, takes nothing, runs nothing.
 import type { Cell, UrlFacts } from "../../shared/crawl/types";
+import { clip } from "./htmlText";
+
+/** Longest text stored per column (lengths such as desc_len keep the original length). */
+export const STORE_TEXT_MAX = 2000;
+const STATUS_TEXT_MAX = 100;
+const CONTENT_TYPE_MAX = 200;
+const LANG_MAX = 35;
+const clipped = (s: string | null, max = STORE_TEXT_MAX): string | null => (s === null ? null : clip(s, max));
 
 /** The urls columns saveUrl writes, in the order of urlValues(). */
 const SAVE_COLS = [
@@ -58,10 +66,10 @@ export function urlValues(id: number, f: UrlFacts, state: number, redirectTo: nu
   const h1 = first(f.h1);
   const pg = <T>(v: T): T | null => (p ? v : null);
   return [
-    state, f.status, f.statusText, f.error, f.contentType, f.kind, f.size, f.responseMs, f.redirectUrl, redirectTo,
-    title, pg((title ?? "").length), pg(f.titles.length), desc, pg((desc ?? "").length), pg(f.descriptions.length),
-    h1, pg((h1 ?? "").length), pg(f.h1.length), first(f.h2), pg(f.h2.length),
-    first(f.canonicals), pg(new Set(f.canonicals).size), joined(f.metaRobots), joined(f.xRobots),
-    f.indexable ? 1 : 0, f.indexReason, pg(f.wordCount), f.lang, f.rendered ? 1 : 0, now, id,
+    state, f.status, clipped(f.statusText, STATUS_TEXT_MAX), f.error, clipped(f.contentType, CONTENT_TYPE_MAX), f.kind, f.size, f.responseMs, f.redirectUrl, redirectTo,
+    clipped(title), pg((title ?? "").length), pg(f.titles.length), clipped(desc), pg((desc ?? "").length), pg(f.descriptions.length),
+    clipped(h1), pg((h1 ?? "").length), pg(f.h1.length), clipped(first(f.h2)), pg(f.h2.length),
+    clipped(first(f.canonicals), 4096), pg(new Set(f.canonicals).size), clipped(joined(f.metaRobots)), clipped(joined(f.xRobots)),
+    f.indexable ? 1 : 0, f.indexReason, pg(f.wordCount), clipped(f.lang, LANG_MAX), f.rendered ? 1 : 0, now, id,
   ];
 }

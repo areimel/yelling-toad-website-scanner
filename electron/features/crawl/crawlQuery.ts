@@ -12,7 +12,7 @@ import {
   VIEWS, filterKey, filtersOfView, isColumnOfView, isFilterOfView, isPredicateId, isViewId, issuesOfView, viewById,
   type ViewId,
 } from "../../../shared/crawl/views";
-import { COLUMN_SQL, PREDICATE_SQL, SEARCH_COLUMNS, baseWhere } from "./viewSql";
+import { COLUMN_SQL, NOT_NULL_COLUMNS, PREDICATE_SQL, SEARCH_COLUMNS, baseWhere, cellSql } from "./viewSql";
 
 type Param = string | number;
 type RowsArgs = Omit<RowsQuery, "crawlId">;
@@ -26,11 +26,15 @@ const ISSUE_EXISTS = "EXISTS (SELECT 1 FROM issues i WHERE i.issue = ? AND i.url
 /** Escapes % _ and \ so a search term matches literally under `LIKE ? ESCAPE '\'`. */
 const escapeLike = (term: string): string => term.replace(/[\\%_]/g, (c) => `\\${c}`);
 
-/** Text sorts ignore case; NULLs come last in both directions; the id breaks ties. */
+/**
+ * Text sorts ignore case; NULLs come last in both directions; the id breaks ties. NOT NULL columns skip the IS NULL
+ * term. crawled_at is not monotonic with id (the queue is breadth first), so the default sort keeps its full ORDER BY.
+ */
 function orderBy(column: ColumnId, dir: "asc" | "desc"): string {
   const t = COLUMNS[column].type;
   const expr = t === "text" || t === "url" || t === "enum" ? `${COLUMN_SQL[column]} COLLATE NOCASE` : COLUMN_SQL[column];
-  return `ORDER BY ${COLUMN_SQL[column]} IS NULL, ${expr} ${dir === "desc" ? "DESC" : "ASC"}, u.id ASC`;
+  const nulls = NOT_NULL_COLUMNS.has(column) ? "" : `${COLUMN_SQL[column]} IS NULL, `;
+  return `ORDER BY ${nulls}${expr} ${dir === "desc" ? "DESC" : "ASC"}, u.id ASC`;
 }
 
 /** WHERE and its parameters for a view, a filter and a search; throws for a filter, sort or view that does not fit. */
@@ -57,7 +61,7 @@ function whereOf(q: ExportArgs): { where: string; params: Param[] } {
 }
 
 const selectList = (view: ViewId): string =>
-  ["u.id AS id", ...viewById(view).columns.map((c, n) => `${COLUMN_SQL[c]} AS c${n}`)].join(", ");
+  ["u.id AS id", ...viewById(view).columns.map((c, n) => `${cellSql(c)} AS c${n}`)].join(", ");
 
 /** The SQL of one grid page and of its total. Throws "Invalid filter for this view" / "Invalid sort for this view". */
 export function buildRowsSql(q: RowsArgs): RowsSql {
@@ -79,6 +83,8 @@ const cellsOf = (view: ViewId, row: Raw): Cell[] =>
     return v === null || v === undefined ? null : typeof v === "bigint" ? Number(v) : (v as Cell);
   });
 
+// Cost note: every page runs the WHERE twice (rows, then COUNT). A skip-the-count option would need a field on the
+// crawl:rows contract (RowsQuery has none and RowsPage.total is always read), so it is not offered here.
 /** One page of rows (cells in the view's column order, `ids` the urls.id of each), with the total. */
 export function queryRows(db: DatabaseSync, q: RowsArgs, epoch: number): RowsPage {
   const b = buildRowsSql(q);

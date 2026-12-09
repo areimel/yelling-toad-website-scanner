@@ -206,7 +206,7 @@ describe("robustness", () => {
     const t0 = Date.now();
     const f = run(html);
     expect(Date.now() - t0).toBeLessThan(15000);
-    expect(f.links.length).toBeGreaterThan(100000);
+    expect(f.links.length).toBe(20000);   // MAX_LINKS_PER_PAGE
     expect(f.wordCount).toBeGreaterThan(500000);
   });
   it("does not collect unbounded text for an unclosed anchor", () => {

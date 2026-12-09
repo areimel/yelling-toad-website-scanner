@@ -16,7 +16,7 @@ import { isCrawlConfig, type WorkerToMain } from "../../shared/crawl/protocol";
 import { runAnalysis } from "./analysis";
 import { createCrawlStore, type CrawlMeta, type QueuedUrl } from "./crawlStore";
 import { checkExternal as realCheckExternal, fetchOnce as realFetchOnce } from "./fetcher";
-import { applyOutcome, errorOutcome, processUrl, type CheckFn, type FetchFn, type Outcome, type PipelineDeps, type RenderFn } from "./pagePipeline";
+import { applyGuarded, errorOutcome, processUrl, type CheckFn, type FetchFn, type Outcome, type PipelineDeps, type RenderFn } from "./pagePipeline";
 import { createRobotsCache } from "./robotsCache";
 import { createScheduler, type Scheduler } from "./scheduler";
 import { hostKey, makeScope, normalizeUrl } from "./urlNorm";
@@ -137,7 +137,7 @@ export function createEngine(deps: EngineDeps): Engine {
       maxHtmlBytes: deps.maxHtmlBytes ?? MAX_HTML_BYTES, fetchOnce, checkExternal: deps.checkExternal ?? realCheckExternal,
       robots: config.respectRobots
         ? createRobotsCache({
-          userAgent: config.userAgent, timeoutMs: config.timeoutMs, signal: ac.signal, fetchOnce,
+          userAgent: config.userAgent, timeoutMs: config.timeoutMs, signal: ac.signal, fetchOnce, log,
           onDelay: (host, ms) => scheduler.setHostDelay(host, ms),
         })
         : null,
@@ -219,12 +219,9 @@ export function createEngine(deps: EngineDeps): Engine {
     if (item.internal && out.kind !== "saved") internalFetched--;
     try {
       store.begin();
-      try {
-        applyOutcome(store, item, out, held);
-      } catch (e) {
-        log("warn", `Could not save ${item.url}: ${shortMessage(e)}`);
-        applyOutcome(store, item, errorOutcome(item, pipe as PipelineDeps, shortMessage(e)), held);
-      }
+      const failure = applyGuarded(store, item, out, held, pipe as PipelineDeps);
+      if (failure !== null) log("warn", `Could not save ${item.url}: ${failure}`);
+      else if (out.kind === "saved" && out.note !== undefined) log("warn", out.note);
       if (store.due() || now() - lastCommit >= commitMs) flush();
     } catch (e) { fail(e); return; }
     if (phase === "running") pump();

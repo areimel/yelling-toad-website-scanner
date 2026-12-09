@@ -1,6 +1,7 @@
 // The detail pane's reads: one URL in full, and its links in or out. Takes a DatabaseSync, never imports electron.
 import type { DatabaseSync } from "node:sqlite";
 import { ISSUE_IDS, isIssueId, type IssueId } from "../../../shared/crawl/issues";
+import { clipSql } from "./viewSql";
 import {
   LINK_KINDS, LINK_KIND_TYPES, LINK_TYPE, LINK_TYPE_NAMES, RESOURCE_KINDS, FETCH_ERROR_KINDS, INDEX_REASONS,
   type FetchErrorKind, type IndexReason, type LinkRow, type LinksPage, type LinksQuery, type ResourceKind, type UrlDetail,
@@ -46,9 +47,17 @@ function redirectChain(db: DatabaseSync, first: Raw): UrlDetail["redirectChain"]
   return chain;
 }
 
+const URL_TEXT = ["url", "host", "status_text", "error", "content_type", "kind", "redirect_url", "title", "meta_desc", "h1", "h2",
+  "canonical", "meta_robots", "x_robots", "index_reason", "lang"];
+const URL_OTHER = ["id", "internal", "state", "depth", "found_from", "status", "size", "response_ms", "redirect_to", "title_len",
+  "title_count", "desc_len", "desc_count", "h1_len", "h1_count", "h2_count", "canonical_count", "indexable", "word_count", "inlinks",
+  "outlinks", "ext_outlinks", "rendered", "crawled_at"];
+/** Every urls column, with the text ones clipped in SQL (a hostile 5 MB value is never read whole). */
+const URL_SELECT = [...URL_OTHER.map((c) => `u.${c} AS ${c}`), ...URL_TEXT.map((c) => `${clipSql(`u.${c}`)} AS ${c}`)].join(", ");
+
 /** Every field of one URL, its headers, its issue ids (catalogue order) and its redirect chain; null if no such id. */
 export function queryUrl(db: DatabaseSync, urlId: number): UrlDetail | null {
-  const r = db.prepare("SELECT u.*, f.url AS found_from_url FROM urls u LEFT JOIN urls f ON f.id = u.found_from WHERE u.id = ?")
+  const r = db.prepare(`SELECT ${URL_SELECT}, ${clipSql("f.url")} AS found_from_url FROM urls u LEFT JOIN urls f ON f.id = u.found_from WHERE u.id = ?`)
     .get(urlId) as Raw | undefined;
   if (r === undefined) return null;
   const headers = db.prepare("SELECT headers FROM responses WHERE url_id = ?").get(urlId) as Raw | undefined;
@@ -83,8 +92,8 @@ export function queryLinks(db: DatabaseSync, q: Omit<LinksQuery, "crawlId">): Li
   const offset = Math.max(0, Math.trunc(q.offset));
   const total = (db.prepare(`SELECT COUNT(*) AS n ${from}`).get(q.urlId) as { n: number }).n;
   const raw = db.prepare(
-    `SELECT o.id AS id, o.url AS url, o.status AS status, o.internal AS internal, l.type AS type, l.anchor AS anchor,
-       l.alt AS alt, l.nofollow AS nofollow, l.pos AS pos ${from} ORDER BY ${order} LIMIT ? OFFSET ?`,
+    `SELECT o.id AS id, ${clipSql("o.url")} AS url, o.status AS status, o.internal AS internal, l.type AS type,
+       ${clipSql("l.anchor")} AS anchor, ${clipSql("l.alt")} AS alt, l.nofollow AS nofollow, l.pos AS pos ${from} ORDER BY ${order} LIMIT ? OFFSET ?`,
   ).all(q.urlId, limit, offset) as Raw[];
   const rows: LinkRow[] = raw.map((r) => ({
     urlId: r.id as number, url: r.url as string, status: num(r.status), internal: Number(r.internal) !== 0,
