@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { DISPLAY_NUM, PREFIX, displayEnv, dropLock, ensureDisplay, takeLock } from "../scripts/lib/display.mjs";
 import { seedProfile } from "../scripts/lib/seed.mjs";
+import { startFixtureSite, type FixtureSite } from "../scripts/lib/fixtureSite.mjs";
 
 const ROOT = resolve(__dirname, "..");
 
@@ -27,7 +28,9 @@ export async function stubDialogs(app: ElectronApplication, paths: { save?: stri
   }, paths);
 }
 
-export const test = base.extend<Fixtures, { display: void }>({
+interface WorkerFixtures { display: void; site: FixtureSite; slowSite: FixtureSite }
+
+export const test = base.extend<Fixtures, WorkerFixtures>({
   // Windows only ever open on the nested Xephyr display, and one test run at a time holds it.
   display: [async ({}, use) => {
     await takeLock();   // before starting the display, so two cold starts cannot stop each other's server
@@ -36,6 +39,19 @@ export const test = base.extend<Fixtures, { display: void }>({
       await use();
     } finally { dropLock(); }
   }, { scope: "worker", auto: true }],
+
+  // The local test site (scripts/lib/fixtureSite.mjs); /slow answers quickly here so a crawl ends fast.
+  site: [async ({}, use) => {
+    const site = await startFixtureSite({ slowMs: 50 });
+    await use(site);
+    await site.close();
+  }, { scope: "worker" }],
+  // The same site with a /slow page that holds a crawl open for a while (the pause test).
+  slowSite: [async ({}, use) => {
+    const site = await startFixtureSite({ slowMs: 6000 });
+    await use(site);
+    await site.close();
+  }, { scope: "worker" }],
 
   seed: ["seeded", { option: true }],
   // Which store backend the app runs with (dev-only override APP_STORE_BACKEND, see electron/store/config.ts).
@@ -91,9 +107,6 @@ export type Invoke = (channel: string, ...args: unknown[]) => Promise<unknown>;
 export const invokeIn = <T = unknown>(page: Page, channel: string, ...args: unknown[]): Promise<T> =>
   page.evaluate(([c, a]) => (window as unknown as { app: { invoke: Invoke } }).app.invoke(c as string, ...(a as unknown[])), [channel, args] as const) as Promise<T>;
 
-/** Names of the apps (the sheets), as shown on the sheet index (the registry names are the capitalised ids). */
-export const DEMOS: readonly string[] = [];
-
 /** Fails when the shell shows an error sheet ("This sheet stopped working") instead of the app. */
 export async function expectNoErrorSheet(page: Page): Promise<void> {
   const { expect } = await import("@playwright/test");
@@ -110,10 +123,37 @@ export async function dataAction(page: Page, button: string, confirmLabel?: stri
 export const countOf = async (page: Page, collection: string): Promise<number> =>
   ((await invokeIn<unknown[]>(page, "data:list", collection)) ?? []).length;
 
-/** Opens a demo by its registry id ("notes"): goes home if needed, then clicks its sheet-index row. */
-export async function openApp(page: Page, appId: string): Promise<void> {
-  const name = appId.charAt(0).toUpperCase() + appId.slice(1);   // registry names are the capitalised ids
-  const row = page.locator(".sheet-row").filter({ has: page.locator(".sheet-name", { hasText: new RegExp(`^${name}$`) }) });
-  if (!(await row.isVisible())) await page.getByRole("button", { name: /^Go to home/i }).click();
-  await row.click();
+/** Where a profile keeps its crawl databases. */
+export const crawlsDir = (profile: string): string => join(profile, "crawls");
+
+/** The progress block's status word ("Running", "Paused", "Done" ...). */
+export const progress = (page: Page) => page.getByRole("group", { name: "Crawl progress" });
+
+/** Types an address into the crawler sheet's address field and presses Start crawl. */
+export async function startCrawl(page: Page, address: string, mode: "Raw" | "Rendered" = "Raw"): Promise<void> {
+  await page.getByRole("textbox", { name: "Web address" }).fill(address);
+  if (mode === "Rendered") await page.getByRole("radio", { name: "Rendered" }).click();
+  await page.getByRole("button", { name: "Start crawl" }).click();
+}
+
+/** Waits until the crawl on screen has the given status (generous: a crawl takes a few seconds). */
+export async function waitStatus(page: Page, status: string, timeout = 45_000): Promise<void> {
+  const { expect } = await import("@playwright/test");
+  await expect(progress(page).getByText(status, { exact: true })).toBeVisible({ timeout });
+}
+
+/** The first row of the Crawled URLs grid whose text contains `text`. */
+export const gridRow = (page: Page, text: string | RegExp) =>
+  page.getByRole("grid", { name: "Crawled URLs" }).getByRole("row").filter({ hasText: text }).first();
+
+/** The Crawls sheet's row for a crawl name. */
+export const crawlRow = (page: Page, name: string | RegExp) =>
+  page.getByRole("list", { name: "Crawls" }).getByRole("listitem").filter({ hasText: name });
+
+/** Starts a crawl of `address` through IPC, waits for it to end and returns its id. */
+export async function crawlThroughIpc(page: Page, address: string, mode: "raw" | "rendered" = "raw"): Promise<string> {
+  const { crawlId } = await invokeIn<{ crawlId: string }>(page, "crawl:start", { url: address, mode });
+  const { expect } = await import("@playwright/test");
+  await expect.poll(() => invokeIn(page, "crawl:active"), { timeout: 45_000 }).toBeNull();
+  return crawlId;
 }

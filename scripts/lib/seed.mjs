@@ -1,8 +1,10 @@
 // Seeds an Electron user-data profile for the screenshot harness and the e2e tests
 // (CLAUDE.md, "Verifying without a person").
 //   seedProfile(dir, { light, empty }) (CLI: node scripts/capture-seed.mjs <dir> [--light])
-// Writes nothing but, with `light`, a settings.json that sets mode light: there are no demo records any more,
-// and a crawl is not seeded yet. Tests that need records create them through the app's own IPC.
+// Seeds settings only, so a capture or a test is the same on every machine: the colour mode is fixed (dark, or
+// light with `light`) instead of following the OS, and the crawl settings are written out at their defaults
+// (5 requests at once, no delay, robots.txt respected, external links checked). There are no records: a crawl is
+// made by the test or by `capture.mjs --crawl`. `empty` writes nothing at all.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
@@ -14,5 +16,11 @@ export function seedProfile(dirPath, { light = false, empty = false } = {}) {
   const dir = resolve(dirPath);
   mkdirSync(dir, { recursive: true });
   if (empty) return;
-  if (light) write(dir, "settings", { version: 1, values: { mode: "light" } });
+  write(dir, "settings", {
+    version: 1,
+    values: {
+      mode: light ? "light" : "dark",
+      crawlConcurrency: 5, crawlDelayMs: 0, crawlRespectRobots: true, crawlCheckExternal: true,
+    },
+  });
 }
