@@ -8,6 +8,7 @@ import {
   JSON_PROGRESS_MS, PLAIN_PROGRESS_MS, headerLine, logEvent, logRoute, plainProgressLine, startedEvent, statusEvent, type StartedInfo,
 } from "./crawlRunnerCore";
 import { createProgressBar, type ProgressBar } from "./output/progressBar";
+import { safeText } from "./output/safeText";
 import { progressEvent } from "./output/progressModel";
 
 export interface Reporter {
@@ -64,13 +65,15 @@ export function createReporter(ctx: Context): Reporter {
       if (plain) out.info(`Status: ${status}`);
     }),
     log(level, msg) {
+      // Worker and render host lines can quote a crawled address or a server's error text: never let them drive the terminal.
+      const text = safeText(msg);
       switch (logRoute(level, mode)) {
-        case "event": out.event(logEvent(level, msg)); break;
+        case "event": out.event(logEvent(level, msg)); break;   // JSON.stringify escapes it
         case "warning":
-          if (bar !== null) bar.log(`${out.ansiErr.yellow("warning:")} ${msg}`);
-          else out.warn(msg);
+          if (bar !== null) bar.log(`${out.ansiErr.yellow("warning:")} ${text}`);
+          else out.warn(text);
           break;
-        case "line": line(msg); break;
+        case "line": line(text); break;
         case "drop": break;
       }
     },
