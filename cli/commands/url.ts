@@ -1,33 +1,120 @@
-// `url <id> <address|urlId> [--links inlinks|outlinks|images]`: one URL in full, optionally with its links.
-//
-// BRIEF (replace the stub; keep this header up to date):
-// - Args: ParsedCommand<"url">: `args.positionals.id`, `args.positionals.address` (an address, or a urls.id when it is
-//   all digits); `args.flags.links` ("inlinks" | "outlinks" | "images" | undefined).
-// - Open with `withCrawl(ctx, args.positionals.id, ({ record, db }) => ...)` (cli/crawlAccess.ts). Read only.
-// - Finding the URL: digits -> that id. Otherwise look it up exactly: `SELECT id FROM urls WHERE url = ?` (parameter,
-//   never spliced). If not found and it has no scheme, try `new URL(address, record.startUrl).href` (so `/about` works),
-//   then the same with and without a trailing slash. Not found: CliError("NOT_FOUND", `No URL '<address>' in this
-//   crawl`, "Search for it: yelling-toad rows <id8> --view url --search <text>"). Keep the lookup in a pure exported
-//   function `findUrlId(db, startUrl, input): number | null` and test it.
-// - Detail: `queryUrl(db, urlId)` from electron/features/crawl/crawlDetail.ts (UrlDetail: every field, headers, issue
-//   ids, redirect chain; text already clipped). Links: `queryLinks(db, { urlId, dir, kind, offset: 0, limit: 500 })`
-//   (same module) with inlinks = { dir: "in", kind: "link" }, outlinks = { dir: "out", kind: "link" },
-//   images = { dir: "out", kind: "image" }; LinksPage.total may exceed the 500 listed: say so.
-// - JSON result: `{ "crawlId", "url": UrlDetail, "issues": [ { id, severity, label, help } ] (from ISSUE_BY_ID,
-//   shared/crawl/issues.ts, in the order UrlDetail lists them), "links"?: { "kind": "inlinks"|"outlinks"|"images",
-//   "total": n, "rows": LinkRow[] } }`.
-// - Human result: renderKeyValues (cli/output/table.ts) of the main fields with words from shared/crawl/labels.ts
-//   (INDEX_REASON_TEXT, KIND_LABEL, FETCH_ERROR_TEXT, yesNo, EMPTY) and shared/format.ts (formatBytes, formatCount);
-//   then sections "Issues" (severity coloured, label), "Redirect chain" (url and status per hop), "Headers"
-//   (name: value), and the links table when asked (Address, Status, Anchor/Alt, Type via LINK_TYPE_TEXT, Nofollow).
-//   Crawled text is hostile: pass every crawled string through safeText (cli/output/safeText.ts) in human mode.
-// - Returns 0.
-// - Tests: tests/cli/url.test.ts over a temp crawl file (tests/crawl/queryDb.ts sampleCrawlDb): by id, by full address,
-//   by path, unknown (exit 3), --links inlinks.
+// `url <id> <address|urlId> [--links inlinks|outlinks|images]`: one URL in full, optionally with its links. Read only.
+// The second argument is a urls.id (all digits) or an address (full, or a path on the crawl's site: urlLookup.ts).
+// JSON: `{ crawlId, url: UrlDetail, issues: [{id, severity, label, help}], links?: {kind, total, rows: LinkRow[]} }`;
+// `links` lists at most 500 rows (`total` may be larger). Human: key-values, then Issues, Redirect chain and Headers
+// sections, then the links table. Every crawled string goes through safeText.
+import { queryLinks, queryUrl } from "../../electron/features/crawl/crawlDetail";
+import { originOf, shortUrl } from "../../shared/crawl/cellFormat";
+import { ISSUE_BY_ID } from "../../shared/crawl/issues";
+import { EMPTY, FETCH_ERROR_TEXT, INDEX_REASON_TEXT, KIND_LABEL, LINK_TYPE_TEXT, yesNo } from "../../shared/crawl/labels";
+import type { LinkKind, LinksPage, UrlDetail } from "../../shared/crawl/types";
+import { formatBytes, formatCount } from "../../shared/format";
+import { brand } from "../../shared/brand";
 import type { ParsedCommand } from "../args";
 import type { Context } from "../context";
+import { withCrawl } from "../crawlAccess";
 import { CliError } from "../errors";
+import type { Ansi } from "../output/ansi";
+import { safeText } from "../output/safeText";
+import { renderKeyValues, renderTable } from "../output/table";
+import { findUrlId } from "../urlLookup";
 
-export async function url(_ctx: Context, _args: ParsedCommand<"url">): Promise<number> {
-  throw new CliError("INTERNAL", "Not implemented yet");
+type LinksFlag = "inlinks" | "outlinks" | "images";
+const LINKS_QUERY: Record<LinksFlag, { dir: "in" | "out"; kind: LinkKind }> = {
+  inlinks: { dir: "in", kind: "link" }, outlinks: { dir: "out", kind: "link" }, images: { dir: "out", kind: "image" },
+};
+const LINKS_LIMIT = 500;
+
+const orDash = (v: string | null): string => (v === null || v === "" ? EMPTY : safeText(v));
+const count = (v: number | null): string => (v === null ? EMPTY : formatCount(v));
+
+function summaryPairs(d: UrlDetail, origin: string | null): [string, string][] {
+  const status = d.status === null ? EMPTY : `${d.status}${d.statusText ? ` ${safeText(d.statusText)}` : ""}`;
+  return [
+    ["Address", safeText(d.url)],
+    ["Status", d.error ? FETCH_ERROR_TEXT[d.error] : status],
+    ["Type", d.kind ? KIND_LABEL[d.kind] : EMPTY],
+    ["Content type", orDash(d.contentType)],
+    ["Internal", yesNo(d.internal)],
+    ["Depth", count(d.depth)],
+    ["Found on", d.foundFromUrl ? safeText(shortUrl(d.foundFromUrl, origin)) : EMPTY],
+    ["Size", d.size === null ? EMPTY : formatBytes(d.size)],
+    ["Response time", d.responseMs === null ? EMPTY : `${formatCount(d.responseMs)} ms`],
+    ["Indexable", d.indexable === null ? EMPTY : `${yesNo(d.indexable)}${d.indexReason ? ` (${INDEX_REASON_TEXT[d.indexReason]})` : ""}`],
+    ["Redirects to", orDash(d.redirectUrl)],
+    ["Title", orDash(d.title)],
+    ["Title length", count(d.titleLen)],
+    ["Meta description", orDash(d.metaDesc)],
+    ["Description length", count(d.descLen)],
+    ["H1", orDash(d.h1)],
+    ["H2", orDash(d.h2)],
+    ["Canonical", orDash(d.canonical)],
+    ["Meta robots", orDash(d.metaRobots)],
+    ["X-Robots-Tag", orDash(d.xRobots)],
+    ["Language", orDash(d.lang)],
+    ["Words", count(d.wordCount)],
+    ["Inlinks", formatCount(d.inlinks)],
+    ["Outlinks", formatCount(d.outlinks)],
+    ["External outlinks", formatCount(d.extOutlinks)],
+    ["Rendered", yesNo(d.rendered)],
+    ["Crawled", d.crawledAt === null ? EMPTY : new Date(d.crawledAt).toISOString()],
+  ];
+}
+
+const section = (a: Ansi, title: string): string => `\n${a.bold(title)}`;
+
+function renderDetail(d: UrlDetail, issues: ReturnType<typeof expandIssues>, a: Ansi, origin: string | null, maxWidth: number | undefined): string {
+  const parts = [renderKeyValues(summaryPairs(d, origin), a)];
+  const paint = { error: a.red, warning: a.yellow, notice: a.cyan } as const;
+  parts.push(section(a, "Issues"));
+  parts.push(issues.length === 0 ? a.dim("None") : issues.map((i) => `${paint[i.severity](i.severity.padEnd(7))}  ${i.label}`).join("\n"));
+  if (d.redirectChain.length > 0) {
+    parts.push(section(a, "Redirect chain"));
+    parts.push(renderTable(["Address", "Status"], d.redirectChain.map((h) => [safeText(h.url), h.status === null ? EMPTY : String(h.status)]), { ansi: a, maxWidth }));
+  }
+  parts.push(section(a, "Headers"));
+  parts.push(d.headers.length === 0 ? a.dim("None") : d.headers.map(([k, v]) => `${safeText(k)}: ${safeText(v)}`).join("\n"));
+  return parts.join("\n");
+}
+
+function expandIssues(d: UrlDetail): { id: string; severity: "error" | "warning" | "notice"; label: string; help: string }[] {
+  return d.issues.map((id) => ({ id, severity: ISSUE_BY_ID[id].severity, label: ISSUE_BY_ID[id].label, help: ISSUE_BY_ID[id].help }));
+}
+
+function renderLinks(flag: LinksFlag, page: LinksPage, a: Ansi, maxWidth: number | undefined): string {
+  const head = section(a, flag === "images" ? "Images" : flag === "inlinks" ? "Inlinks" : "Outlinks");
+  if (page.rows.length === 0) return `${head}\n${a.dim("None")}`;
+  const table = renderTable(
+    ["Address", "Status", "Anchor / alt", "Type", "Nofollow"],
+    page.rows.map((r) => [safeText(r.url), r.status === null ? EMPTY : String(r.status), safeText(r.anchor || r.alt || ""), LINK_TYPE_TEXT[r.type], r.nofollow ? "Yes" : ""]),
+    { ansi: a, maxWidth },
+  );
+  const range = `Showing 1-${page.rows.length} of ${formatCount(page.total)}${page.total > page.rows.length ? " (the first 500 are listed)" : ""}`;
+  return `${head}\n${table}\n${a.dim(range)}`;
+}
+
+export async function url(ctx: Context, args: ParsedCommand<"url">): Promise<number> {
+  const input = args.positionals.address;
+  const flag = args.flags.links as LinksFlag | undefined;
+  await withCrawl(ctx, args.positionals.id, ({ record, db }) => {
+    const urlId = findUrlId(db, record.startUrl, input);
+    const detail = urlId === null ? null : queryUrl(db, urlId);
+    if (detail === null) {
+      throw new CliError("NOT_FOUND", `No URL '${safeText(input)}' in this crawl`,
+        `Search for it: ${brand.packageName} rows ${record.id.slice(0, 8)} --view url --search <text>`);
+    }
+    const links = flag ? queryLinks(db, { urlId: detail.id, ...LINKS_QUERY[flag], offset: 0, limit: LINKS_LIMIT }) : undefined;
+    if (flag === "inlinks" && record.status !== "done" && record.status !== "stopped") {
+      ctx.out.info("Inlinks are counted when a crawl ends, so this crawl's inlinks may be missing or incomplete.");
+    }
+    const issues = expandIssues(detail);
+    const json = { crawlId: record.id, url: detail, issues, ...(flag && links ? { links: { kind: flag, total: links.total, rows: links.rows } } : {}) };
+    ctx.out.result(json, () => {
+      const a = ctx.out.ansi;
+      const width = ctx.io.stdout.columns;
+      const text = renderDetail(detail, issues, a, originOf(record.startUrl), width);
+      return flag && links ? `${text}\n${renderLinks(flag, links, a, width)}` : text;
+    });
+  });
+  return 0;
 }

@@ -1,31 +1,87 @@
-// `show <id>`: one crawl: its record, what its file says, totals, view counts and issue counts by severity.
+// `show <id>`: one crawl: its record, what its file says (meta), totals, view counts and issue counts by severity.
+// Read only (the file is opened read-only, so it works while the crawl runs). The crawl file's meta is the truth; the
+// shown status is the meta's, or `interrupted` when it says running/analysing and no live crawl.lock backs it.
 //
-// BRIEF (replace the stub; keep this header up to date):
-// - Args: ParsedCommand<"show">: `args.positionals.id` (full id, unique prefix of >= 4 characters, or `latest`).
-// - Open with `withCrawl(ctx, args.positionals.id, ({ record, path, db }) => ...)` (cli/crawlAccess.ts): it resolves the
-//   id (NOT_FOUND / AMBIGUOUS_ID) and opens the file read-only with openCrawlReader (missing / damaged / newer become
-//   DATA_MISSING / DATA_DAMAGED / DATA_NEWER through toCliError). Read only.
-// - Meta: `SELECT key, value FROM meta`, keys from META_KEYS in electron/engine/schema.ts (values are text: parse
-//   numbers; `config` is JSON, keep it only if isCrawlConfig from shared/crawl/protocol.ts accepts it, else null).
-//   The file's meta is the truth; the record is a cache (its status may lag, e.g. a crawl killed hard).
-// - Counts: `queryOverview(db)` from electron/features/crawl/crawlQuery.ts (totals, per-view counts, issues).
-// - JSON result: `{ "crawl": <record as stored>, "file": path, "meta": { startUrl, mode, status, startedAt, finishedAt,
-//   elapsedMs, config }, "totals": OverviewTotals, "views": { <viewId>: count }, "issues": { "error": n, "warning": n,
-//   "notice": n, "distinct": <number of issue ids with count > 0> } }`. Missing meta values are null.
-// - Human result: renderKeyValues (cli/output/table.ts): Name, Id, Address, Mode, Status (crawlStatusLabel from
-//   shared/crawl/labels.ts), Started (local date and time), Duration (durationLabel(elapsedMs), shared/format.ts),
-//   URLs crawled / discovered, Internal, External, Errors / Warnings / Notices (formatCount, shared/format.ts; errors in
-//   red, warnings in yellow via ctx.out.ansi), Settings (one line: concurrency, delay, max URLs, max depth, robots);
-//   then a table of views (VIEWS from shared/crawl/views.ts order: label and count); then a dim line
-//   `Next: yelling-toad issues <id8>   |   yelling-toad export <id8> -o site.csv` (id8 = first 8 characters).
-//   If the status is resumable (RESUMABLE, shared/crawl/status.ts) add `yelling-toad resume <id8>`.
-// - Returns 0.
-// - Tests: tests/cli/show.test.ts; build a crawl file in a temp data folder with the real schema (migrate +
-//   CRAWL_MIGRATIONS, see tests/crawl/queryDb.ts sampleCrawlDb for rows) and a record through createRecords.
+// JSON: `{ crawl: <record as stored>, file: path, displayStatus, meta: { startUrl, mode, status, startedAt, finishedAt,
+// elapsedMs, config } (null for a missing value), totals: OverviewTotals, views: { <viewId>: count },
+// issues: { error, warning, notice, distinct } }`.
+import type { DatabaseSync } from "node:sqlite";
+import { META_KEYS } from "../../electron/engine/schema";
+import { queryOverview } from "../../electron/features/crawl/crawlQuery";
+import { brand } from "../../shared/brand";
+import { CRAWL_STATUSES, RESUMABLE, type CrawlStatus } from "../../shared/crawl/status";
+import { crawlStatusLabel } from "../../shared/crawl/labels";
+import { isCrawlConfig } from "../../shared/crawl/protocol";
+import type { CrawlConfig } from "../../shared/crawl/types";
+import { VIEWS } from "../../shared/crawl/views";
+import { durationLabel, formatCount } from "../../shared/format";
 import type { ParsedCommand } from "../args";
 import type { Context } from "../context";
-import { CliError } from "../errors";
+import { withCrawl } from "../crawlAccess";
+import { safeText } from "../output/safeText";
+import { renderKeyValues, renderTable } from "../output/table";
+import { displayStatus, liveCrawlId, localTime, shortId } from "./crawlView";
 
-export async function show(_ctx: Context, _args: ParsedCommand<"show">): Promise<number> {
-  throw new CliError("INTERNAL", "Not implemented yet");
+const BIN = brand.packageName;
+
+interface Meta {
+  startUrl: string | null; mode: string | null; status: CrawlStatus | null;
+  startedAt: number | null; finishedAt: number | null; elapsedMs: number | null; config: CrawlConfig | null;
+}
+
+const num = (s: string | undefined): number | null => {
+  const n = s === undefined || s.trim() === "" ? NaN : Number(s);
+  return Number.isFinite(n) ? n : null;
+};
+
+function readMeta(db: DatabaseSync): Meta {
+  const m = new Map((db.prepare("SELECT key, value FROM meta").all() as { key: string; value: string }[]).map((r) => [r.key, r.value]));
+  let config: CrawlConfig | null = null;
+  try {
+    const parsed: unknown = JSON.parse(m.get(META_KEYS.config) ?? "null");
+    if (isCrawlConfig(parsed)) config = parsed;
+  } catch { /* not JSON: no config */ }
+  const status = m.get(META_KEYS.status);
+  return {
+    startUrl: m.get(META_KEYS.startUrl) ?? null, mode: m.get(META_KEYS.mode) ?? null,
+    status: CRAWL_STATUSES.find((s) => s === status) ?? null,
+    startedAt: num(m.get(META_KEYS.startedAt)), finishedAt: num(m.get(META_KEYS.finishedAt)), elapsedMs: num(m.get(META_KEYS.elapsedMs)), config,
+  };
+}
+
+const settingsLine = (c: CrawlConfig): string =>
+  [`concurrency ${c.concurrency}`, `delay ${c.delayMs} ms`, `max URLs ${c.maxUrls === 0 ? "no limit" : formatCount(c.maxUrls)}`,
+    `max depth ${c.maxDepth === 0 ? "no limit" : c.maxDepth}`, `robots.txt ${c.respectRobots ? "respected" : "ignored"}`].join(", ");
+
+export async function show(ctx: Context, args: ParsedCommand<"show">): Promise<number> {
+  const live = liveCrawlId(ctx);
+  return withCrawl(ctx, args.positionals.id, ({ record, path, db }) => {
+    const meta = readMeta(db);
+    const overview = queryOverview(db);
+    const status = displayStatus(meta.status ?? record.status, record.id, live);
+    const bySeverity = { error: overview.totals.errors, warning: overview.totals.warnings, notice: overview.totals.notices };
+    const json = {
+      crawl: record, file: path, displayStatus: status, meta, totals: overview.totals, views: overview.views,
+      issues: { ...bySeverity, distinct: overview.issues.length },
+    };
+    ctx.out.result(json, () => {
+      const a = ctx.out.ansi;
+      const t = overview.totals;
+      const id8 = shortId(record.id);
+      const pairs: [string, string][] = [
+        ["Name", safeText(record.name)], ["Id", record.id], ["Address", safeText(meta.startUrl ?? record.startUrl)], ["Mode", meta.mode ?? record.mode],
+        ["Status", crawlStatusLabel(status)], ["Started", localTime(meta.startedAt ?? record.startedAt)], ["Duration", durationLabel(meta.elapsedMs)],
+        ["URLs crawled", `${formatCount(t.crawled)} of ${formatCount(t.discovered)} discovered`],
+        ["Internal", formatCount(t.internal)], ["External", formatCount(t.external)],
+        ["Errors", t.errors > 0 ? a.red(formatCount(t.errors)) : formatCount(t.errors)],
+        ["Warnings", t.warnings > 0 ? a.yellow(formatCount(t.warnings)) : formatCount(t.warnings)],
+        ["Notices", formatCount(t.notices)],
+        ["Settings", meta.config ? settingsLine(meta.config) : "—"],
+      ];
+      const views = renderTable(["View", "URLs"], VIEWS.map((v) => [v.label, formatCount(overview.views[v.id])]), { ansi: a, align: ["start", "end"] });
+      const next = [`${BIN} issues ${id8}`, `${BIN} export ${id8} -o site.csv`, ...(RESUMABLE.includes(status) ? [`${BIN} resume ${id8}`] : [])];
+      return `${renderKeyValues(pairs, a)}\n\n${views}\n\n${a.dim(`Next: ${next.join("   |   ")}`)}`;
+    });
+    return 0;
+  });
 }

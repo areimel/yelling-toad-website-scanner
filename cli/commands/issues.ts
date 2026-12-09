@@ -1,28 +1,57 @@
 // `issues <id> [--severity error|warning|notice]`: the issues a crawl found, with counts, in catalogue order.
 //
-// BRIEF (replace the stub; keep this header up to date):
-// - Args: ParsedCommand<"issues">: `args.positionals.id`; `args.flags.severity` ("error" | "warning" | "notice" |
-//   undefined: all).
-// - Open with `withCrawl(ctx, args.positionals.id, ({ record, db }) => ...)` (cli/crawlAccess.ts). Read only.
-// - Counts: `queryOverview(db).issues` (electron/features/crawl/crawlQuery.ts): `{ id, count }[]`, only count > 0, in
-//   catalogue order. Definitions from ISSUE_BY_ID (shared/crawl/issues.ts): severity, group, label, help, view.
-//   Filter by severity when given. Do not query `issues` yourself.
-// - JSON result: `{ "crawlId": id, "status": record.status, "totals": { "error": n, "warning": n, "notice": n },
-//   "issues": [ { id, severity, group, label, count, view, help } ] }`; totals count issue rows per severity over all
-//   issues (not only the filtered ones); `issues: []` when none.
-// - Human result: renderTable (cli/output/table.ts) headers Severity, Issue, Count (align end); severity words from
-//   SEVERITIES (shared/crawl/issues.ts) singular lowercase ("error"), coloured red / yellow / dim with ctx.out.ansi;
-//   counts with formatCount (shared/format.ts); `maxWidth: ctx.io.stdout.columns`. Then one summary line
-//   `<n> errors, <n> warnings, <n> notices` and a dim hint
-//   `See the URLs: yelling-toad rows <id8> --view <view> --filter <issueId>` for the first issue listed.
-//   If the record's status is not done/stopped (analysis has not run), add ctx.out.info: "Post-crawl checks (duplicates,
-//   broken links, redirect chains) appear once the crawl finishes." None: "No issues found." (still exit 0).
-// - Returns 0 (the exit-code threshold is crawl's --fail-on, not this command).
-// - Tests: tests/cli/issues.test.ts over a temp crawl file built like tests/crawl/queryDb.ts sampleCrawlDb.
+// Counts come from queryOverview(db).issues (only count > 0); definitions from ISSUE_BY_ID. `--severity` filters the
+// list, not the totals. Post-crawl checks (duplicates, broken links, redirect chains) exist only once analysis has
+// run, so `analysed` is true only for a done or stopped crawl; a crawl still being written is also `partial`.
+// JSON result: { crawlId, status, analysed, totals: {error, warning, notice}, issues: [{id, label, severity, group,
+// view, count, help}], partial? }.
+// Human: per severity a heading with its issue and URL counts, then a table (Issue, URLs, with the issue id to pass to
+// `rows --filter`), a summary line, and the `rows` command for the first few issues. Always returns 0.
+import { queryOverview } from "../../electron/features/crawl/crawlQuery";
+import { ISSUE_BY_ID, SEVERITIES } from "../../shared/crawl/issues";
+import { formatCount } from "../../shared/format";
 import type { ParsedCommand } from "../args";
+import { withCrawl } from "../crawlAccess";
 import type { Context } from "../context";
-import { CliError } from "../errors";
+import { renderTable } from "../output/table";
+import { PARTIAL_NOTE, isPartial, rowsCommand } from "../rowsView";
 
-export async function issues(_ctx: Context, _args: ParsedCommand<"issues">): Promise<number> {
-  throw new CliError("INTERNAL", "Not implemented yet");
+const HINTS = 3;
+const DEFAULT_WIDTH = 100;
+
+export async function issues(ctx: Context, args: ParsedCommand<"issues">): Promise<number> {
+  return withCrawl(ctx, args.positionals.id, ({ record, db }) => {
+    const overview = queryOverview(db);
+    const partial = isPartial(ctx, record);
+    if (partial) ctx.out.info(PARTIAL_NOTE);
+    const analysed = record.status === "done" || record.status === "stopped";
+    const { severity } = args.flags;
+    const list = overview.issues
+      .map(({ id, count }) => ({ id, label: ISSUE_BY_ID[id].label, severity: ISSUE_BY_ID[id].severity, group: ISSUE_BY_ID[id].group, view: ISSUE_BY_ID[id].view, count, help: ISSUE_BY_ID[id].help }))
+      .filter((i) => severity === undefined || i.severity === severity);
+    const t = overview.totals;
+    const totals = { error: t.errors, warning: t.warnings, notice: t.notices };
+    const json = { crawlId: record.id, status: record.status, analysed, totals, issues: list, ...(partial ? { partial: true } : {}) };
+    ctx.out.result(json, () => {
+      const a = ctx.out.ansi;
+      if (!analysed) ctx.out.info("Post-crawl checks (duplicates, broken links, redirect chains) appear once the crawl finishes.");
+      if (list.length === 0) return "No issues found.";
+      const color = { error: a.red, warning: a.yellow, notice: a.dim } as const;
+      const blocks: string[] = [];
+      for (const s of SEVERITIES) {
+        const group = list.filter((i) => i.severity === s.id);
+        if (group.length === 0) continue;
+        const heading = color[s.id](a.bold(`${s.label} (${group.length} ${group.length === 1 ? "issue" : "issues"}, ${formatCount(totals[s.id])} URLs)`));
+        const table = renderTable(["Issue", "URLs", "Id"], group.map((i) => [i.label, formatCount(i.count), i.id]), { ansi: a, maxWidth: ctx.io.stdout.columns ?? DEFAULT_WIDTH, align: ["start", "end", "start"] });
+        blocks.push(`${heading}\n${table}`);
+      }
+      const hints = list.slice(0, HINTS).map((i) => a.dim(`  ${rowsCommand(record.id, { view: i.view, filter: i.id })}`));
+      return [
+        blocks.join("\n\n"), "",
+        `${formatCount(totals.error)} errors, ${formatCount(totals.warning)} warnings, ${formatCount(totals.notice)} notices`, "",
+        a.dim("See the URLs:"), ...hints,
+      ].join("\n");
+    });
+    return 0;
+  });
 }
