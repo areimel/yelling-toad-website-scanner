@@ -1,6 +1,11 @@
 # Changelog
 
 ## 0.1.0 - 2026-12-09
+
+**First demo of Yelling Toad**
+
+A free desktop crawler for SEO audits: crawl a site, read its issues, inspect any URL and export CSV.
+
 - First demo of Yelling Toad, a free desktop website crawler for SEO audits, built on the Electron app template; the template's eight demo apps are removed
 - Crawl engine in a worker thread: breadth-first queue stored in the crawl file, robots.txt with Allow, Disallow, wildcards and Crawl-delay, redirects recorded hop by hop, HTML parsed with htmlparser2, indexability with a reason for every URL
 - Each crawl is one SQLite file in the app's data folder; pause, resume, stop, and resume after a quit or crash
