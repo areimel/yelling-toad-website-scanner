@@ -41,6 +41,7 @@
   --line-w: 1px; --focus-w: 2px; --focus-offset: 2px;
   --control-h: 34px;
   --select-bar: 3px;   /* the accent bar on the left of a selected row */
+  --row-h: 28px;       /* one row of a data grid */
   --bullet: 7px;       /* the solid square used as a bullet or status light */
 
   /* Layers */

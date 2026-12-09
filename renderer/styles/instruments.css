@@ -26,6 +26,7 @@ button.bar-list-row:focus-visible { outline-offset: -2px; }
 .bar-list-track { display: block; height: 6px; background: var(--line); }
 .bar-list-fill { display: block; height: 100%; width: calc(var(--bar, 0) * 100%); background: var(--accent); }
 .bar-list-quiet .bar-list-fill { background: var(--text); }
+.bar-list-danger .bar-list-fill { background: var(--danger); }
 .bar-list-count { font-size: var(--fs-sm); color: var(--text-muted); text-align: right; min-width: 2ch; }
 
 /* BarStrip: bars grow from a baseline rule. */

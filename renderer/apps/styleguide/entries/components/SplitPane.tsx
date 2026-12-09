@@ -1,4 +1,5 @@
 import { SplitPane } from "../../../../components/common/SplitPane";
+import { Live } from "../../Live";
 import type { CatalogueEntry } from "../../types";
 
 export const entry = {
@@ -7,7 +8,7 @@ export const entry = {
   family: "layout",
   source: "renderer/components/common/SplitPane.tsx",
   exports: ["SplitPane"],
-  purpose: "Two side-by-side regions with a fixed-width start column and a flexible end column, each scrolling on its own. It fills its parent's height, so it is for a full-screen pane layout rather than a block inside a page.",
+  purpose: "Two regions, side by side or stacked, one with a fixed size and one flexible, each scrolling on its own, with an optional draggable divider. It fills its parent's height, so it is for a full-screen pane layout rather than a block inside a page.",
   useFor: [
     "A master list beside a detail view, where the list keeps its width while the detail changes.",
     "A list that scrolls on its own next to content that scrolls on its own.",
@@ -15,9 +16,9 @@ export const entry = {
   notFor: [
     "Two columns of ordinary page content that should not fill the height: use a plain CSS grid.",
     "Three or more regions: nest SplitPane or lay them out with CSS grid.",
-    "A resizable divider: the start width is set by startWidth, the pane does not drag.",
+    "A drag handle without a size you keep: pass size and onSizeChange together, or the pane stays fixed.",
   ],
-  snippet: "<SplitPane label=\"List and detail\" startWidth=\"240px\"\n  start={<NoteList />} end={<NoteEditor />} />",
+  snippet: "<SplitPane label=\"List and detail\" size={w} onSizeChange={setW} min={160} max={480}\n  start={<NoteList />} end={<NoteEditor />} />\n// stacked, the end pane fixed: orientation=\"column\" fixed=\"end\"",
   specimens: [
     {
       label: "Default start width", wide: true,
@@ -42,6 +43,30 @@ export const entry = {
             end={<p>The end column keeps the rest.</p>}
           />
         </div>
+      ),
+    },
+    {
+      label: "Draggable, side by side", wide: true,
+      render: () => (
+        <Live initial={220}>{(w, set) => (
+          <div style={{ height: 180 }}>
+            <SplitPane label="Draggable row" size={w} onSizeChange={set} min={120} max={420}
+              start={<p className="styleguide-muted">{w}px. Drag the line, or focus it and use arrow keys.</p>}
+              end={<p>The end column keeps the rest.</p>} />
+          </div>
+        )}</Live>
+      ),
+    },
+    {
+      label: "Draggable, stacked, end fixed", wide: true,
+      render: () => (
+        <Live initial={80}>{(h, set) => (
+          <div style={{ height: 220 }}>
+            <SplitPane label="Draggable column" orientation="column" fixed="end" size={h} onSizeChange={set} min={48} max={160}
+              start={<p>The start pane flexes.</p>}
+              end={<p className="styleguide-muted">{h}px. Arrow keys step 16, Shift 64, Home and End jump.</p>} />
+          </div>
+        )}</Live>
       ),
     },
   ],

@@ -20,7 +20,7 @@ export const SPACES = ["sp-1", "sp-2", "sp-3", "sp-4", "sp-5", "sp-6", "sp-7"] a
 export const OTHER_TOKENS = [
   "font-text", "font-display", "font-mono",
   "lh-tight", "lh-body",
-  "r", "r-pill", "line-w", "focus-w", "focus-offset", "control-h", "select-bar", "bullet",
+  "r", "r-pill", "line-w", "focus-w", "focus-offset", "control-h", "select-bar", "row-h", "bullet",
   "z-base", "z-chrome", "z-popover", "z-dialog", "z-toast",
   "dur-fast", "dur", "ease",
   "titlebar-h", "rail-w", "footer-h", "content-max",

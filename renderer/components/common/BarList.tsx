@@ -10,8 +10,8 @@ interface Props {
   /** Given, a row whose id is not "" is a button. */
   onSelect?(id: string): void;
   ariaLabel: string;
-  /** "quiet" fills the bars with the text colour instead of the accent. */
-  tone?: "accent" | "quiet";
+  /** "quiet" fills the bars with the text colour instead of the accent; "danger" uses the danger colour. */
+  tone?: "accent" | "quiet" | "danger";
   className?: string;
 }
 
@@ -21,7 +21,7 @@ type BarStyle = CSSProperties & { "--bar": number };
 export function BarList({ items, max, onSelect, ariaLabel, tone = "accent", className }: Props) {
   const top = max ?? Math.max(0, ...items.map((i) => i.count));
   return (
-    <ul className={cx("bar-list", tone === "quiet" && "bar-list-quiet", className)} aria-label={ariaLabel}>
+    <ul className={cx("bar-list", tone === "quiet" && "bar-list-quiet", tone === "danger" && "bar-list-danger", className)} aria-label={ariaLabel}>
       {items.map((i) => {
         const style: BarStyle = { "--bar": top > 0 ? Math.min(1, Math.max(0, i.count / top)) : 0 };
         const body = (
