@@ -12,7 +12,7 @@
 // `done` resolves with the final status once everything is committed and the store is closed (the db stays open).
 import type { DatabaseSync } from "node:sqlite";
 import type { CrawlConfig, CrawlMode } from "../../shared/crawl/types";
-import { isCrawlConfig, type WorkerToMain } from "../../shared/crawl/protocol";
+import { isCrawlConfig, PAUSE_GRACE_MS, type WorkerToMain } from "../../shared/crawl/protocol";
 import { runAnalysis } from "./analysis";
 import { createCrawlStore, type CrawlMeta, type QueuedUrl } from "./crawlStore";
 import { checkExternal as realCheckExternal, fetchOnce as realFetchOnce } from "./fetcher";
@@ -267,7 +267,7 @@ export function createEngine(deps: EngineDeps): Engine {
       phase = "pausing";
       if (wake !== null) { clearTimeout(wake); wake = null; }
       try { requeueBuffer(); } catch (e) { fail(e); return; }
-      grace = setTimeout(() => ac.abort(), deps.pauseGraceMs ?? 5000);
+      grace = setTimeout(() => ac.abort(), deps.pauseGraceMs ?? PAUSE_GRACE_MS);
       if (inFlight.size === 0) finish("paused");
     },
     stop(): void {

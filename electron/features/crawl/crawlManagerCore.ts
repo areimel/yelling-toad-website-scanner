@@ -3,7 +3,7 @@
 import { join } from "node:path";
 import { orphans } from "./crawlFilesCore";
 import { RESUMABLE, type CrawlCounters, type CrawlProgress, type CrawlStatus } from "../../../shared/crawl/types";
-import type { WorkerStatus } from "../../../shared/crawl/protocol";
+import { PAUSE_GRACE_MS, type WorkerStatus } from "../../../shared/crawl/protocol";
 
 export const ALREADY_RUNNING = "A crawl is already running. Stop it before starting another.";
 export const WORKER_FILE = "crawlWorker.js";
@@ -19,10 +19,34 @@ export const isSettled = (s: CrawlStatus): boolean => (SETTLED as readonly strin
 /** Statuses that end a crawl for good (the record gets a finishedAt). */
 export const isFinal = (s: CrawlStatus): boolean => s === "done" || s === "stopped" || s === "failed";
 
-/** The status a worker leaves behind when it exits: its last settled status, else failed. */
-export function statusOnExit(settled: WorkerStatus | null): WorkerStatus {
-  return settled ?? "failed";
+/**
+ * The status a run ends with when its worker exits. A status the worker posted wins (including its own "failed").
+ * Without one: a worker that raised an error (out of memory included) failed; a worker main itself terminated
+ * (quit, a stop or pause that did not drain, an analysis that ran too long) is only interrupted, so it can resume;
+ * anything else died on its own and failed.
+ */
+export function exitStatus(f: { settled: WorkerStatus | null; errored: boolean; killedByMain: boolean }): WorkerStatus | "interrupted" {
+  if (f.settled !== null) return f.settled;
+  if (f.errored) return "failed";
+  return f.killedByMain ? "interrupted" : "failed";
 }
+
+export const READY_TIMEOUT_MS = 15_000;
+/** A resume counts rows and loads the in-flight ids of a possibly huge file before it posts ready. */
+export const RESUME_READY_TIMEOUT_MS = 60_000;
+export const readyTimeoutMs = (resume: boolean): number => (resume ? RESUME_READY_TIMEOUT_MS : READY_TIMEOUT_MS);
+
+export const DRAIN_TIMEOUT_MS = 20_000;
+export const ANALYSIS_TIMEOUT_MS = 10 * 60_000;
+/** Analysis blocks the worker's thread, so a stop or pause cannot be read: after this the worker is killed (the transaction rolls back). */
+export const ANALYSIS_SIGNAL_KILL_MS = 5_000;
+/** Quit: the engine's pause grace plus a second to commit, then main terminates the worker. */
+export const SHUTDOWN_MS = PAUSE_GRACE_MS + 1_000;
+
+/** How long the worker may take to answer a stop or pause, by the status it is in; `analysing` cannot answer at all. */
+export const signalKillMs = (status: CrawlStatus): number => (status === "analysing" ? ANALYSIS_SIGNAL_KILL_MS : DRAIN_TIMEOUT_MS);
+/** The kill timer armed when analysis starts: short when a stop or pause is already waiting for the worker. */
+export const analysisKillMs = (signalled: boolean): number => (signalled ? ANALYSIS_SIGNAL_KILL_MS : ANALYSIS_TIMEOUT_MS);
 
 export interface RateSample { t: number; crawled: number }
 export const RATE_WINDOW_MS = 5000;

@@ -1,6 +1,6 @@
 // The pure part of rendered mode (renderPool.ts, renderSession.ts): which URLs a render window may load or go to,
 // how big the pool is, when a window is replaced, how long a render may take and how its answer is shaped.
-import type { RenderResult } from "../../../shared/crawl/protocol";
+import type { RenderRequest, RenderResult } from "../../../shared/crawl/protocol";
 
 export type RenderOutcome = Omit<RenderResult, "t" | "reqId">;
 
@@ -47,6 +47,20 @@ export function isAllowedRequestUrl(url: string): boolean {
 export function isAllowedNavigation(url: string): boolean {
   const s = schemeOf(url);
   return s === "http" || s === "https";
+}
+
+/** Longest a page may take to load, and longest it may settle, whatever the worker asks for. */
+export const MAX_TIMEOUT_MS = 120_000;
+export const MAX_SETTLE_MS = 30_000;
+
+/**
+ * The worker's request as main will act on it: the URL must be http or https, and the two times are clamped to
+ * 0..MAX_*. Null when the request must not be loaded (the worker is told the render failed).
+ */
+export function sanitizeRenderRequest(req: RenderRequest): RenderRequest | null {
+  if (typeof req.url !== "string" || req.url.length > 2048 || !isAllowedNavigation(req.url)) return null;
+  if (!Number.isFinite(req.timeoutMs) || !Number.isFinite(req.settleMs)) return null;
+  return { ...req, timeoutMs: Math.min(MAX_TIMEOUT_MS, Math.max(0, req.timeoutMs)), settleMs: Math.min(MAX_SETTLE_MS, Math.max(0, req.settleMs)) };
 }
 
 /** Windows for a crawl of this concurrency: 1 to MAX_WINDOWS. */

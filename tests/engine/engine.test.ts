@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createEngine, type Engine, type EngineDeps } from "../../electron/engine/engine";
 import type { RenderOutcome } from "../../electron/engine/pagePipeline";
+import { POST_ISSUE_IDS } from "../../shared/crawl/issues";
 import { isWorkerMessage, type WorkerToMain } from "../../shared/crawl/protocol";
 import type { CrawlConfig, CrawlMode } from "../../shared/crawl/types";
 import { startFixtureSite } from "../../scripts/lib/fixtureSite.mjs";
@@ -131,6 +132,22 @@ describe("pause, resume and stop", () => {
     const epochs = second.msgs.flatMap((m) => (m.t === "progress" ? [m.epoch] : []));
     expect(Math.min(...epochs)).toBeGreaterThan(lastEpoch);
     expect(summary(second.data)).toEqual(summary(whole.data));
+  }, 30_000);
+
+  it("a crawl killed during analysis (queue empty, analysis rolled back) resumes straight into the analysis and ends done", async () => {
+    const site = await newSite();
+    const whole = await crawl(site);
+    const path = tempDbPath();
+    await crawl(site, { path });
+    // What a kill mid-analysis leaves: every URL fetched, the analysis transaction rolled back, status not final.
+    const db = openCrawlDb(path);
+    db.prepare(`DELETE FROM issues WHERE issue IN (${POST_ISSUE_IDS.map(() => "?").join(", ")})`).run(...POST_ISSUE_IDS);
+    db.exec("UPDATE urls SET inlinks = 0; UPDATE meta SET value = 'analysing' WHERE key = 'status'");
+    db.close();
+    const r = await crawl(site, { path, resume: true });
+    expect(r.end).toBe("done");
+    expect(r.statuses).toEqual(["running", "analysing", "done"]);
+    expect(summary(r.data)).toEqual(summary(whole.data));
   }, 30_000);
 
   it("stop aborts, runs the analysis and ends stopped", async () => {

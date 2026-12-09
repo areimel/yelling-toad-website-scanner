@@ -31,7 +31,10 @@ export function register(): void {
   handle("crawl:overview", a.id, (id) => queryOverview(reader(id)));
   handle("crawl:url", a.idUrl, (id, urlId) => queryUrl(reader(id), urlId));
   handle("crawl:links", a.links, (q) => queryLinks(reader(q.crawlId), q));
-  handle("crawl:export-csv", a.exportQuery, (q) => exportCsv(q));
+  handle("crawl:export-csv", a.exportQuery, (q) => {
+    if (isStarting(q.crawlId)) throw new Error("The crawl is still starting. Try again in a moment.");
+    return exportCsv(q);
+  });
   handle("crawl:open-url", a.idUrl, async (id, urlId) => {
     const url = urlOf(id, urlId);
     if (!isHttpUrl(url)) throw new Error("Only http and https addresses can be opened.");

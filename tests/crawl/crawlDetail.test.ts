@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { queryLinks, queryUrl } from "../../electron/features/crawl/crawlDetail";
-import { sampleCrawlDb } from "./queryDb";
+import { queryLinks, queryUrl, typeClause } from "../../electron/features/crawl/crawlDetail";
+import { addLink, sampleCrawlDb } from "./queryDb";
 
 const db = sampleCrawlDb();
 const L = { offset: 0, limit: 100 };
@@ -64,8 +64,8 @@ describe("queryUrl", () => {
 describe("queryLinks", () => {
   it("lists outgoing links by position, per kind", () => {
     const out = queryLinks(db, { urlId: 1, dir: "out", kind: "link", ...L });
-    expect(out.total).toBe(5);
-    expect(out.rows.map((r) => [r.urlId, r.type, r.pos])).toEqual([[2, "a", 0], [3, "a", 1], [5, "a", 2], [21, "a", 5], [1, "canonical", 6]]);
+    expect(out.total).toBe(4);
+    expect(out.rows.map((r) => [r.urlId, r.type, r.pos])).toEqual([[2, "a", 0], [3, "a", 1], [5, "a", 2], [21, "a", 5]]);
     expect(out.rows[1]).toMatchObject({ anchor: "Copy", nofollow: true, internal: true, status: 200, url: "https://example.com/about-copy" });
     expect(out.rows[3]).toMatchObject({ internal: false, status: 200 });
     expect(queryLinks(db, { urlId: 1, dir: "out", kind: "image", ...L }).rows.map((r) => [r.urlId, r.alt])).toEqual([[12, null]]);
@@ -80,11 +80,33 @@ describe("queryLinks", () => {
     expect(queryLinks(db, { urlId: 12, dir: "in", kind: "resource", ...L })).toEqual({ total: 0, rows: [] });
   });
 
+  it("lists hyperlinks only, so rows, totals and the urls counters agree", () => {
+    const d2 = sampleCrawlDb();
+    addLink(d2, 2, 2, 2, 7);                     // a self canonical
+    addLink(d2, 2, 3, 6, 8);                     // a redirect link
+    addLink(d2, 2, 1, 7, 9);                     // a meta refresh
+    addLink(d2, 3, 2, 0, 3, { nofollow: 1 });    // a nofollow hyperlink is still a hyperlink
+    const out = queryLinks(d2, { urlId: 2, dir: "out", kind: "link", ...L });
+    expect(out.rows.map((r) => r.type)).toEqual(["a"]);
+    expect(out.total).toBe(1);
+    const into = queryLinks(d2, { urlId: 2, dir: "in", kind: "link", ...L });
+    expect(into.rows.every((r) => r.type === "a")).toBe(true);
+    expect(into.total).toBe(3);
+    expect(into.rows.some((r) => r.nofollow)).toBe(true);
+    expect(queryLinks(d2, { urlId: 1, dir: "in", kind: "link", ...L }).rows.map((r) => r.type)).toEqual(["a"]);   // not the refresh from 2
+  });
+
+  it("uses the links indexes", () => {
+    const plan = (sql: string) => (db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all() as { detail: string }[]).map((r) => r.detail).join(" | ");
+    expect(plan(`SELECT 1 FROM links l WHERE l.from_id = 1 AND ${typeClause("link")} ORDER BY l.pos`)).toMatch(/links_from/);
+    expect(plan(`SELECT 1 FROM links l WHERE l.to_id = 1 AND ${typeClause("link")}`)).toMatch(/links_to/);
+  });
+
   it("pages, caps the limit at 500 and refuses bad kinds", () => {
     const page = queryLinks(db, { urlId: 1, dir: "out", kind: "link", offset: 3, limit: 1 });
-    expect(page.total).toBe(5);
+    expect(page.total).toBe(4);
     expect(page.rows.map((r) => r.urlId)).toEqual([21]);
-    expect(queryLinks(db, { urlId: 1, dir: "out", kind: "link", offset: 0, limit: 99999 }).rows).toHaveLength(5);
+    expect(queryLinks(db, { urlId: 1, dir: "out", kind: "link", offset: 0, limit: 99999 }).rows).toHaveLength(4);
     expect(() => queryLinks(db, { urlId: 1, dir: "out", kind: "x" as "link", ...L })).toThrow();
     expect(() => queryLinks(db, { urlId: 1, dir: "up" as "in", kind: "link", ...L })).toThrow();
   });

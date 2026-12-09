@@ -25,6 +25,10 @@ export interface Run {
   logLines: number;
   lastTrayAt: number;
   closing: Promise<void> | null;
+  killedByMain: boolean;              // main terminated the worker (quit, a drain or analysis that ran too long)
+  errored: boolean;                   // the worker raised an error event (out of memory included)
+  signalled: boolean;                 // a stop or pause was sent and its caller is waiting for the exit
+  cleaned: boolean;
 }
 
 export function newRun(crawlId: string, name: string, worker: Worker, send: (p: CrawlProgress) => void): Run {
@@ -32,5 +36,6 @@ export function newRun(crawlId: string, name: string, worker: Worker, send: (p: 
     crawlId, name, worker, ready: false, settled: null, status: "running", counters: ZERO_COUNTERS, epoch: 0, elapsedMs: 0,
     samples: [], throttle: createThrottle<CrawlProgress>(send, 250), readyWait: null, exitWaiters: [],
     timer: null, invalidLogged: false, logLines: 0, lastTrayAt: 0, closing: null,
+    killedByMain: false, errored: false, signalled: false, cleaned: false,
   };
 }

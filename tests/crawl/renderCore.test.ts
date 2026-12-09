@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   ANSWER_MARGIN_MS, HTML_CAP, READ_GRACE_MS, RECYCLE_AFTER, WORKER_SLACK_MS, buildOutcome, failure, httpStatus,
   isAllowedNavigation, isAllowedRequestUrl, isFatalLoadFailure, poolSize, renderBudget, shapeHtml, shouldRecycle,
+  MAX_SETTLE_MS, MAX_TIMEOUT_MS, sanitizeRenderRequest,
 } from "../../electron/features/crawl/renderCore";
 
 describe("scheme checks", () => {
@@ -97,5 +98,25 @@ describe("isFatalLoadFailure", () => {
     expect(isFatalLoadFailure(-105, true)).toBe(true);
     expect(isFatalLoadFailure(-3, true)).toBe(false);
     expect(isFatalLoadFailure(-105, false)).toBe(false);
+  });
+});
+
+describe("sanitizeRenderRequest", () => {
+  const req = (o: Partial<{ url: string; timeoutMs: number; settleMs: number }> = {}) => ({ t: "render" as const, reqId: 4, url: "https://a.test/", timeoutMs: 20_000, settleMs: 1000, ...o });
+  it("passes a normal request through", () => {
+    expect(sanitizeRenderRequest(req())).toEqual(req());
+  });
+  it("refuses anything that is not an http or https address", () => {
+    for (const url of ["file:///etc/passwd", "javascript:alert(1)", "data:text/html,x", "chrome://gpu", "app://x", "", "a.test/x", `https://a.test/${"x".repeat(3000)}`]) {
+      expect(sanitizeRenderRequest(req({ url })), url.slice(0, 30)).toBeNull();
+    }
+  });
+  it("clamps the times", () => {
+    expect(sanitizeRenderRequest(req({ timeoutMs: 1e9, settleMs: 1e9 }))).toMatchObject({ timeoutMs: MAX_TIMEOUT_MS, settleMs: MAX_SETTLE_MS });
+    expect(sanitizeRenderRequest(req({ timeoutMs: -5, settleMs: -1 }))).toMatchObject({ timeoutMs: 0, settleMs: 0 });
+  });
+  it("refuses times that are not finite numbers", () => {
+    expect(sanitizeRenderRequest(req({ timeoutMs: NaN }))).toBeNull();
+    expect(sanitizeRenderRequest(req({ settleMs: Infinity }))).toBeNull();
   });
 });

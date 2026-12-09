@@ -35,7 +35,7 @@ test("crawl the test site and read the results", async ({ launch, profile, site 
   const detail = page.getByRole("region", { name: "URL details" });
   await expect(detail.getByText(`${site.url}/no-title`).first()).toBeVisible();
   await detail.getByRole("tab", { name: /^Inlinks/ }).click();
-  await expect(detail.getByRole("grid", { name: "Inlinks" }).getByRole("row").filter({ hasText: "/" }).nth(1)).toBeVisible();
+  await expect(detail.getByRole("grid", { name: "Inlinks" }).getByRole("row").filter({ hasText: "/" }).first()).toBeVisible();
   await expect(detail.getByRole("grid", { name: "Inlinks" })).toContainText(`${site.url}/`);
 
   // Search narrows the Internal table.

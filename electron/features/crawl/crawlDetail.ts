@@ -4,9 +4,10 @@ import { ISSUE_IDS, isIssueId, type IssueId } from "../../../shared/crawl/issues
 import { clipSql } from "./viewSql";
 import {
   LINK_KINDS, LINK_KIND_TYPES, LINK_TYPE, LINK_TYPE_NAMES, RESOURCE_KINDS, FETCH_ERROR_KINDS, INDEX_REASONS,
-  type FetchErrorKind, type IndexReason, type LinkRow, type LinksPage, type LinksQuery, type ResourceKind, type UrlDetail,
+  type FetchErrorKind, type IndexReason, type LinkKind, type LinkRow, type LinksPage, type LinksQuery, type ResourceKind, type UrlDetail,
   type UrlStateValue,
 } from "../../../shared/crawl/types";
+import type { LinkTypeName } from "../../../shared/crawl/facts";
 
 type Raw = Record<string, unknown>;
 const num = (v: unknown): number | null => (typeof v === "number" ? v : typeof v === "bigint" ? Number(v) : null);
@@ -80,14 +81,19 @@ export function queryUrl(db: DatabaseSync, urlId: number): UrlDetail | null {
   };
 }
 
+/** `= 0` for one type (lets links_from give page order and links_to narrow in one index range), else IN (...). */
+export function typeClause(kind: LinkKind): string {
+  const t = LINK_KIND_TYPES[kind].map((n) => LINK_TYPE[n]);
+  return t.length === 1 ? `l.type = ${t[0]}` : `l.type IN (${t.join(", ")})`;
+}
+
 /** The links of one URL: `out` is what it links to (page order), `in` the pages linking to it (by source address). */
 export function queryLinks(db: DatabaseSync, q: Omit<LinksQuery, "crawlId">): LinksPage {
   if (!(LINK_KINDS as readonly string[]).includes(q.kind)) throw new Error("Invalid link kind");
   if (q.dir !== "in" && q.dir !== "out") throw new Error("Invalid link direction");
-  const types = LINK_KIND_TYPES[q.kind].map((t) => LINK_TYPE[t]).join(", ");
   const [mine, other] = q.dir === "out" ? ["from_id", "to_id"] : ["to_id", "from_id"];
   const order = q.dir === "out" ? "l.pos ASC, o.id ASC" : "o.url COLLATE NOCASE ASC, l.pos ASC, o.id ASC";
-  const from = `FROM links l JOIN urls o ON o.id = l.${other} WHERE l.${mine} = ? AND l.type IN (${types})`;
+  const from = `FROM links l JOIN urls o ON o.id = l.${other} WHERE l.${mine} = ? AND ${typeClause(q.kind)}`;
   const limit = Math.min(500, Math.max(1, Math.trunc(q.limit)));
   const offset = Math.max(0, Math.trunc(q.offset));
   const total = (db.prepare(`SELECT COUNT(*) AS n ${from}`).get(q.urlId) as { n: number }).n;

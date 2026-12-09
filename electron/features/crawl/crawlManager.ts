@@ -18,19 +18,15 @@ import { newRun, type Run } from "./crawlRun";
 import { crawlIdOfFile } from "./crawlFilesCore";
 import { crawlFileExists, crawlPath, deleteCrawlFiles, listCrawlFiles } from "./crawlFiles";
 import {
-  ALREADY_RUNNING, RATE_WINDOW_MS, buildProgress, finishedNotice, hostName, isFinal, isSettled, pushRate, recordPatch,
-  resumeError, statusOnExit, trayText, workerBundlePath,
+  ALREADY_RUNNING, RATE_WINDOW_MS, SHUTDOWN_MS, analysisKillMs, buildProgress, exitStatus, finishedNotice, hostName, isSettled, pushRate,
+  readyTimeoutMs, recordPatch, resumeError, signalKillMs, trayText, workerBundlePath,
 } from "./crawlManagerCore";
 import { closeAllReaders, closeReader } from "./crawlReader";
 import { renderPage } from "./crawlRender";
 import { destroyRenderPool, prepareRenderPool } from "./renderPool";
-import { STOPPED } from "./renderCore";
+import { STOPPED, failure, sanitizeRenderRequest } from "./renderCore";
 
-const READY_TIMEOUT_MS = 15_000;
-const DRAIN_TIMEOUT_MS = 20_000;
-const ANALYSIS_TIMEOUT_MS = 10 * 60_000;
 const TERMINATE_GRACE_MS = 2_000;
-const SHUTDOWN_MS = 3_000;
 const MAX_WORKER_LOG_LINES = 200;
 
 let current: Run | null = null;
@@ -73,6 +69,7 @@ function setTimer(run: Run, ms: number, fn: () => void): void {
 /** terminate() after `ms`; if the worker is still there TERMINATE_GRACE_MS later, end the run by hand. */
 function armKill(run: Run, ms: number): void {
   setTimer(run, ms, () => {
+    run.killedByMain = true;
     void run.worker.terminate();
     setTimer(run, TERMINATE_GRACE_MS, () => onExit(run));
   });
@@ -87,7 +84,7 @@ function applyStatus(run: Run, status: CrawlStatus, error?: string): void {
   run.throttle.flush();
   patchRecord(run.crawlId, recordPatch(status, run.counters, Date.now()));
   setTrayStatus(trayText(p));
-  if (status === "analysing") armKill(run, ANALYSIS_TIMEOUT_MS);
+  if (status === "analysing") armKill(run, analysisKillMs(run.signalled));
   if (status === "done") {
     const n = finishedNotice(run.name, p);
     notify({ ...n, onClick: showWindow });
@@ -108,13 +105,15 @@ function onProgress(run: Run, m: Extract<WorkerToMain, { t: "progress" }>): void
   }
 }
 
-function onRender(run: Run, req: RenderRequest): void {
-  renderPage(req).then(
+function onRender(run: Run, raw: RenderRequest): void {
+  const req = sanitizeRenderRequest(raw);       // the worker is not trusted: http(s) only, bounded times
+  const checked = req === null ? Promise.resolve(failure("Not a web address")) : renderPage(req);
+  checked.then(
     (r) => ({ ok: r.ok, finalUrl: r.finalUrl, status: r.status, html: r.html, truncated: r.truncated, error: r.error }),
     (e: unknown) => ({ ok: false, finalUrl: null, status: null, html: null, truncated: false, error: startError(e).message }),
   ).then((r) => {
     if (current !== run || r.error === STOPPED) return;   // the crawl ended, or the pool was shut: the worker requeues it
-    post(run, { t: "rendered", reqId: req.reqId, ...r });
+    post(run, { t: "rendered", reqId: raw.reqId, ...r });
   });
 }
 
@@ -141,6 +140,8 @@ function onMessage(run: Run, raw: unknown): void {
 }
 
 function cleanup(run: Run): void {
+  if (run.cleaned) return;
+  run.cleaned = true;
   if (current === run) { current = null; destroyRenderPool(); }
   if (run.timer !== null) clearTimeout(run.timer);
   run.timer = null;
@@ -160,9 +161,10 @@ function onExit(run: Run): void {
     run.readyWait = null;
     return;
   }
-  // Killed on quit before it could drain (a render can take longer than SHUTDOWN_MS): resumable, not failed.
-  if (run.settled === null && run.closing !== null) applyStatus(run, "interrupted");
-  else if (run.settled === null) applyStatus(run, statusOnExit(null), "The crawl stopped unexpectedly");
+  if (run.settled === null) {
+    const status = exitStatus({ settled: null, errored: run.errored, killedByMain: run.killedByMain });
+    applyStatus(run, status, status === "failed" ? "The crawl stopped unexpectedly" : undefined);
+  }
   cleanup(run);
 }
 
@@ -178,15 +180,18 @@ function launch(crawlId: string, rec: { name: string; startUrl: string; mode: Cr
   current = run;
   setPreventSleep(true, "prevent-app-suspension");
   worker.on("message", (m: unknown) => onMessage(run, m));
-  worker.on("error", (e) => log.error("crawl", "The crawl worker failed", e));
+  worker.on("error", (e) => { run.errored = true; log.error("crawl", "The crawl worker failed", e); });
   worker.on("exit", () => onExit(run));
   return new Promise<void>((resolve, reject) => {
     run.readyWait = { resolve, reject };
-    setTimer(run, READY_TIMEOUT_MS, () => {
+    setTimer(run, readyTimeoutMs(resume), () => {
       run.readyWait = null;
-      void worker.terminate();
-      cleanup(run);
-      reject(new Error("The crawl engine did not start in time. Try again."));
+      run.killedByMain = true;
+      // Wait for the thread to be gone before the caller deletes the files: a worker still opening the database could recreate it.
+      void worker.terminate().catch(() => undefined).then(() => {
+        cleanup(run);
+        reject(new Error("The crawl engine did not start in time. Try again."));
+      });
     });
     post(run, msg);
   });
@@ -230,8 +235,9 @@ async function signal(crawlId: string, kind: "pause" | "stop"): Promise<void> {
   const run = current;
   if (run === null || run.crawlId !== crawlId) return;
   const gone = new Promise<void>((res) => run.exitWaiters.push(res));
-  post(run, { t: kind });
-  if (run.status !== "analysing") armKill(run, DRAIN_TIMEOUT_MS);
+  run.signalled = true;
+  post(run, { t: kind });           // an analysing worker cannot read it: the kill timer ends it (status interrupted, resumable)
+  armKill(run, signalKillMs(run.status));
   await gone;
 }
 
@@ -261,8 +267,9 @@ export function shutdownCrawls(): Promise<void> {
 
 /** Settings > Data > Reset: stop whatever runs, close the readers, delete every crawl file. */
 export async function resetCrawls(): Promise<void> {
-  const run = current;
-  if (run !== null) {
+  // A new crawl may start while this waits: keep going until none runs. Everything after the loop is synchronous,
+  // so no worker can open a file that is deleted below.
+  for (let run = current; run !== null; run = current) {
     const gone = new Promise<void>((res) => run.exitWaiters.push(res));
     post(run, { t: "stop" });
     armKill(run, 0);              // no drain: the data is going away

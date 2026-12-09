@@ -151,11 +151,11 @@ export interface UrlDetail {
   redirectChain: { url: string; status: number | null }[];
 }
 
-/** Which link types a links tab shows. */
+/** Which link types a links tab shows. "link" is hyperlinks only, the same rows urls.inlinks and urls.outlinks count. */
 export const LINK_KINDS = ["link", "image", "resource"] as const;
 export type LinkKind = (typeof LINK_KINDS)[number];
 export const LINK_KIND_TYPES: Record<LinkKind, readonly LinkTypeName[]> = {
-  link: ["a", "canonical", "redirect", "refresh"],
+  link: ["a"],
   image: ["img"],
   resource: ["css", "js", "iframe"],
 };

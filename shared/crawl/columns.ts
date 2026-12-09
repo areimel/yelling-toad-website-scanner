@@ -23,7 +23,7 @@ const en = (label: string, width = 110): ColumnDef => ({ label, type: "enum", wi
 export const COLUMNS = {
   address: url("Address", 380),
   status: { label: "Status", type: "status", width: 70, align: "end" },
-  statusText: text("Status text", 130),
+  statusText: text("Status text", 180),
   contentType: text("Content type", 170),
   kind: en("Kind", 80),
   indexable: { label: "Indexable", type: "bool", width: 90, align: "start" },

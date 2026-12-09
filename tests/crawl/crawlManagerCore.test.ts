@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { PAUSE_GRACE_MS } from "../../shared/crawl/protocol";
 import {
   buildProgress, finishedNotice, hostName, isFinal, isHttpUrl, isSettled, perSecond, pushRate, reconcilePlan, recordPatch,
-  resumeError, statusOnExit, trayText, workerBundlePath, ZERO_COUNTERS,
+  resumeError, exitStatus, trayText, readyTimeoutMs, signalKillMs, analysisKillMs, SHUTDOWN_MS, DRAIN_TIMEOUT_MS, ANALYSIS_TIMEOUT_MS, ANALYSIS_SIGNAL_KILL_MS, workerBundlePath, ZERO_COUNTERS,
 } from "../../electron/features/crawl/crawlManagerCore";
 
 const A = "0123456789abcdef";
@@ -44,9 +45,17 @@ describe("status helpers", () => {
     expect(isFinal("failed")).toBe(true);
     expect(isSettled("analysing")).toBe(false);
   });
-  it("turns an exit without a status into failed", () => {
-    expect(statusOnExit(null)).toBe("failed");
-    expect(statusOnExit("paused")).toBe("paused");
+  it.each([
+    // settled, errored, killedByMain, expected
+    ["paused", false, false, "paused"],
+    ["done", false, true, "done"],          // finished, then killed on the way out: the worker's word stands
+    ["failed", false, false, "failed"],     // the worker reported its own failure
+    [null, false, true, "interrupted"],     // quit, drain or analysis kill by main
+    [null, false, false, "failed"],         // died on its own (non-zero exit, no message)
+    [null, true, false, "failed"],          // error event, out of memory included
+    [null, true, true, "failed"],           // an error beats a later kill
+  ] as const)("exit with settled=%s errored=%s killedByMain=%s is %s", (settled, errored, killedByMain, want) => {
+    expect(exitStatus({ settled, errored, killedByMain })).toBe(want);
   });
   it("patches the record, with finishedAt only at the end", () => {
     const c = { ...ZERO_COUNTERS, crawled: 7, issues: 3 };
@@ -107,5 +116,21 @@ describe("reconcilePlan", () => {
     expect(plan.interrupt).toEqual([A, B]);
     expect(plan.missingFiles).toEqual(["2222222222222222"]);
     expect(plan.orphanFiles).toEqual(["3333333333333333.db"]);
+  });
+});
+
+describe("lifecycle timers", () => {
+  it("gives a resume longer to get ready than a fresh start", () => {
+    expect(readyTimeoutMs(false)).toBe(15_000);
+    expect(readyTimeoutMs(true)).toBe(60_000);
+  });
+  it("kills an analysing worker quickly on stop or pause, but lets a draining one finish", () => {
+    expect(signalKillMs("analysing")).toBe(ANALYSIS_SIGNAL_KILL_MS);
+    expect(signalKillMs("running")).toBe(DRAIN_TIMEOUT_MS);
+    expect(analysisKillMs(true)).toBe(ANALYSIS_SIGNAL_KILL_MS);
+    expect(analysisKillMs(false)).toBe(ANALYSIS_TIMEOUT_MS);
+  });
+  it("lets quit wait for the engine's pause grace and a second", () => {
+    expect(SHUTDOWN_MS).toBeGreaterThanOrEqual(PAUSE_GRACE_MS + 1000);
   });
 });

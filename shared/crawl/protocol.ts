@@ -27,6 +27,9 @@ export interface RenderResult {
   error: string | null;
 }
 
+/** How long a pausing engine waits for in-flight requests before it aborts them. Main's shutdown kill timer is longer. */
+export const PAUSE_GRACE_MS = 5000;
+
 /** Drain: finish in-flight requests, commit, post status "paused", exit. */
 export interface PauseMessage { t: "pause" }
 /** As pause, but the final status is "stopped" (and analysis still runs). */
