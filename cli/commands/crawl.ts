@@ -1,58 +1,82 @@
 // `crawl <url> [--mode] [--name] [config flags] [--export <file> [--view] [--format]] [--fail-on <severity>]`.
 //
-// BRIEF (replace the stub; keep this header up to date). The lifecycle lives in cli/crawlRunner.ts (shared with
-// `resume`); this file is the command: arguments in, record created, runner started, result out.
-// - Args: ParsedCommand<"crawl">: `args.positionals.url`; flags `mode` ("raw" | "rendered", default "raw"), `name`
-//   (string | undefined), the CONFIG_FLAGS (`concurrency`, `delay`, `max-urls`, `max-depth`, `timeout`, `render-wait`
-//   numbers or undefined; `user-agent` string or undefined; `no-robots`, `no-external`, `follow-nofollow`,
-//   `subdomains` booleans), `export` (string | undefined), `view` (default "internal"), `format` (default "csv"),
-//   `fail-on` ("error" | "warning" | "notice" | undefined). `args.given` lists the flags on the command line.
-// - Address: parseStartUrl(args.positionals.url) (shared/crawl/startUrl.ts); `{ok:false, error}` ->
-//   CliError("USAGE", error).
-// - Settings: `effectiveCrawlSettings(readCrawlSettings(ctx.dataDir), args.flags, args.given).config`
-//   (cli/crawlSettingsFlags.ts + cli/settingsFile.ts; warn with ctx.out.warn when the read has a `warning`). This is
-//   the one mapping of flags to settings: never map them again here.
-// - `--export -` in json mode would mix the export with the NDJSON events on stdout: refuse with USAGE
-//   ("--export - cannot be used with JSON output; give a file"). `--view`/`--format` without `--export`: USAGE.
-// - Locks (electron/features/crawl/dataLock.ts, new in this step): app.lock live -> APP_RUNNING; crawl.lock live ->
-//   ALREADY_RUNNING. Take crawl.lock ({pid, owner: "cli", crawlId}) before creating the record; release it in a
-//   finally on every path (including signals). Before starting, fix stale records left `running`/`analysing` by a
-//   CLI killed hard: reconcilePlan(records, fileNames) (electron/features/crawl/crawlManagerCore.ts) and update those
-//   records to `interrupted`, as crawlReconcile.ts does for the app; only when no live crawl.lock exists.
-// - Record: ctx.records.create({ name: args.flags.name?.trim() || hostName(url) (crawlManagerCore.ts), startUrl: url,
-//   mode, status: "running", urlCount: 0, issueCount: 0, startedAt: ctx.now(), finishedAt: null }); crawl file at
-//   join(crawlsDirOf(ctx.dataDir), crawlFileName(id)) (cli/dataDir.ts creates the folder 0700). If the worker never
-//   posts `ready`, delete the files and the record (as crawlManager.startCrawl does) and throw INTERNAL.
-// - Running: cli/crawlRunner.ts over electron/features/crawl/crawlSession.ts (the worker lifecycle moved out of
-//   crawlManager.ts: spawn new Worker(workerBundlePath(__dirname)) with the StartMessage, ready timeout, isWorkerMessage
-//   check, rate samples, kill timers, exitStatus). The runner updates the record on each status change with
-//   recordPatch(status, counters, now) (crawlManagerCore.ts) through ctx.records.update, and reports progress:
-//   - human: createProgressBar (cli/output/progressBar.ts) on ctx.io.stderr when ctx.mode.progress; otherwise
-//     ctx.out.info a line at each status change. First line: `<host>  <mode>  crawl <id16>`.
-//   - json: ctx.out.event lines, at most one `progress` a second: {"event":"started", crawlId, url, mode, file, config},
-//     {"event":"progress", ...progressEvent(p)} (cli/output/progressModel.ts), {"event":"status", status},
-//     {"event":"log", level, msg} (only with --verbose), and last {"event":"finished", status, crawlId, file,
-//     durationMs, totals: OverviewTotals, issues: {error, warning, notice}}. The totals come from queryOverview over a
-//     read-only connection (withCrawl in cli/crawlAccess.ts) after the worker exits.
-//   - rendered mode: cli/renderClient.ts answers the worker's `render` requests (later step); until it exists,
-//     `--mode rendered` throws CliError("RENDER_UNAVAILABLE", "Rendered mode is not available in the CLI yet").
-// - Signals: first SIGINT/SIGTERM sends pause (the crawl ends `paused`); a second one kills the worker (`interrupted`).
-//   Either way the exit code is 130 (ERROR_CODES.INTERRUPTED) with ctx.out.info("Paused. Resume with: yelling-toad
-//   resume <id8>"). Remove the signal handlers when done.
-// - End: status `failed` -> throw CliError("CRAWL_FAILED", <the worker's error or "The crawl failed">). `done` or
-//   `stopped`: if `--export` was given, call exportRows from cli/commands/exportCmd.ts (shared with `export`; do not
-//   duplicate it) with { view, filter: "all", search: "" }, format and the path. Then if `--fail-on` is given and
-//   any issue of that severity or worse exists (error > warning > notice; counts by severity from queryOverview),
-//   return ERROR_CODES.FAIL_ON.exit (6) after printing the result; else 0.
-// - Human result (stdout, after the bar is cleared): `Done in <durationLabel(ms)>: <n> URLs, <n> errors, <n> warnings,
-//   <n> notices` and a dim `Next: yelling-toad issues <id8>   |   yelling-toad export <id8> -o site.csv`. JSON mode
-//   prints no separate result document: the `finished` event is the result.
-// - Tests: unit-test the pure parts (argument checks, the fail-on decision, event shapes) in tests/cli/crawl.test.ts;
-//   the end-to-end run is tests/cli/cliProcess.test.ts (later step) against scripts/lib/fixtureSite.mjs.
+// This file is the command: arguments in, record created, runner started, result out. The lifecycle (worker, render
+// host, progress, signals, the record's status, the end) is cli/crawlRunner.ts, shared with `resume`.
+// - Address: parseStartUrl; settings: flags over settings.json over defaults (effectiveCrawlSettings), the one mapping.
+// - Refused with USAGE: `--export -` in json mode (stdout is the event stream), --view/--format without --export.
+// - Guards (cli/writeGuard.ts): APP_RUNNING, ALREADY_RUNNING, stale `running` records fixed to `interrupted`. The record is
+//   created `running`, then crawl.lock is taken (released in a finally; a lost race removes the record). A crawl that never
+//   starts leaves no record and no file.
+// - Exit codes: 0; 6 with --fail-on when issues of that severity or worse exist; 130 paused by a signal; CRAWL_FAILED (1).
+// - Events (json): started, progress (at most 1/s), status, log (--verbose), finished; see cli/crawlRunnerCore.ts.
+import { rmSync } from "node:fs";
+import { crawlFileSet } from "../../electron/features/crawl/crawlFilesCore";
+import { hostName } from "../../electron/features/crawl/crawlManagerCore";
+import { parseStartUrl } from "../../shared/crawl/startUrl";
 import type { ParsedCommand } from "../args";
 import type { Context } from "../context";
+import { crawlsDirOf, crawlPathOf } from "../dataDir";
+import { runCrawl } from "../crawlRunner";
+import { effectiveCrawlSettings } from "../crawlSettingsFlags";
 import { CliError } from "../errors";
+import { resolveViewQuery } from "../rowsView";
+import { readCrawlSettings } from "../settingsFile";
+import { assertNoApp, assertNoCrawl, fixStaleRecords, takeCrawlLock } from "../writeGuard";
+import { exportRows } from "./exportCmd";
 
-export async function crawl(_ctx: Context, _args: ParsedCommand<"crawl">): Promise<number> {
-  throw new CliError("INTERNAL", "Not implemented yet");
+/** The USAGE refusals that need no data folder; null when the flags are consistent. */
+export function exportFlagError(a: { export: string | undefined; given: ReadonlySet<string>; json: boolean }): string | null {
+  if (a.export === undefined) {
+    return a.given.has("view") || a.given.has("format") ? "--view and --format only apply with --export" : null;
+  }
+  if (a.export === "-" && a.json) return "--export - cannot be used with JSON output; give a file";
+  return null;
+}
+
+export async function crawl(ctx: Context, args: ParsedCommand<"crawl">): Promise<number> {
+  const f = args.flags;
+  const flagError = exportFlagError({ export: f.export, given: args.given, json: ctx.mode.json });
+  if (flagError !== null) throw new CliError("USAGE", flagError);
+  const parsed = parseStartUrl(args.positionals.url);
+  if (!parsed.ok) throw new CliError("USAGE", parsed.error);
+  const settings = readCrawlSettings(ctx.dataDir);
+  if (settings.warning) ctx.out.warn(settings.warning);
+  const config = effectiveCrawlSettings(settings, f, args.given).config;
+
+  assertNoApp(ctx);
+  assertNoCrawl(ctx);
+  fixStaleRecords(ctx);
+  crawlsDirOf(ctx.dataDir);
+  const mode = f.mode;
+  const record = ctx.records.create({
+    name: f.name?.trim() || hostName(parsed.url), startUrl: parsed.url, mode, status: "running",
+    urlCount: 0, issueCount: 0, startedAt: ctx.now(), finishedAt: null,
+  });
+  const file = crawlPathOf(ctx.dataDir, record.id);
+  const removeAll = (): void => {
+    for (const p of crawlFileSet(crawlsDirOf(ctx.dataDir), record.id)) rmSync(p, { force: true });
+    try { ctx.records.remove(record.id); } catch { /* already gone */ }
+  };
+  let lock: { release(): void };
+  try {
+    lock = takeCrawlLock(ctx, record.id);
+  } catch (e) {
+    removeAll();
+    throw e;
+  }
+  try {
+    const target = f.export;
+    return await runCrawl(ctx, {
+      record, file, resume: false, config, failOn: f["fail-on"],
+      after: target === undefined ? undefined : async (db) => {
+        const q = resolveViewQuery({ view: f.view, filter: "all", search: undefined, sort: undefined, dir: undefined });
+        const r = await exportRows(ctx, db, q, f.format, target);
+        return { file: r.file, rows: r.rows };
+      },
+      resultOnStderr: target === "-",
+      onNotStarted: removeAll,
+    });
+  } finally {
+    lock.release();
+  }
 }

@@ -28,7 +28,7 @@ export function createProgressBar(
     if (!last) return;
     if (!hidden) { stream.write(HIDE); hidden = true; }
     // One column short so a full line never wraps.
-    const width = Math.max(1, (stream.columns ?? 80) - 1);
+    const width = Math.max(1, (stream.columns || 80) - 1);
     stream.write(CLEAR + progressLine(last, width, o.ansi));
     drawn = true;
     lastDraw = now();
