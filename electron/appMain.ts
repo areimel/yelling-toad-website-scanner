@@ -16,6 +16,7 @@ import { registerIpc } from "./ipc/index";
 import { buildMenu } from "./menu";
 import { getBackend } from "./store/backend";
 import { applySettingsToNative } from "./store/settings";
+import { startUpdateCheck } from "./features/updateCheck";
 import { createWindow, getWindow, handleBeforeQuit, lockDownContents, lockDownSession, showWindow } from "./window";
 
 function shutdown(): void {
@@ -33,6 +34,7 @@ function openMainWindow(): void {
   const w = createWindow({ canHideToTray: hasTray, onClosed: () => { markRendererGone(); destroyRenderPool(); void shutdownCrawls(); } });
   // Coming back to the window: pick up what the command line tool changed (cheap: a lock read and a small file).
   w.on("focus", () => checkCliCrawl(true));
+  w.once("ready-to-show", () => startUpdateCheck());
 }
 
 export function startApp(): void {

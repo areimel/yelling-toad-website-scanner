@@ -7,6 +7,9 @@ export interface DeepLink { view: "home" | "settings" | "app"; appId?: string; r
 // yelling-toad://home | yelling-toad://settings | yelling-toad://open/<appId>[/<recordId>]
 // appId matches ^[a-z][a-z0-9-]{0,31}$, recordId isRecordId; the renderer checks appId against its registry.
 
+export type UpdateState = "off" | "checking" | "current" | "available" | "failed";
+export interface UpdateStatus { state: UpdateState; latest: { version: string; name: string } | null }
+
 export const appIpc = {
   "app:info": invoke<[], AppInfo>(),
   "app:ready": invoke<[], void>(),                       // main then flushes queued app:deep-link
@@ -18,5 +21,7 @@ export const appIpc = {
   "window:confirm-close": invoke<[], void>(),
   "window:toggle-fullscreen": invoke<[], void>(),
   "log:write": invoke<[level: "info" | "warn" | "error", message: string], void>(),  // max 2 000 chars, 20/min
+  "app:update-status": invoke<[], UpdateStatus>(),       // the page polls; nothing is pushed
   "links:open": invoke<[LinkKey], void>(),
+  "links:open-release": invoke<[version: string], void>(),  // main builds the release address; the page sends no URL
 } as const;

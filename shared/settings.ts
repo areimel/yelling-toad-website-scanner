@@ -13,6 +13,7 @@ export interface Settings extends CrawlSettings {
   accent: string | null;     // ^#[0-9a-f]{6}$ override of --accent, null = theme accent
   closeToTray: boolean;      // default false
   notifications: boolean;    // default true
+  checkForUpdates: boolean;  // default true: one request to GitHub at startup (packaged builds)
 }
 // file settings.json = { version, values }. Adding a key with a default needs no bump: an older file simply
 // lacks it and heals to the default. Bump only when a stored key changes meaning, with a migration here.
@@ -27,7 +28,7 @@ export function defaultSettings(): Settings {     // theme/mode from brand
     lightTheme: theme, darkTheme: theme,
     mode: brand.defaultMode,
     lightContrast: "hard", darkContrast: "hard",
-    accent: null, closeToTray: false, notifications: true,
+    accent: null, closeToTray: false, notifications: true, checkForUpdates: true,
     ...defaultCrawlSettings(),
   };
 }
@@ -48,6 +49,7 @@ export function healSettingsPatch(raw: unknown): Partial<Settings> {
   else if (typeof raw.accent === "string" && HEX.test(raw.accent)) out.accent = raw.accent.toLowerCase();
   if (typeof raw.closeToTray === "boolean") out.closeToTray = raw.closeToTray;
   if (typeof raw.notifications === "boolean") out.notifications = raw.notifications;
+  if (typeof raw.checkForUpdates === "boolean") out.checkForUpdates = raw.checkForUpdates;
   return { ...out, ...healCrawlSettingsPatch(raw) };
 }
 

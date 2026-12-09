@@ -6,7 +6,7 @@ describe("defaultSettings", () => {
   it("matches the contract defaults", () => {
     expect(defaultSettings()).toEqual({
       lightTheme: "toad", darkTheme: "toad", mode: "system", lightContrast: "hard", darkContrast: "hard",
-      accent: null, closeToTray: false, notifications: true,
+      accent: null, closeToTray: false, notifications: true, checkForUpdates: true,
       ...defaultCrawlSettings(),
     });
   });
@@ -23,7 +23,7 @@ describe("healSettings", () => {
     };
     expect(healSettings(raw)).toEqual({
       lightTheme: "kraft", darkTheme: "graphite", lightContrast: "soft", darkContrast: "hard",
-      mode: "dark", accent: "#aabbcc", closeToTray: true, notifications: false,
+      mode: "dark", accent: "#aabbcc", closeToTray: true, notifications: false, checkForUpdates: true,
       ...defaultCrawlSettings(),
     });
   });
@@ -81,7 +81,7 @@ describe("healSettingsPatch", () => {
     });
   });
   it("drops invalid values", () => {
-    expect(healSettingsPatch({ theme: "x", lightTheme: "x", darkContrast: "mid", mode: "auto", accent: "#12345", closeToTray: 1, notifications: "true" })).toEqual({});
+    expect(healSettingsPatch({ theme: "x", lightTheme: "x", darkContrast: "mid", mode: "auto", accent: "#12345", closeToTray: 1, notifications: "true", checkForUpdates: "yes" })).toEqual({});
   });
   it("accent: valid hex is lower-cased, null clears, anything else is dropped", () => {
     expect(healSettingsPatch({ accent: "#ABCDEF" })).toEqual({ accent: "#abcdef" });
