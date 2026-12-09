@@ -27,11 +27,8 @@ describe("routerReducer", () => {
 });
 
 describe("START_ROUTE", () => {
-  it("opens the Crawls sheet when the registry has it", () => {
-    expect(START_ROUTE).toEqual({ view: "app", appId: "crawls", recordId: null });
-    const open = (ids: string[]) => routerReducer(home, { type: "open", appId: "crawls" }, ids);
-    expect(open(["crawls", "crawler"])).toEqual(START_ROUTE);
-    expect(open(["notes"])).toEqual(home);
+  it("opens on Home", () => {
+    expect(START_ROUTE).toEqual(home);
   });
   it("opens a crawl record in the crawler", () => {
     expect(routerReducer(START_ROUTE, { type: "open", appId: "crawler", recordId: "0123456789abcdef" }, ["crawls", "crawler"]))

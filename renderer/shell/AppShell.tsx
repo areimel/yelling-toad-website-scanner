@@ -9,7 +9,7 @@ import { CREDITS } from "../utils/credits";
 import { IS_MAC } from "../utils/platform";
 import { CommandPalette } from "./CommandPalette";
 import { ErrorBoundary } from "./ErrorBoundary";
-import { Home } from "./Home";
+import { Home } from "./home/Home";
 import { Rail } from "./Rail";
 import { ShellProvider, type ShellApi, type ShellInternals, type TitleInfo } from "./ShellContext";
 import { ShortcutHelp } from "./ShortcutHelp";
@@ -50,7 +50,7 @@ export function AppShell() {
   });
   useShellEvents({ navigate, confirm: confirm.confirm, guardMessage });
 
-  const name = app?.name ?? (route.view === "settings" ? "Settings" : "Sheet index");
+  const name = app?.name ?? (route.view === "settings" ? "Settings" : "Home");
   useEffect(() => { document.title = route.view === "home" ? brand.name : `${name} - ${brand.name}`; }, [route.view, name]);
 
   const hintOf = useCallback((id: string) => hintFor(commands, id, IS_MAC), [commands]);
@@ -65,7 +65,7 @@ export function AppShell() {
 
   let content;
   if (route.view === "home") {
-    content = <Home apps={APPS} onOpen={(appId) => navigate({ type: "open", appId })} />;
+    content = <Home openHelp={() => setHelpOpen(true)} />;
   } else {
     const Sheet = app ? app.component : SettingsScreen;
     content = (
