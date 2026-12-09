@@ -276,3 +276,45 @@ describe("collection loading", () => {
     expect(capped.list()).toHaveLength(2);
   });
 });
+
+describe("reload", () => {
+  const rec = (n: number) => ({ id: id(n), title: `t${n}`, done: false, due: null, createdAt: 1, updatedAt: 2 });
+  it("adopts what another process wrote, notifies once and never writes", () => {
+    const m = memory({ version: 1, items: [rec(1)] });
+    const c = createCollection(tasks, m.io);
+    const seen: number[] = [];
+    c.onChange((items) => seen.push(items.length));
+    expect(c.reload()).toBe(false);                       // nothing changed: no event
+    m.state.file = { version: 1, items: [rec(1), rec(2)] };
+    expect(c.reload()).toBe(true);
+    expect(c.list()).toHaveLength(2);
+    expect(seen).toEqual([2]);
+    expect(m.state.writes).toBe(0);
+  });
+  it("keeps the current items when the file is damaged, newer or unreadable", () => {
+    const m = memory({ version: 1, items: [rec(1)] });
+    const c = createCollection(tasks, m.io);
+    for (const bad of [{ version: 1, items: "x" }, { version: 99, items: [] }, "junk", { items: [] }]) {
+      m.state.file = bad;
+      expect(c.reload()).toBe(false);
+      expect(c.list()).toHaveLength(1);
+    }
+    const throwing = createCollection(tasks, { ...m.io, read: () => { throw new Error("no"); } });
+    expect(throwing.reload()).toBe(false);
+  });
+  it("reads a removed file as empty", () => {
+    const m = memory({ version: 1, items: [rec(1)] });
+    const c = createCollection(tasks, m.io);
+    m.state.file = undefined;
+    expect(c.reload()).toBe(true);
+    expect(c.list()).toHaveLength(0);
+  });
+  it("sees a change made here after the reload (no change lost)", () => {
+    const m = memory({ version: 1, items: [rec(1)] });
+    const c = createCollection(tasks, m.io);
+    c.update(id(1), { title: "mine" });
+    m.state.file = { version: 1, items: [rec(1), rec(2)] };
+    c.reload();
+    expect(c.list()).toHaveLength(2);
+  });
+});

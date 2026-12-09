@@ -18,3 +18,13 @@ describe("checkDataWrite", () => {
     expect(BUNDLE_EXCLUDED).toContain("crawls");
   });
 });
+
+describe("checkDataWrite while the command line tool crawls", () => {
+  it("refuses even a rename, and leaves other collections alone", () => {
+    const cli = { owner: "cli" as const };
+    expect(checkDataWrite("crawls", "update", { name: "x" }, cli)).toMatch(/command line tool/);
+    expect(checkDataWrite("notes", "update", { title: "x" }, cli)).toBeNull();
+    expect(checkDataWrite("crawls", "update", { name: "x" }, { owner: "app" })).toBeNull();
+    expect(checkDataWrite("crawls", "update", { name: "x" }, null)).toBeNull();
+  });
+});

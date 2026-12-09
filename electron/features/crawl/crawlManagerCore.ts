@@ -6,6 +6,8 @@ import { RESUMABLE, type CrawlCounters, type CrawlProgress, type CrawlStatus } f
 import { PAUSE_GRACE_MS, type WorkerStatus } from "../../../shared/crawl/protocol";
 
 export const ALREADY_RUNNING = "A crawl is already running. Stop it before starting another.";
+/** Shown when the command line tool holds the crawl lock and the app is asked to start, resume, delete or rename. */
+export const CLI_CRAWL_RUNNING = "A crawl is running in the command line tool. Wait for it to finish, or stop it there.";
 export const WORKER_FILE = "crawlWorker.js";
 
 /** Where the worker bundle is: next to main.js, and outside the asar archive when packaged (a worker cannot load from inside it). */
@@ -120,13 +122,26 @@ export function hostName(startUrl: string): string {
   }
 }
 
+/** The message to refuse an app-side crawl action with, or null: refused only while the command line tool holds a live crawl lock. */
+export function cliLockRefusal(holder: { owner: "app" | "cli" } | null): string | null {
+  return holder !== null && holder.owner === "cli" ? CLI_CRAWL_RUNNING : null;
+}
+
+/** The crawl id a live command line crawl lock protects from the startup reconcile, as a list. */
+export function protectedCrawlIds(holder: { owner: "app" | "cli"; crawlId: string | null } | null): string[] {
+  return holder !== null && holder.owner === "cli" && holder.crawlId !== null ? [holder.crawlId] : [];
+}
+
 export interface ReconcilePlan { interrupt: string[]; missingFiles: string[]; orphanFiles: string[] }
 
-/** What startup does: records left running or analysing become interrupted; stray files and files-less records are only reported. */
-export function reconcilePlan(records: readonly { id: string; status: CrawlStatus }[], fileNames: string[]): ReconcilePlan {
+/**
+ * What startup does: records left running or analysing become interrupted; stray files and files-less records are only
+ * reported. `keep` lists crawls another process is running right now (a live command line crawl): left as they are.
+ */
+export function reconcilePlan(records: readonly { id: string; status: CrawlStatus }[], fileNames: string[], keep: readonly string[] = []): ReconcilePlan {
   const o = orphans(fileNames, records.map((r) => r.id));
   return {
-    interrupt: records.filter((r) => r.status === "running" || r.status === "analysing").map((r) => r.id),
+    interrupt: records.filter((r) => (r.status === "running" || r.status === "analysing") && !keep.includes(r.id)).map((r) => r.id),
     missingFiles: o.missingFiles, orphanFiles: o.orphanFiles,
   };
 }

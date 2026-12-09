@@ -17,9 +17,10 @@ import { setPreventSleep } from "../powerSave";
 import { setTrayStatus } from "../tray";
 import { crawlIdOfFile } from "./crawlFilesCore";
 import { crawlFileExists, crawlPath, deleteCrawlFiles, listCrawlFiles } from "./crawlFiles";
-import { ALREADY_RUNNING, finishedNotice, hostName, recordPatch, resumeError, trayText, workerBundlePath } from "./crawlManagerCore";
+import { ALREADY_RUNNING, cliLockRefusal, finishedNotice, hostName, recordPatch, resumeError, trayText, workerBundlePath } from "./crawlManagerCore";
 import { closeAllReaders, closeReader } from "./crawlReader";
 import { renderPage } from "./crawlRender";
+import { readCrawlLock, takeCrawlLock } from "./dataFolder";
 import { asError, startCrawlSession, type CrawlSession } from "./crawlSession";
 import { destroyRenderPool, prepareRenderPool } from "./renderPool";
 
@@ -51,45 +52,63 @@ function launch(crawlId: string, rec: { name: string; startUrl: string; mode: Cr
     t: "start", crawlId, dbPath: crawlPath(crawlId), startUrl: rec.startUrl, mode: rec.mode,
     config: toCrawlConfig(getSettings()), resume,
   };
+  // The lock names this crawl; a live holder (the command line tool, a race) refuses before anything is spawned.
+  const lock = takeCrawlLock(crawlId);
+  if (!lock.ok) throw new Error(cliLockRefusal(lock.holder) ?? ALREADY_RUNNING);
   if (rec.mode === "rendered") prepareRenderPool({ concurrency: start.config.concurrency, userAgent: start.config.userAgent });
   const throttle = createThrottle<CrawlProgress>((p) => emit("crawl:progress", p), 250);
   let lastTrayAt = 0;
-  const s = startCrawlSession({
-    workerPath: workerBundlePath(__dirname),
-    start,
-    hooks: {
-      onProgress(p) {
-        throttle.push(p);
-        const now = Date.now();
-        if (now - lastTrayAt >= 1000) {
-          lastTrayAt = now;
+  let s: CrawlSession;
+  try {
+    s = startCrawlSession({
+      workerPath: workerBundlePath(__dirname),
+      start,
+      hooks: {
+        onProgress(p) {
+          throttle.push(p);
+          const now = Date.now();
+          if (now - lastTrayAt >= 1000) {
+            lastTrayAt = now;
+            setTrayStatus(trayText(p));
+          }
+        },
+        onStatus({ status, progress: p, counters }) {
+          throttle.push(p);
+          throttle.flush();                 // before the record patch: the page sees the status change at once
+          patchRecord(crawlId, recordPatch(status, counters, Date.now()));
           setTrayStatus(trayText(p));
-        }
+          if (status === "done") notify({ ...finishedNotice(rec.name, p), onClick: showWindow });
+        },
+        log: (level, msg, err) => log[level]("crawl", msg, err),
+        render: renderPage,
+        onEnd(sess) {
+          if (current === sess) { current = null; destroyRenderPool(); }
+          throttle.cancel();
+          setPreventSleep(false, "prevent-app-suspension");
+          setTrayStatus(null);
+          lock.release();
+        },
       },
-      onStatus({ status, progress: p, counters }) {
-        throttle.push(p);
-        throttle.flush();                 // before the record patch: the page sees the status change at once
-        patchRecord(crawlId, recordPatch(status, counters, Date.now()));
-        setTrayStatus(trayText(p));
-        if (status === "done") notify({ ...finishedNotice(rec.name, p), onClick: showWindow });
-      },
-      log: (level, msg, err) => log[level]("crawl", msg, err),
-      render: renderPage,
-      onEnd(sess) {
-        if (current === sess) { current = null; destroyRenderPool(); }
-        throttle.cancel();
-        setPreventSleep(false, "prevent-app-suspension");
-        setTrayStatus(null);
-      },
-    },
-  });                                     // a spawn throw propagates here; current stays null
+    });                                     // a spawn throw propagates here; current stays null
+  } catch (e) { lock.release(); throw e; }
   current = s;
   setPreventSleep(true, "prevent-app-suspension");
   return s.ready;
 }
 
+/**
+ * Throws the plain refusal while the command line tool runs a crawl: nothing is created or spawned before this. Otherwise
+ * re-reads the list, so a write of ours (which saves the whole list) cannot undo what the tool changed since we last looked.
+ */
+function refuseWhileCliCrawls(): void {
+  const busy = cliLockRefusal(readCrawlLock());
+  if (busy !== null) throw new Error(busy);
+  crawls().reload();
+}
+
 export async function startCrawl(args: { url: string; mode: CrawlMode }): Promise<StartCrawlResult> {
   if (current !== null) throw new Error(ALREADY_RUNNING);
+  refuseWhileCliCrawls();
   const parsed = parseStartUrl(args.url);
   if (!parsed.ok) throw new Error(parsed.error);
   const name = hostName(parsed.url);
@@ -108,6 +127,7 @@ export async function startCrawl(args: { url: string; mode: CrawlMode }): Promis
 
 export async function resumeCrawl(crawlId: string): Promise<void> {
   if (current !== null) throw new Error(ALREADY_RUNNING);
+  refuseWhileCliCrawls();
   const rec = crawls().get(crawlId);
   const problem = resumeError(rec?.status, rec !== undefined && crawlFileExists(crawlId));
   if (problem !== null || rec === undefined) throw new Error(problem ?? "That crawl no longer exists.");
@@ -133,6 +153,7 @@ export const stopCrawl = (crawlId: string): Promise<void> => signal(crawlId, "st
 
 export function deleteCrawl(crawlId: string): void {
   if (current?.crawlId === crawlId) throw new Error("Stop the crawl before deleting it.");
+  refuseWhileCliCrawls();
   closeReader(crawlId);
   deleteCrawlFiles(crawlId);
   if (crawls().get(crawlId) !== undefined) crawls().remove(crawlId);
@@ -147,6 +168,9 @@ export function shutdownCrawls(): Promise<void> {
 
 /** Settings > Data > Reset: stop whatever runs, close the readers, delete every crawl file. */
 export async function resetCrawls(): Promise<void> {
+  // The command line tool is writing one of these files: refuse before anything is stopped or deleted.
+  const busy = cliLockRefusal(readCrawlLock());
+  if (busy !== null) throw new Error(busy);
   // A new crawl may start while this waits: keep going until none runs. Everything after the loop is synchronous,
   // so no worker can open a file that is deleted below.
   for (let s = current; s !== null; s = current) await s.signal("stop", 0);   // no drain: the data is going away

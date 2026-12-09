@@ -4,6 +4,7 @@ import { setupDevCapture } from "./devCapture";
 import { deliverDeepLink, markRendererGone, registerDeepLinks } from "./features/deepLink";
 import { argvLink } from "./features/deepLinkParse";
 import { hasActiveCrawl, shutdownCrawls } from "./features/crawl/crawlManager";
+import { checkCliCrawl, releaseAppLock, stopCliWatch, takeAppLock } from "./features/crawl/dataFolder";
 import { reconcileCrawls } from "./features/crawl/crawlReconcile";
 import { setRenderer } from "./features/crawl/crawlRender";
 import { destroyRenderPool, renderWithPool } from "./features/crawl/renderPool";
@@ -23,11 +24,15 @@ function shutdown(): void {
 
 /** Last of all, once the windows are gone (will-quit) or on a signal: a page still open could save into it. */
 function closeStore(): void {
+  stopCliWatch();
+  releaseAppLock();      // idempotent: will-quit, a signal and process exit may all get here
   getBackend().close();
 }
 
 function openMainWindow(): void {
-  createWindow({ canHideToTray: hasTray, onClosed: () => { markRendererGone(); destroyRenderPool(); void shutdownCrawls(); } });
+  const w = createWindow({ canHideToTray: hasTray, onClosed: () => { markRendererGone(); destroyRenderPool(); void shutdownCrawls(); } });
+  // Coming back to the window: pick up what the command line tool changed (cheap: a lock read and a small file).
+  w.on("focus", () => checkCliCrawl(true));
 }
 
 export function startApp(): void {
@@ -70,6 +75,7 @@ export function startApp(): void {
     for (const sig of ["SIGINT", "SIGTERM"] as const) {
       process.on(sig, () => { destroyRenderPool(); void shutdownCrawls().finally(() => { shutdown(); closeStore(); app.exit(0); }); });
     }
+    process.on("exit", () => { releaseAppLock(); });
     registerDeepLinks(deliverDeepLink);
 
     void app.whenReady().then(() => {
@@ -87,7 +93,9 @@ export function startApp(): void {
         app.exit(1);
         return;
       }
+      takeAppLock();       // after the store opened; the command line tool refuses to crawl while this is held
       reconcileCrawls();   // leaves a crawl the command line tool is running alone
+      checkCliCrawl();     // a live command line crawl: watch it so the list follows its changes
       setRenderer(renderWithPool);
       openMainWindow();
       applySettingsToNative();

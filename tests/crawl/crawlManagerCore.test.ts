@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PAUSE_GRACE_MS } from "../../shared/crawl/protocol";
 import {
+  CLI_CRAWL_RUNNING, cliLockRefusal, protectedCrawlIds,
   buildProgress, finishedNotice, hostName, isFinal, isHttpUrl, isSettled, perSecond, pushRate, reconcilePlan, recordPatch,
   resumeError, exitStatus, trayText, readyTimeoutMs, signalKillMs, SHUTDOWN_MS, DRAIN_TIMEOUT_MS, ANALYSIS_TIMEOUT_MS, ANALYSIS_SIGNAL_KILL_MS, workerBundlePath, ZERO_COUNTERS,
 } from "../../electron/features/crawl/crawlManagerCore";
@@ -130,5 +131,25 @@ describe("lifecycle timers", () => {
   });
   it("lets quit wait for the engine's pause grace and a second", () => {
     expect(SHUTDOWN_MS).toBeGreaterThanOrEqual(PAUSE_GRACE_MS + 1000);
+  });
+});
+
+describe("sharing the data folder with the command line tool", () => {
+  const cli = { pid: 1, owner: "cli" as const, crawlId: A, at: 1 };
+  it("leaves the crawl a live CLI lock names alone at startup, and only that one", () => {
+    const recs = [{ id: A, status: "running" as const }, { id: B, status: "running" as const }];
+    expect(reconcilePlan(recs, [`${A}.db`, `${B}.db`], protectedCrawlIds(cli)).interrupt).toEqual([B]);
+    expect(reconcilePlan(recs, [`${A}.db`, `${B}.db`]).interrupt).toEqual([A, B]);
+  });
+  it("protects nothing without a CLI holder or without a crawl id", () => {
+    expect(protectedCrawlIds(null)).toEqual([]);
+    expect(protectedCrawlIds({ ...cli, owner: "app" })).toEqual([]);
+    expect(protectedCrawlIds({ ...cli, crawlId: null })).toEqual([]);
+  });
+  it("refuses app actions only while the CLI holds the lock", () => {
+    expect(cliLockRefusal(cli)).toBe(CLI_CRAWL_RUNNING);
+    expect(cliLockRefusal({ owner: "app" })).toBeNull();
+    expect(cliLockRefusal(null)).toBeNull();
+    expect(CLI_CRAWL_RUNNING).toMatch(/^A crawl is running in the command line tool\./);
   });
 });

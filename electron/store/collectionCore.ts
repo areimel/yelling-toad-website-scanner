@@ -13,6 +13,11 @@ export interface Collection<F> {
   reorder(ids: string[]): void;                                 // must be a permutation of current ids
   replaceAll(items: unknown): void;                             // import; heals every item
   clear(): void;                                                // reset; deletes the file
+  /**
+   * Re-reads what another process wrote. Never writes. Keeps the current items (returns false) when the stored
+   * data cannot be read, is damaged or is newer; publishes and returns true only when the items changed.
+   */
+  reload(): boolean;
   onChange(cb: (items: (RecordBase & F)[]) => void): () => void;
 }
 
@@ -164,6 +169,18 @@ export function createCollection<F>(spec: CollectionSpec<F>, io: CollectionIo = 
       io.remove?.();
       damaged = newer = false;
       publish([]);
+    },
+    reload() {
+      // Synchronous from the read to the publish, so a change made by this process cannot fall in between.
+      if (newer || io.newer?.() || !io.read) return false;
+      let raw: unknown;
+      try { raw = io.read(); } catch { return false; }
+      if (raw === undefined) raw = { version: spec.version, items: [] };
+      if (!isObject(raw) || !finite(raw.version) || raw.version > spec.version || !Array.isArray(raw.items)) return false;
+      const next = healItems(raw.items);
+      if (JSON.stringify(next) === JSON.stringify(items)) return false;
+      publish(next);
+      return true;
     },
     onChange(cb) {
       listeners.add(cb);
