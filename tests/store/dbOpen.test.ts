@@ -5,7 +5,8 @@ import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { MIGRATIONS } from "../../electron/store/migrations";
 import { getMeta, migrate, setMeta, transaction, userVersion } from "../../electron/store/sql/dbCore";
-import { moveAsideNewer, openStore } from "../../electron/store/sql/dbOpen";
+import { CRAWL_MIGRATIONS } from "../../electron/engine/schema";
+import { moveAsideNewer, openDatabase, openStore } from "../../electron/store/sql/dbOpen";
 
 let dir: string;
 let path: string;
@@ -95,5 +96,45 @@ describe("migrate and transaction", () => {
       throw new Error("outer");
     })).toThrow("outer");
     expect((db.prepare("SELECT count(*) AS n FROM t").get() as { n: number }).n).toBe(0);
+  });
+});
+
+describe("openDatabase", () => {
+  const crawl = { ...opts, migrations: CRAWL_MIGRATIONS, quickCheck: false, onDamage: "throw" as const };
+
+  it("migrates with the given list, not the global one", () => {
+    const { db } = openDatabase(path, crawl);
+    expect(tables(db)).toEqual(expect.arrayContaining(["urls", "links", "issues"]));
+    expect(tables(db)).not.toContain("tasks");
+    expect(userVersion(db)).toBe(1);
+    db.close();
+  });
+
+  it("throws a clear error for a damaged file and leaves it in place", () => {
+    writeFileSync(path, "this is not a database, just text ".repeat(50));
+    expect(() => openDatabase(path, crawl)).toThrow("This crawl's data is damaged");
+    expect(files()).toEqual(["app.db"]);
+  });
+
+  it("flags a newer file", () => {
+    const raw = new DatabaseSync(path);
+    raw.exec("CREATE TABLE mystery (x); PRAGMA user_version = 9");
+    raw.close();
+    const { db, newer } = openDatabase(path, crawl);
+    expect(newer).toBe(true);
+    db.close();
+  });
+
+  it("a read-only connection sees committed rows, cannot write and does not migrate", () => {
+    const writer = openDatabase(path, crawl).db;
+    writer.exec("BEGIN IMMEDIATE; INSERT INTO meta VALUES ('a', '1')");
+    const reader = openDatabase(path, { ...crawl, readOnly: true });
+    expect(reader.newer).toBe(false);
+    expect(getMeta(reader.db, "a")).toBeNull();
+    writer.exec("COMMIT");
+    expect(getMeta(reader.db, "a")).toBe("1");
+    expect(() => reader.db.exec("INSERT INTO meta VALUES ('b', '2')")).toThrow();
+    reader.db.close();
+    writer.close();
   });
 });
