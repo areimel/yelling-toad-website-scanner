@@ -1,4 +1,4 @@
-// CSV writing for the export (RFC 4180). Pure: no electron, no node imports.
+// CSV cell and line formatting (RFC 4180). Pure: no electron, no node imports. File and sink writing is in csvWrite.ts.
 import type { Cell } from "../../../shared/crawl/types";
 
 /** Written first so spreadsheets read the file as UTF-8. */
