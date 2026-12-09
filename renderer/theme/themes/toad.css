@@ -1,0 +1,67 @@
+/* Toad: olive and moss-brown grounds, the copper-amber of a toad's eye as the only accent. Dark is pond-bank dusk with
+   belly-cream text; light is dry reed and lichen paper with deep moss ink and burnt copper. Hard is the high-contrast
+   reading; soft pulls page and text toward each other. */
+:root[data-theme="toad"][data-mode="light"][data-contrast="soft"],
+[data-theme="toad"][data-mode="light"][data-contrast="soft"] {
+  --bg: #dde2c9;
+  --surface: #eef1de;
+  --surface-raised: #f8faee;
+  --text: #3b3a26;
+  --text-muted: #5a5a3c;
+  --line: #b9be9c;
+  --accent: #9a5a12;
+  --accent-text: #9a5a12;
+  --accent-ink: #ffffff;
+  --danger: #b3261e;
+  --danger-ink: #ffffff;
+  --danger-text: #9e2a20;
+  --success: #2a6b3f;
+}
+:root[data-theme="toad"][data-mode="light"][data-contrast="hard"],
+[data-theme="toad"][data-mode="light"][data-contrast="hard"] {
+  --bg: #e5ead2;
+  --surface: #f1f4e3;
+  --surface-raised: #fbfcf3;
+  --text: #2b2a1a;
+  --text-muted: #585839;
+  --line: #bcc2a0;
+  --accent: #9a5a12;
+  --accent-text: #9a5a12;
+  --accent-ink: #ffffff;
+  --danger: #b3261e;
+  --danger-ink: #ffffff;
+  --danger-text: #9e2a20;
+  --success: #2a6b3f;
+}
+:root[data-theme="toad"][data-mode="dark"][data-contrast="soft"],
+[data-theme="toad"][data-mode="dark"][data-contrast="soft"] {
+  --bg: #292b1f;
+  --surface: #31332a;
+  --surface-raised: #3a3d2e;
+  --text: #d6cfb6;
+  --text-muted: #b0ab8e;
+  --line: #55593f;
+  --accent: #d9922e;
+  --accent-text: #e09a38;
+  --accent-ink: #1c1d12;
+  --danger: #e2574c;
+  --danger-ink: #1c1d12;
+  --danger-text: #f29a86;
+  --success: #86cf9a;
+}
+:root[data-theme="toad"][data-mode="dark"][data-contrast="hard"],
+[data-theme="toad"][data-mode="dark"][data-contrast="hard"] {
+  --bg: #22241a;
+  --surface: #2b2d20;
+  --surface-raised: #353827;
+  --text: #ede6cf;
+  --text-muted: #bdb89a;
+  --line: #50543c;
+  --accent: #d9922e;
+  --accent-text: #d9922e;
+  --accent-ink: #1c1d12;
+  --danger: #e2574c;
+  --danger-ink: #1c1d12;
+  --danger-text: #f29a86;
+  --success: #86cf9a;
+}

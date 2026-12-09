@@ -1,5 +1,5 @@
 export const THEMES = [
-  { id: "blueprint", name: "Blueprint" }, { id: "graphite", name: "Graphite" }, { id: "kraft", name: "Kraft" },
+  { id: "toad", name: "Toad" }, { id: "blueprint", name: "Blueprint" }, { id: "graphite", name: "Graphite" }, { id: "kraft", name: "Kraft" },
   { id: "gruvbox", name: "Gruvbox" }, { id: "kojima", name: "Kojima" },
 ] as const;
 export type ThemeId = (typeof THEMES)[number]["id"];
@@ -13,6 +13,10 @@ export const isContrast = (x: unknown): x is Contrast => CONTRASTS.some((c) => c
 
 /** --bg per theme, mode and contrast, for BrowserWindow backgroundColor. tests/theme.test.ts checks it against the CSS. */
 export const WINDOW_BG: Record<ThemeId, Record<ResolvedMode, Record<Contrast, string>>> = {
+  toad: {
+    light: { soft: "#DDE2C9", hard: "#E5EAD2" },
+    dark: { soft: "#292B1F", hard: "#22241A" },
+  },
   blueprint: {
     light: { soft: "#E6EBF1", hard: "#EEF2F6" },
     dark: { soft: "#16294A", hard: "#0F2A52" },

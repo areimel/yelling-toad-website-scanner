@@ -4,7 +4,7 @@ import { SETTINGS_VERSION, classifySettingsFile, defaultSettings, healSettings, 
 describe("defaultSettings", () => {
   it("matches the contract defaults", () => {
     expect(defaultSettings()).toEqual({
-      lightTheme: "blueprint", darkTheme: "blueprint", mode: "system", lightContrast: "hard", darkContrast: "hard",
+      lightTheme: "toad", darkTheme: "toad", mode: "system", lightContrast: "hard", darkContrast: "hard",
       accent: null, closeToTray: false, notifications: true,
     });
   });
