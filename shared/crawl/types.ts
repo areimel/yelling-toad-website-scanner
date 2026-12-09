@@ -62,7 +62,7 @@ export interface RowsQuery {
   crawlId: string;
   view: ViewId;
   filter: FilterId;          // "all" for no filter
-  search: string;            // substring of the address, <= 200 chars, "" for none
+  search: string;            // substring of any text or URL column of the view, <= 200 chars, "" for none
   sort: ColumnId;
   dir: SortDir;
   offset: number;            // 0..1e9

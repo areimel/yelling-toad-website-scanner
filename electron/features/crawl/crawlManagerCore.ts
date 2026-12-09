@@ -45,8 +45,6 @@ export const SHUTDOWN_MS = PAUSE_GRACE_MS + 1_000;
 
 /** How long the worker may take to answer a stop or pause, by the status it is in; `analysing` cannot answer at all. */
 export const signalKillMs = (status: CrawlStatus): number => (status === "analysing" ? ANALYSIS_SIGNAL_KILL_MS : DRAIN_TIMEOUT_MS);
-/** The kill timer armed when analysis starts: short when a stop or pause is already waiting for the worker. */
-export const analysisKillMs = (signalled: boolean): number => (signalled ? ANALYSIS_SIGNAL_KILL_MS : ANALYSIS_TIMEOUT_MS);
 
 export interface RateSample { t: number; crawled: number }
 export const RATE_WINDOW_MS = 5000;

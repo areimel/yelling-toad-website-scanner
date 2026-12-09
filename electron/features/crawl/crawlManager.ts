@@ -18,7 +18,7 @@ import { newRun, type Run } from "./crawlRun";
 import { crawlIdOfFile } from "./crawlFilesCore";
 import { crawlFileExists, crawlPath, deleteCrawlFiles, listCrawlFiles } from "./crawlFiles";
 import {
-  ALREADY_RUNNING, RATE_WINDOW_MS, SHUTDOWN_MS, analysisKillMs, buildProgress, exitStatus, finishedNotice, hostName, isSettled, pushRate,
+  ALREADY_RUNNING, RATE_WINDOW_MS, SHUTDOWN_MS, ANALYSIS_TIMEOUT_MS, buildProgress, exitStatus, finishedNotice, hostName, isSettled, pushRate,
   readyTimeoutMs, recordPatch, resumeError, signalKillMs, trayText, workerBundlePath,
 } from "./crawlManagerCore";
 import { closeAllReaders, closeReader } from "./crawlReader";
@@ -84,7 +84,9 @@ function applyStatus(run: Run, status: CrawlStatus, error?: string): void {
   run.throttle.flush();
   patchRecord(run.crawlId, recordPatch(status, run.counters, Date.now()));
   setTrayStatus(trayText(p));
-  if (status === "analysing") armKill(run, analysisKillMs(run.signalled));
+  // A stop drains and then analyses, and that analysis must finish (the crawl ends stopped). Only a stop or pause
+  // sent while analysis is running cuts it short: signal() arms the short timer then.
+  if (status === "analysing") armKill(run, ANALYSIS_TIMEOUT_MS);
   if (status === "done") {
     const n = finishedNotice(run.name, p);
     notify({ ...n, onClick: showWindow });
@@ -251,7 +253,7 @@ export function deleteCrawl(crawlId: string): void {
   if (crawls().get(crawlId) !== undefined) crawls().remove(crawlId);
 }
 
-/** Quit and window close: pause the running crawl (so it can resume), terminate it after 3 s, close the readers. */
+/** Quit and window close: pause the running crawl (so it can resume), terminate it after SHUTDOWN_MS, close the readers. */
 export function shutdownCrawls(): Promise<void> {
   const run = current;
   if (run === null) { closeAllReaders(); return Promise.resolve(); }

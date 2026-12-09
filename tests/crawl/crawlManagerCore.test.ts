@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { PAUSE_GRACE_MS } from "../../shared/crawl/protocol";
 import {
   buildProgress, finishedNotice, hostName, isFinal, isHttpUrl, isSettled, perSecond, pushRate, reconcilePlan, recordPatch,
-  resumeError, exitStatus, trayText, readyTimeoutMs, signalKillMs, analysisKillMs, SHUTDOWN_MS, DRAIN_TIMEOUT_MS, ANALYSIS_TIMEOUT_MS, ANALYSIS_SIGNAL_KILL_MS, workerBundlePath, ZERO_COUNTERS,
+  resumeError, exitStatus, trayText, readyTimeoutMs, signalKillMs, SHUTDOWN_MS, DRAIN_TIMEOUT_MS, ANALYSIS_TIMEOUT_MS, ANALYSIS_SIGNAL_KILL_MS, workerBundlePath, ZERO_COUNTERS,
 } from "../../electron/features/crawl/crawlManagerCore";
 
 const A = "0123456789abcdef";
@@ -127,8 +127,6 @@ describe("lifecycle timers", () => {
   it("kills an analysing worker quickly on stop or pause, but lets a draining one finish", () => {
     expect(signalKillMs("analysing")).toBe(ANALYSIS_SIGNAL_KILL_MS);
     expect(signalKillMs("running")).toBe(DRAIN_TIMEOUT_MS);
-    expect(analysisKillMs(true)).toBe(ANALYSIS_SIGNAL_KILL_MS);
-    expect(analysisKillMs(false)).toBe(ANALYSIS_TIMEOUT_MS);
   });
   it("lets quit wait for the engine's pause grace and a second", () => {
     expect(SHUTDOWN_MS).toBeGreaterThanOrEqual(PAUSE_GRACE_MS + 1000);

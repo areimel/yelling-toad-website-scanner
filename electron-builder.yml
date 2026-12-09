@@ -17,7 +17,7 @@ extraResources:
     to: THIRD_PARTY_NOTICES.md
   - from: build/tray.png
     to: tray.png
-# Deep links: yelling-toad://open/notes
+# Deep links: yelling-toad://open/crawler/<crawlId>
 protocols:
   - name: Yelling Toad
     schemes:
