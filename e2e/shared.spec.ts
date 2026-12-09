@@ -1,3 +1,4 @@
+import { spawn } from "node:child_process";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { CLI_CRAWL_RUNNING } from "../electron/features/crawl/crawlManagerCore";
@@ -58,4 +59,25 @@ test("the app holds app.lock while it runs and releases it on quit", async ({ la
   expect(lock).toMatchObject({ pid: app.process().pid, owner: "app" });
   await app.close();
   await expect.poll(() => existsSync(path), { timeout: 10_000 }).toBe(false);
+});
+
+test("a command line crawl killed hard while the app is open turns Interrupted and can be resumed", async ({ launch, profile }) => {
+  test.setTimeout(60_000);
+  // A real child process stands in for the CLI so its pid can really die.
+  const child = spawn(process.execPath, ["-e", "setTimeout(()=>{}, 1e9)"], { stdio: "ignore" });
+  try {
+    expect(child.pid).toBeGreaterThan(0);
+    writeFileSync(join(profile, "crawl.lock"), JSON.stringify({ pid: child.pid, owner: "cli", crawlId: ID, at: Date.now() }));
+    writeList(profile, "running", 5);
+
+    const { page } = await launch("yelling-toad://open/crawls");
+    await expect(crawlRow(page, "cli-made.test")).toContainText("Running");
+    await expect(crawlRow(page, "cli-made.test").getByRole("button", { name: "Resume" })).toHaveCount(0);
+
+    child.kill("SIGKILL");                    // no chance to write its final status or remove its lock
+    await expect(crawlRow(page, "cli-made.test")).toContainText("Interrupted", { timeout: 15_000 });
+    await expect(crawlRow(page, "cli-made.test").getByRole("button", { name: "Resume" })).toBeVisible();
+  } finally {
+    child.kill("SIGKILL");
+  }
 });

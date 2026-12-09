@@ -1,4 +1,5 @@
 import { closeSync, mkdirSync, openSync, readFileSync, unlinkSync, writeSync } from "node:fs";
+import { uptime } from "node:os";
 import { join } from "node:path";
 
 // Lock files that keep the desktop app and the CLI from writing the crawl list or running crawls at once.
@@ -18,7 +19,12 @@ export interface LockDeps {
   pid?: number;
   now?: () => number;
   isAlive?: (pid: number) => boolean;
+  /** Milliseconds since this machine booted; default os.uptime() * 1000. */
+  uptimeMs?: () => number;
 }
+
+/** A lock written this long before the boot instant is still believed (clock jitter, a lock taken as the machine came up). */
+export const BOOT_MARGIN_MS = 5000;
 
 const ID_RE = /^[0-9a-f]{16}$/;
 const CREATE_TRIES = 3;
@@ -52,6 +58,21 @@ function processAlive(pid: number): boolean {
   } catch (e) {
     return (e as NodeJS.ErrnoException).code === "EPERM";
   }
+}
+
+/**
+ * Live = the pid exists AND the lock was written since this boot. Lock files live in the profile and survive a reboot,
+ * after which the pid may belong to an unrelated process, so a lock older than the boot is stale whatever the pid says.
+ * Limits: a clock that was set back or forward since the lock was written can misjudge it (a lock written just before
+ * a large forward jump looks pre-boot and is dropped; one written before a backward jump may look newer than it is);
+ * in a container, os.uptime() may be the host's, so a lock from an earlier container run on a long-running host is not
+ * recognised, and pids from a different pid namespace may collide. The margin only absorbs small jitter.
+ */
+function isLive(info: LockInfo, deps: LockDeps): boolean {
+  const now = (deps.now ?? Date.now)();
+  const up = (deps.uptimeMs ?? (() => uptime() * 1000))();
+  if (info.at < now - up - BOOT_MARGIN_MS) return false;
+  return (deps.isAlive ?? processAlive)(info.pid);
 }
 
 function sleepSync(ms: number): void {
@@ -89,7 +110,7 @@ export function readLock(dir: string, name: LockName, deps: LockDeps = {}): Lock
   try {
     const r = readSettled(join(dir, name));
     if (r.kind !== "valid") return null;
-    return (deps.isAlive ?? processAlive)(r.info.pid) ? r.info : null;
+    return isLive(r.info, deps) ? r.info : null;
   } catch {
     return null;
   }
@@ -100,14 +121,15 @@ export function readLock(dir: string, name: LockName, deps: LockDeps = {}): Lock
  * The exclusive create ("wx") decides the winner; before removing a stale file it is read again and
  * removed only if its content is unchanged, so a lock another process just took is not removed.
  * A lock held by our own pid counts as live (the same process must release before it can take it again).
+ * `info.replaceOwner`: a live lock whose owner is that value is replaced too, by the same compare-then-remove step
+ * (for a holder that cannot be running, because a higher guarantee excludes it; see dataFolder.ts).
  */
 export function acquireLock(
   dir: string,
   name: LockName,
-  info: { owner: LockOwner; crawlId?: string | null },
+  info: { owner: LockOwner; crawlId?: string | null; replaceOwner?: LockOwner },
   deps: LockDeps = {},
 ): { ok: true; release(): void } | { ok: false; holder: LockInfo } {
-  const isAlive = deps.isAlive ?? processAlive;
   const own: LockInfo = {
     pid: deps.pid ?? process.pid,
     owner: info.owner,
@@ -148,7 +170,7 @@ export function acquireLock(
       };
     }
     const r = readSettled(path);
-    if (r.kind === "valid" && isAlive(r.info.pid)) return { ok: false, holder: r.info };
+    if (r.kind === "valid" && isLive(r.info, deps) && r.info.owner !== info.replaceOwner) return { ok: false, holder: r.info };
     if (r.kind === "missing") continue;
     // Stale: remove only if the file still has the content we judged.
     const again = readOnce(path);

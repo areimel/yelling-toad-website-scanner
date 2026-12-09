@@ -4,7 +4,7 @@ import { setupDevCapture } from "./devCapture";
 import { deliverDeepLink, markRendererGone, registerDeepLinks } from "./features/deepLink";
 import { argvLink } from "./features/deepLinkParse";
 import { hasActiveCrawl, shutdownCrawls } from "./features/crawl/crawlManager";
-import { checkCliCrawl, releaseAppLock, stopCliWatch, takeAppLock } from "./features/crawl/dataFolder";
+import { checkCliCrawl, releaseAppLock, setCliGoneHandler, stopCliWatch, takeAppLock } from "./features/crawl/dataFolder";
 import { reconcileCrawls } from "./features/crawl/crawlReconcile";
 import { setRenderer } from "./features/crawl/crawlRender";
 import { destroyRenderPool, renderWithPool } from "./features/crawl/renderPool";
@@ -93,6 +93,7 @@ export function startApp(): void {
         app.exit(1);
         return;
       }
+      setCliGoneHandler(reconcileCrawls);   // a CLI crawl killed hard leaves `running`: turn it into interrupted
       takeAppLock();       // after the store opened; the command line tool refuses to crawl while this is held
       reconcileCrawls();   // leaves a crawl the command line tool is running alone
       checkCliCrawl();     // a live command line crawl: watch it so the list follows its changes

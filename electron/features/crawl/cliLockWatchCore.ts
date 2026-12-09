@@ -9,6 +9,11 @@ export interface CliLockWatchDeps {
   read(): LockInfo | null;
   /** Re-reads the crawl list from disk. */
   reload(): void;
+  /**
+   * Called after the final reload when a lock that was live (watched) is gone: a CLI crawl killed hard leaves its record
+   * `running`, so the caller reconciles the list now that nothing protects that id. Not called on a forced check alone.
+   */
+  onGone?(): void;
   setTimer?(fn: () => void, ms: number): unknown;
   clearTimer?(t: unknown): void;
   intervalMs?: number;
@@ -44,6 +49,7 @@ export function createCliLockWatch(d: CliLockWatchDeps): CliLockWatch {
     const wasWatching = timer !== null;
     stop();
     if (wasWatching || force) safeReload();
+    if (wasWatching && holder === null) { try { d.onGone?.(); } catch { /* the list stays as it is */ } }
     return holder;
   }
 

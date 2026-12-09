@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Cell } from "../../shared/crawl/types";
 import { CSV_BOM } from "../../electron/features/crawl/csvCore";
-import { writeCsv, writeCsvFile } from "../../electron/features/crawl/csvWrite";
+import { CHUNK_ROWS, writeCsv, writeCsvFile, writeFileAtomic } from "../../electron/features/crawl/csvWrite";
 
 let dir: string;
 beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "csvwrite-")); });
@@ -65,4 +65,28 @@ describe("writeCsvFile", () => {
     await expect(writeCsvFile(target, ["h"], bad())).rejects.toThrow("Could not save the CSV file");
     expect(readdirSync(dir)).toEqual([]);
   });
+});
+
+describe("writeFileAtomic", () => {
+  it("writes through the sink, renames, and returns the count", async () => {
+    const target = join(dir, "a.txt");
+    const n = await writeFileAtomic(target, async (sink) => { await sink("he"); await sink("llo"); return 5; });
+    expect(n).toBe(5);
+    expect(readFileSync(target, "utf8")).toBe("hello");
+    expect(readdirSync(dir)).toEqual(["a.txt"]);
+  });
+  it("rethrows the original error and removes the temp file", async () => {
+    const target = join(dir, "a.txt");
+    const boom = new Error("boom");
+    await expect(writeFileAtomic(target, async (sink) => { await sink("x"); throw boom; })).rejects.toBe(boom);
+    expect(readdirSync(dir)).toEqual([]);
+  });
+  it("keeps an existing target when the write fails, and rethrows the system error for a missing folder", async () => {
+    const target = join(dir, "a.txt");
+    await writeFileAtomic(target, async (sink) => { await sink("old"); return 1; });
+    await expect(writeFileAtomic(target, async () => { throw new Error("no"); })).rejects.toThrow("no");
+    expect(readFileSync(target, "utf8")).toBe("old");
+    await expect(writeFileAtomic(join(dir, "nope", "x"), async () => 0)).rejects.toMatchObject({ code: "ENOENT" });
+  });
+  it("exports the chunk size", () => { expect(CHUNK_ROWS).toBe(2000); });
 });

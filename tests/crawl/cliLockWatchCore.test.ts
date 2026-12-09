@@ -54,4 +54,36 @@ describe("createCliLockWatch", () => {
     watch.stop();
     expect(watch.isWatching()).toBe(false);
   });
+
+  it("calls onGone after the final reload when a watched lock goes, not on a forced check alone or while it is live", () => {
+    const calls: string[] = [];
+    const s = { lock: CLI as LockInfo | null };
+    const watch = createCliLockWatch({
+      read: () => s.lock, reload: () => { calls.push("reload"); }, onGone: () => { calls.push("gone"); },
+      setTimer: () => 1, clearTimer: () => undefined,
+    });
+    watch.check(true);                       // no lock yet... live here
+    expect(calls).toEqual(["reload"]);
+    s.lock = null;
+    watch.check();
+    expect(calls).toEqual(["reload", "reload", "gone"]);
+    watch.check(true);                       // forced, but it was not being watched
+    expect(calls).toEqual(["reload", "reload", "gone", "reload"]);
+  });
+  it("does not call onGone when the lock changes to the app's own", () => {
+    const calls: string[] = [];
+    const s = { lock: CLI as LockInfo | null };
+    const watch = createCliLockWatch({ read: () => s.lock, reload: () => undefined, onGone: () => { calls.push("gone"); }, setTimer: () => 1, clearTimer: () => undefined });
+    watch.check();
+    s.lock = { ...CLI, owner: "app" };
+    watch.check();
+    expect(calls).toEqual([]);
+  });
+  it("survives a throwing onGone", () => {
+    const s = { lock: CLI as LockInfo | null };
+    const watch = createCliLockWatch({ read: () => s.lock, reload: () => undefined, onGone: () => { throw new Error("x"); }, setTimer: () => 1, clearTimer: () => undefined });
+    watch.check();
+    s.lock = null;
+    expect(() => watch.check()).not.toThrow();
+  });
 });

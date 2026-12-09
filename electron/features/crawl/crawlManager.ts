@@ -32,6 +32,8 @@ export function activeProgress(): CrawlProgress | null {
   return current === null ? null : current.progress();
 }
 
+/** The id of the crawl this app is running, or null. */
+export const activeCrawlId = (): string | null => current?.crawlId ?? null;
 export const hasActiveCrawl = (): boolean => current !== null;
 /** The epoch rows of this crawl are stamped with: the running crawl's latest, else 0. */
 export const epochOf = (crawlId: string): number => (current?.crawlId === crawlId ? current.epoch() : 0);
@@ -55,11 +57,11 @@ function launch(crawlId: string, rec: { name: string; startUrl: string; mode: Cr
   // The lock names this crawl; a live holder (the command line tool, a race) refuses before anything is spawned.
   const lock = takeCrawlLock(crawlId);
   if (!lock.ok) throw new Error(cliLockRefusal(lock.holder) ?? ALREADY_RUNNING);
-  if (rec.mode === "rendered") prepareRenderPool({ concurrency: start.config.concurrency, userAgent: start.config.userAgent });
   const throttle = createThrottle<CrawlProgress>((p) => emit("crawl:progress", p), 250);
   let lastTrayAt = 0;
   let s: CrawlSession;
   try {
+    if (rec.mode === "rendered") prepareRenderPool({ concurrency: start.config.concurrency, userAgent: start.config.userAgent });
     s = startCrawlSession({
       workerPath: workerBundlePath(__dirname),
       start,
@@ -82,11 +84,14 @@ function launch(crawlId: string, rec: { name: string; startUrl: string; mode: Cr
         log: (level, msg, err) => log[level]("crawl", msg, err),
         render: renderPage,
         onEnd(sess) {
-          if (current === sess) { current = null; destroyRenderPool(); }
-          throttle.cancel();
-          setPreventSleep(false, "prevent-app-suspension");
-          setTrayStatus(null);
-          lock.release();
+          try {
+            if (current === sess) { current = null; destroyRenderPool(); }
+            throttle.cancel();
+            setPreventSleep(false, "prevent-app-suspension");
+            setTrayStatus(null);
+          } finally {
+            lock.release();       // whatever above threw, the next crawl must not be refused by our own lock
+          }
         },
       },
     });                                     // a spawn throw propagates here; current stays null
