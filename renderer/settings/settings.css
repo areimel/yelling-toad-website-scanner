@@ -1,0 +1,58 @@
+/* Settings sheet: one column of sections with ruled dividers. Tokens only. */
+
+.settings { overflow-y: auto; background: var(--bg); }
+.settings-sheet {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: var(--sp-5) var(--sp-5) var(--sp-7);
+}
+.settings h1 {
+  font-family: var(--font-display);
+  font-size: var(--fs-3xl);
+  font-weight: var(--fw-bold);
+  line-height: var(--lh-tight);
+  margin-bottom: var(--sp-4);
+}
+.settings-section { padding: var(--sp-5) 0; border-top: var(--line-w) solid var(--line); display: grid; gap: var(--sp-5); }
+.settings-section h2 {
+  font-family: var(--font-display);
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-bold);
+  line-height: var(--lh-tight);
+}
+
+/* Labels left, controls right; stacked on narrow windows. */
+.settings .field { gap: var(--sp-2); align-items: start; }
+.settings .field-label { font-size: var(--fs-md); }
+.settings .field-control { flex-wrap: wrap; align-items: flex-start; }
+@media (min-width: 760px) {
+  .settings .field {
+    grid-template-columns: minmax(180px, 15rem) minmax(0, 1fr);
+    grid-template-areas: "label control" "hint control";
+    grid-template-rows: auto 1fr;
+    column-gap: var(--sp-6);
+    row-gap: var(--sp-1);
+  }
+  .settings .field-label { grid-area: label; }
+  .settings .field-control { grid-area: control; }
+  .settings .field-hint { grid-area: hint; }
+}
+
+/* Theme samples: swatch chips, each swatch carries its own data-theme, data-mode and data-contrast. */
+.accent-control { display: grid; gap: var(--sp-2); min-width: 0; }
+.accent-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
+.accent-swatch {
+  width: var(--control-h); height: var(--control-h); padding: 2px; flex: none; cursor: pointer;
+  background: var(--surface-raised); border: var(--line-w) solid var(--control-border); border-radius: var(--r);
+}
+.accent-hex { width: 9rem; }
+.settings-note { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); color: var(--text); }
+.settings-note.is-warning, .settings-note.is-error { color: var(--danger-text); }
+.settings-note .icon { flex: none; }
+.settings-muted { color: var(--text-muted); font-size: var(--fs-md); }
+
+/* About */
+.about-facts, .about-facts dd, .about-list { margin: 0; padding: 0; }
+.about-facts { display: grid; grid-template-columns: max-content 1fr; gap: var(--sp-1) var(--sp-4); font-size: var(--fs-md); }
+.about-facts dt { color: var(--text-muted); }
+.about-list { list-style: none; display: grid; gap: var(--sp-1); font-size: var(--fs-md); }

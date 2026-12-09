@@ -1,0 +1,67 @@
+/* Kojima: warm charcoal and ivory, safety orange as the only accent. Hard is the high-contrast one (near-black or
+   near-white page, strong text); soft is easier on the eyes (page and text pulled toward each other, lower text
+   contrast, still AA). The accent is the same in all four. */
+:root[data-theme="kojima"][data-mode="light"][data-contrast="soft"],
+[data-theme="kojima"][data-mode="light"][data-contrast="soft"] {
+  --bg: #e7e2d5;
+  --surface: #eeeadf;
+  --surface-raised: #dbd5c6;
+  --text: #2b2923;
+  --text-muted: #5c584e;
+  --line: #c7c0af;
+  --accent: #ff4d00;
+  --accent-text: #ad2f00;
+  --accent-ink: #141310;
+  --danger: #c8102e;
+  --danger-ink: #ffffff;
+  --danger-text: #b00d28;
+  --success: #256331;
+}
+:root[data-theme="kojima"][data-mode="light"][data-contrast="hard"],
+[data-theme="kojima"][data-mode="light"][data-contrast="hard"] {
+  --bg: #f6f3ea;
+  --surface: #fffdf7;
+  --surface-raised: #e4dfd2;
+  --text: #0c0b09;
+  --text-muted: #4f4b42;
+  --line: #b3ac9b;
+  --accent: #ff4d00;
+  --accent-text: #ad2f00;
+  --accent-ink: #141310;
+  --danger: #c8102e;
+  --danger-ink: #ffffff;
+  --danger-text: #b00d28;
+  --success: #256331;
+}
+:root[data-theme="kojima"][data-mode="dark"][data-contrast="soft"],
+[data-theme="kojima"][data-mode="dark"][data-contrast="soft"] {
+  --bg: #1d1c18;
+  --surface: #232119;
+  --surface-raised: #27251f;
+  --text: #d8d3c5;
+  --text-muted: #a39e90;
+  --line: #3a372f;
+  --accent: #ff4d00;
+  --accent-text: #ff4d00;
+  --accent-ink: #141310;
+  --danger: #d42a25;
+  --danger-ink: #ffffff;
+  --danger-text: #ff5c4f;
+  --success: #8fd18a;
+}
+:root[data-theme="kojima"][data-mode="dark"][data-contrast="hard"],
+[data-theme="kojima"][data-mode="dark"][data-contrast="hard"] {
+  --bg: #0e0d0b;
+  --surface: #1a1915;
+  --surface-raised: #24221c;
+  --text: #f6f3ea;
+  --text-muted: #b3ae9f;
+  --line: #4a4539;
+  --accent: #ff4d00;
+  --accent-text: #ff4d00;
+  --accent-ink: #141310;
+  --danger: #d42a25;
+  --danger-ink: #ffffff;
+  --danger-text: #ff5c4f;
+  --success: #8fd18a;
+}

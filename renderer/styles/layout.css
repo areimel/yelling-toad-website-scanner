@@ -1,0 +1,67 @@
+/* Lists, toolbar, split pane, empty state, spinner. */
+
+.list { margin: 0; padding: 0; list-style: none; }
+.list-row {
+  position: relative; display: flex; align-items: center; gap: var(--sp-3);
+  min-height: 44px; padding: 0 var(--sp-3);
+  border-bottom: var(--line-w) solid var(--line);
+  transition: background-color var(--dur-fast) var(--ease);
+}
+.list-row:hover { background: var(--hover); }
+.list-row.is-selected { background: var(--selected); box-shadow: inset var(--select-bar) 0 0 var(--accent-text); }
+.list-row-leading { display: flex; align-items: center; color: var(--text-muted); }
+.list-row-title {
+  display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2px;
+  flex: 1; min-width: 0; align-self: stretch; padding: var(--sp-2) 0;
+  border: 0; background: none; text-align: left; font-weight: var(--fw-medium);
+}
+.list-row-title:focus-visible { outline-offset: -2px; }
+.list-row-text, .list-row-secondary { display: block; max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.list-row-secondary { font-size: var(--fs-sm); font-weight: var(--fw-regular); color: var(--text-muted); }
+.list-row-title.is-wrap .list-row-text { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
+.list-row-meta { flex: none; font-size: var(--fs-sm); color: var(--text-muted); }
+.list-row-trailing { display: flex; align-items: center; flex: none; gap: var(--sp-1); }
+
+.section-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
+
+.toolbar {
+  display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap;
+  min-height: 48px; padding: var(--sp-2) var(--sp-3); border-bottom: var(--line-w) solid var(--line);
+}
+.toolbar.is-page { gap: var(--sp-2) var(--sp-3); padding: var(--sp-3) var(--sp-5); }
+.toolbar-end { display: flex; align-items: center; flex: 1 1 0; justify-content: flex-end; gap: var(--sp-2); min-width: 0; margin-left: auto; }
+
+.btn-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+
+.split-pane { display: grid; height: 100%; min-height: 0; transition: grid-template-columns var(--dur) var(--ease); }
+.split-pane-start { min-width: 0; min-height: 0; overflow: auto; border-right: var(--line-w) solid var(--line); }
+.split-pane-end { min-width: 0; min-height: 0; overflow: auto; }
+
+.empty-state {
+  display: grid; justify-items: center; gap: var(--sp-3); max-width: 400px;
+  margin: 0 auto; padding: var(--sp-7) var(--sp-5); text-align: center;
+}
+.empty-state-icon {
+  display: grid; place-items: center; width: 64px; height: 64px; margin-bottom: var(--sp-2);
+  border: var(--line-w) dashed var(--control-border); border-radius: var(--r); color: var(--text-muted);
+}
+.empty-state-title { font-size: var(--fs-xl); }
+.empty-state-body { color: var(--text-muted); }
+.empty-state-body + * { margin-top: var(--sp-2); }
+
+/* A segment bar: four accent blocks that light up in turn (the one looping motion). With reduced motion
+   the animation is off and the stepped opacities below still read as busy. */
+.spinner {
+  --spinner-seg: 6px;
+  display: inline-flex; flex: none; align-items: center; gap: calc(var(--spinner-seg) / 2); vertical-align: middle;
+}
+.spinner-seg {
+  width: var(--spinner-seg); height: calc(var(--spinner-seg) * 2); background: var(--accent);
+  animation: spinner-step 1s steps(1, end) infinite;
+}
+.spinner-seg:nth-child(1) { opacity: 1; }
+.spinner-seg:nth-child(2) { opacity: .6; animation-delay: .25s; }
+.spinner-seg:nth-child(3) { opacity: .25; animation-delay: .5s; }
+.spinner-seg:nth-child(4) { opacity: .25; animation-delay: .75s; }
+@keyframes spinner-step { 0% { opacity: 1; } 25%, 100% { opacity: .25; } }
+.list-row[role="option"] { cursor: pointer; }

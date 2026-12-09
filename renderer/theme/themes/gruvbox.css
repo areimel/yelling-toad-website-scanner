@@ -1,0 +1,66 @@
+/* Gruvbox: retro groove, warm paper and dark brown with an orange accent (palette by Pavel Pertsev, morhetz/gruvbox).
+   Hard uses the hard-contrast backgrounds (#1d2021, #f9f5d7); soft uses the soft ones (#32302f, #f2e5bc), with text a step quieter, still AA. */
+:root[data-theme="gruvbox"][data-mode="light"][data-contrast="soft"],
+[data-theme="gruvbox"][data-mode="light"][data-contrast="soft"] {
+  --bg: #f2e5bc;
+  --surface: #fbf1c7;
+  --surface-raised: #ebdbb2;
+  --text: #3c3836;
+  --text-muted: #504945;
+  --line: #bdae93;
+  --accent: #af3a03;
+  --accent-text: #9d3402;
+  --accent-ink: #fbf1c7;
+  --danger: #cc241d;
+  --danger-ink: #fbf1c7;
+  --danger-text: #9d0006;
+  --success: #625d09;
+}
+:root[data-theme="gruvbox"][data-mode="light"][data-contrast="hard"],
+[data-theme="gruvbox"][data-mode="light"][data-contrast="hard"] {
+  --bg: #f9f5d7;
+  --surface: #fbf1c7;
+  --surface-raised: #ebdbb2;
+  --text: #282828;
+  --text-muted: #504945;
+  --line: #bdae93;
+  --accent: #af3a03;
+  --accent-text: #9d3402;
+  --accent-ink: #fbf1c7;
+  --danger: #cc241d;
+  --danger-ink: #fbf1c7;
+  --danger-text: #9d0006;
+  --success: #625d09;
+}
+:root[data-theme="gruvbox"][data-mode="dark"][data-contrast="soft"],
+[data-theme="gruvbox"][data-mode="dark"][data-contrast="soft"] {
+  --bg: #282828;
+  --surface: #32302f;
+  --surface-raised: #3c3836;
+  --text: #ebdbb2;
+  --text-muted: #bdae93;
+  --line: #665c54;
+  --accent: #fe8019;
+  --accent-text: #fe8019;
+  --accent-ink: #1d2021;
+  --danger: #fb4934;
+  --danger-ink: #1d2021;
+  --danger-text: #ff7a66;
+  --success: #b8bb26;
+}
+:root[data-theme="gruvbox"][data-mode="dark"][data-contrast="hard"],
+[data-theme="gruvbox"][data-mode="dark"][data-contrast="hard"] {
+  --bg: #1d2021;
+  --surface: #282828;
+  --surface-raised: #32302f;
+  --text: #fbf1c7;
+  --text-muted: #bdae93;
+  --line: #504945;
+  --accent: #fe8019;
+  --accent-text: #fe8019;
+  --accent-ink: #1d2021;
+  --danger: #fb4934;
+  --danger-ink: #1d2021;
+  --danger-text: #ff7a66;
+  --success: #b8bb26;
+}

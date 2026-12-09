@@ -1,0 +1,66 @@
+/* Blueprint: an engineering drawing set. Light "Vellum", dark "Cyanotype". Hard is the full-strength drawing,
+   soft a faded print with quieter ink. */
+:root[data-theme="blueprint"][data-mode="light"][data-contrast="soft"],
+[data-theme="blueprint"][data-mode="light"][data-contrast="soft"] {
+  --bg: #e6ebf1;
+  --surface: #f4f7fa;
+  --surface-raised: #fdfeff;
+  --text: #29446c;
+  --text-muted: #566a88;
+  --line: #aebfd6;
+  --accent: #d1345b;
+  --accent-text: #b82a50;
+  --accent-ink: #ffffff;
+  --danger: #c8281b;
+  --danger-ink: #ffffff;
+  --danger-text: #b42318;
+  --success: #1f7a4d;
+}
+:root[data-theme="blueprint"][data-mode="light"][data-contrast="hard"],
+[data-theme="blueprint"][data-mode="light"][data-contrast="hard"] {
+  --bg: #eef2f6;
+  --surface: #fbfcfe;
+  --surface-raised: #ffffff;
+  --text: #14315c;
+  --text-muted: #596e8c;
+  --line: #9db4d3;
+  --accent: #d1345b;
+  --accent-text: #b82a50;
+  --accent-ink: #ffffff;
+  --danger: #c8281b;
+  --danger-ink: #ffffff;
+  --danger-text: #b42318;
+  --success: #1f7a4d;
+}
+:root[data-theme="blueprint"][data-mode="dark"][data-contrast="soft"],
+[data-theme="blueprint"][data-mode="dark"][data-contrast="soft"] {
+  --bg: #16294a;
+  --surface: #1b3560;
+  --surface-raised: #214069;
+  --text: #cfdbee;
+  --text-muted: #a2b6d3;
+  --line: #46689a;
+  --accent: #ffd166;
+  --accent-text: #ffd166;
+  --accent-ink: #0f2a52;
+  --danger: #ff6259;
+  --danger-ink: #0f2a52;
+  --danger-text: #ff9a92;
+  --success: #7fd8a4;
+}
+:root[data-theme="blueprint"][data-mode="dark"][data-contrast="hard"],
+[data-theme="blueprint"][data-mode="dark"][data-contrast="hard"] {
+  --bg: #0f2a52;
+  --surface: #163868;
+  --surface-raised: #1d4478;
+  --text: #e6eefa;
+  --text-muted: #a9bedd;
+  --line: #4f76ae;
+  --accent: #ffd166;
+  --accent-text: #ffd166;
+  --accent-ink: #0f2a52;
+  --danger: #ff6259;
+  --danger-ink: #0f2a52;
+  --danger-text: #ff9a92;
+  --success: #7fd8a4;
+}

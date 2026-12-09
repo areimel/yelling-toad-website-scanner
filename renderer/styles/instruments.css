@@ -1,0 +1,74 @@
+/* Readout, BarList, BarStrip, Ledger, Checkbox: small instruments. Tokens only. */
+
+/* Readout: a mono numeral over a label. The row draws hairlines through the grid gap. */
+.readout { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; padding: var(--sp-3) var(--sp-4); background: var(--surface); }
+.readout-value {
+  font-family: var(--font-display); font-weight: var(--fw-bold);
+  font-size: var(--fs-2xl); line-height: 1.1; color: var(--tone-text, var(--text));
+}
+.readout-lg .readout-value { font-size: var(--fs-display); }
+.readout-label { color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.readout-row {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: var(--line-w); background: var(--line); border: var(--line-w) solid var(--line);
+}
+
+/* BarList: label, track, count. The fill width is the --bar variable set on the li. */
+.bar-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
+.bar-list-row {
+  display: grid; grid-template-columns: minmax(80px, 30%) minmax(0, 1fr) auto; align-items: center; gap: var(--sp-3);
+  width: 100%; min-height: 28px; padding: 0 var(--sp-2); border: 0; background: none; color: inherit; text-align: left;
+}
+button.bar-list-row { cursor: pointer; }
+button.bar-list-row:hover { background: var(--hover); }
+button.bar-list-row:focus-visible { outline-offset: -2px; }
+.bar-list-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); }
+.bar-list-track { display: block; height: 6px; background: var(--line); }
+.bar-list-fill { display: block; height: 100%; width: calc(var(--bar, 0) * 100%); background: var(--accent); }
+.bar-list-quiet .bar-list-fill { background: var(--text); }
+.bar-list-count { font-size: var(--fs-sm); color: var(--text-muted); text-align: right; min-width: 2ch; }
+
+/* BarStrip: bars grow from a baseline rule. */
+.bar-strip { position: relative; display: block; height: var(--strip-h, 48px); border-bottom: var(--line-w) solid var(--text-muted); }
+.bar-strip-bars { display: flex; align-items: flex-end; gap: 2px; height: 100%; }
+.bar-strip-bar { flex: 1 1 0; min-width: 2px; height: max(var(--line-w), calc(var(--bar, 0) * 100%)); background: var(--text-muted); }
+.bar-strip-bar.is-last { background: var(--accent); }
+
+/* Ledger: one-line rows with a lead, a title with muted meta under it, and actions. */
+.ledger { container-type: inline-size; margin: 0; padding: 0; list-style: none; }
+.ledger-row {
+  display: flex; align-items: center; gap: var(--sp-3); min-height: var(--control-h); padding: var(--sp-1) var(--sp-2);
+  border-bottom: var(--line-w) solid var(--line);
+  transition: background-color var(--dur-fast) var(--ease);
+}
+.ledger-row:last-child { border-bottom: 0; }
+.ledger-row:hover { background: var(--hover); }
+.ledger-row.is-muted .ledger-title, .ledger-row.is-muted .ledger-lead { color: var(--text-muted); }
+.ledger-lead { flex: none; display: flex; align-items: center; font-size: var(--fs-xs); color: var(--tone-text, var(--text-muted)); }
+.ledger-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ledger-title { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--fw-medium); }
+.ledger-title-btn { padding: 0; border: 0; background: none; color: inherit; text-align: left; font: inherit; font-weight: var(--fw-medium); cursor: pointer; }
+.ledger-title-btn:hover { color: var(--accent-text); }
+.ledger-meta { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--text-muted); }
+.ledger-end { flex: none; display: flex; align-items: center; gap: var(--sp-1); }
+/* A narrow ledger (a sidebar) puts the actions on their own line, so the title keeps its room. */
+@container (max-width: 360px) {
+  .ledger-row:has(.ledger-end) { flex-wrap: wrap; row-gap: var(--sp-1); padding-bottom: var(--sp-2); }
+  .ledger-row .ledger-main { flex-basis: 0; }
+  .ledger-row .ledger-end { flex-basis: 100%; }
+}
+
+/* Checkbox: the native input is the control; the box is drawn beside it. */
+.checkbox { position: relative; display: inline-flex; align-items: center; gap: var(--sp-2); min-height: 22px; cursor: pointer; }
+.checkbox-input { position: absolute; inset: 0 auto 0 0; width: 18px; margin: 0; opacity: 0; cursor: pointer; }
+.checkbox-box {
+  flex: none; position: relative; width: 18px; height: 18px;
+  border: var(--line-w) solid var(--control-border); border-radius: var(--r); background: none;
+}
+.checkbox-input:checked + .checkbox-box { background: var(--accent); border-color: var(--accent); }
+.checkbox-input:checked + .checkbox-box::after {
+  content: ""; position: absolute; left: 5px; top: 1px; width: 5px; height: 10px;
+  border: solid var(--accent-ink); border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
+.checkbox-input:focus-visible + .checkbox-box { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-offset); }
+.checkbox-input:disabled + .checkbox-box { opacity: 0.5; }
