@@ -13,6 +13,21 @@ function usageError(argv: string[]): CliError {
   throw new Error(`parseCli(${argv.join(" ")}) did not throw`);
 }
 
+describe("parseCli with a leading --", () => {
+  it("drops one leading `--` (pnpm passes it on): `-- list --json`, `-- --version`, `-- crawl --help`", () => {
+    const list = parseCli(["--", "list", "--json"]);
+    expect(list.command.name).toBe("list");
+    expect(list.global.json).toBe(true);
+    expect(parseCli(["--", "--version"]).global.version).toBe(true);
+    expect(parseCli(["--", "crawl", "--help"]).command).toMatchObject({ name: "help", positionals: { command: "crawl" } });
+  });
+  it("only one: a second `--` is the terminator, so what follows is positional", () => {
+    const p = parseCli(["--", "crawl", "--", "--help"]);
+    expect(p.command.name).toBe("crawl");
+    if (p.command.name === "crawl") expect(p.command.positionals.url).toBe("--help");
+  });
+});
+
 describe("parseCli", () => {
   it("parses crawl with its flags, applying defaults", () => {
     const p = parseCli(["crawl", "example.com", "--max-urls", "500", "--no-robots", "--mode", "rendered"]);

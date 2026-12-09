@@ -83,11 +83,13 @@ function strictParse(args: string[], flags: readonly FlagDef[], command: Command
 }
 
 /**
- * Parses argv (without the node and script paths). The command is the first positional; global flags may come
+ * Parses argv (without the node and script paths; one leading `--` is ignored). The command is the first positional; global flags may come
  * before or after it. Throws CliError USAGE for an unknown command or flag, a missing or extra positional, a bad
  * choice or a number that is not a whole number.
  */
-export function parseCli(argv: readonly string[]): ParsedCli {
+export function parseCli(input: readonly string[]): ParsedCli {
+  // `pnpm cli -- <args>` hands the `--` on: one leading terminator is dropped (a later one still ends flag parsing).
+  const argv = input[0] === "--" ? input.slice(1) : input;
   // Pass 1: find the command among the positionals, knowing only the global flags.
   const loose = parseArgs({ args: [...argv], options: optionsOf(GLOBAL_FLAGS), allowPositionals: true, strict: false, tokens: true });
   const first = loose.tokens.find((t) => t.kind === "positional");

@@ -93,6 +93,33 @@ describe("crawl process", () => {
     expect(records(dir)[0].status).toBe("done");
   }, 60_000);
 
+  it("stdout closed early (`| head -1`) pauses the crawl: exit 130, record paused, no lock, and resume finishes", async () => {
+    const dir = profile();
+    const p = start(["crawl", `${slow.url}/`, "--concurrency", "1", "--data-dir", dir]);
+    await waitFor(() => p.out().includes("\n"));      // the first event line has arrived
+    p.child.stdout!.destroy();                         // the reader goes away, as `head -1` does
+    const r = await Promise.race([p.done, new Promise<never>((_, no) => setTimeout(() => no(new Error("the CLI did not exit after its stdout closed")), 30_000))]);
+    expect(r.code, r.stderr).toBe(130);
+    expect(r.stderr).not.toContain("EPIPE");
+    const [rec] = records(dir);
+    expect(rec.status).toBe("paused");
+    expect(existsSync(join(dir, "crawl.lock"))).toBe(false);
+
+    const again = await cli(["resume", rec.id, "--data-dir", dir]);
+    expect(again.code, again.stderr).toBe(0);
+    expect(events(again).at(-1)).toMatchObject({ event: "finished", status: "done" });
+    expect(records(dir)[0].status).toBe("done");
+  }, 90_000);
+
+  it("stdout closed early on a command that only prints exits 0 quietly", async () => {
+    const dir = profile();
+    const p = start(["schema", "--data-dir", dir]);
+    p.child.stdout!.destroy();
+    const r = await p.done;
+    expect(r.code).toBe(0);
+    expect(r.stderr).toBe("");
+  });
+
   it("two crawls started at once: exactly one runs (0), the other exits 4, and the list keeps one done record", async () => {
     for (let i = 0; i < 5; i++) {
       const dir = profile();

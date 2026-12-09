@@ -47,22 +47,45 @@ async function writeJson(write: CsvSink, ids: readonly ColumnId[], rows: Iterabl
   return count;
 }
 
+/** What an aborted export throws (the signal passed to exportRows fired). */
+export class ExportAborted extends Error {
+  constructor() {
+    super("Interrupted");
+    this.name = "ExportAborted";
+  }
+}
+
+/** `rows`, checking `signal` before each row; a fired signal throws ExportAborted (writeFileAtomic then removes its temp file). */
+function* abortable<T>(rows: Iterable<T>, signal: AbortSignal | undefined): Generator<T> {
+  if (signal === undefined) {
+    yield* rows;
+    return;
+  }
+  if (signal.aborted) throw new ExportAborted();
+  for (const row of rows) {
+    if (signal.aborted) throw new ExportAborted();
+    yield row;
+  }
+}
+
 /** A file system failure (ENOENT, EACCES, ...) as a CliError naming the file; anything else (a query error) as is. */
 function fileError(e: unknown, target: string): unknown {
   const code = (e as { code?: unknown } | null)?.code;
   if (typeof code !== "string" || !/^E[A-Z]+$/.test(code)) return e;
-  return new CliError("INTERNAL", `Could not write ${target}: ${e instanceof Error ? e.message.replace(/^E\w+: /, "").replace(/, \w+ '.*$/, "") : code}`, "Check that the folder exists and is writable.");
+  return new CliError("WRITE_FAILED", `Could not write ${target}: ${e instanceof Error ? e.message.replace(/^E\w+: /, "").replace(/, \w+ '.*$/, "") : code}`);
 }
 
 /**
  * Writes every row of the query to `output` (`-` is stdout, else a path from ctx.io.cwd) in `format`. Returns the
  * number of data rows and the absolute path (null for stdout). Throws USAGE (with the valid filters and sorts) for a
- * filter or sort that is not of the view.
+ * filter or sort that is not of the view, WRITE_FAILED when the file cannot be written, and ExportAborted once `signal`
+ * fires (checked before each row; a file's temp copy is removed, stdout keeps what was written).
  */
 export async function exportRows(
-  ctx: Context, db: DatabaseSync, q: ViewQuery, format: ExportFormat, output: string,
+  ctx: Context, db: DatabaseSync, q: ViewQuery, format: ExportFormat, output: string, signal?: AbortSignal,
 ): Promise<{ rows: number; file: string | null }> {
-  const { header, rows } = withViewHint(q.view, () => iterateRows(db, q));
+  const { header, rows: all } = withViewHint(q.view, () => iterateRows(db, q));
+  const rows = abortable(all, signal);
   const ids = viewById(q.view).columns;
   const body = (sink: CsvSink): Promise<number> =>
     format === "csv" ? writeCsv(sink, header, rows) : writeJson(sink, ids, rows, format === "jsonl");

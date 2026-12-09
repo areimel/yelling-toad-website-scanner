@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 import { effectiveCrawlSettings } from "../../cli/crawlSettingsFlags";
 import { SETTINGS_FILE, readCrawlSettings } from "../../cli/settingsFile";
 import { defaultCrawlSettings } from "../../shared/crawl/crawlSettings";
-import { tempDir } from "./cliIo";
+import { run } from "../../cli/run";
+import { tempDir, testIo } from "./cliIo";
 
 const withFile = (content: string): string => {
   const dir = tempDir();
@@ -52,5 +53,22 @@ describe("effectiveCrawlSettings", () => {
       crawlUserAgent: "default", crawlSubdomains: "default",
     });
     expect(eff.config).toMatchObject({ concurrency: 20, delayMs: 250, maxDepth: 2, respectRobots: false });
+  });
+});
+
+describe("config's `Settings:` line", () => {
+  const text = async (dir: string): Promise<{ out: string; err: string }> => {
+    const t = testIo();
+    expect(await run(["config", "--no-json", "--no-color", "--data-dir", dir], t.io)).toBe(0);
+    return { out: t.stdout.text, err: t.stderr.text };
+  };
+  it("a damaged settings.json says it could not be read, not that there is no file", async () => {
+    const r = await text(withFile("{ not json"));
+    expect(r.err).toContain("settings.json cannot be read");
+    expect(r.out).toContain("Settings: defaults (settings.json could not be read)");
+    expect(r.out).not.toContain("no settings file");
+  });
+  it("no file says so", async () => {
+    expect((await text(tempDir())).out).toContain("Settings: defaults (no settings file)");
   });
 });

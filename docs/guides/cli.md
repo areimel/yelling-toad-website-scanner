@@ -19,7 +19,7 @@ pnpm cli crawl https://example.com
 node dist-electron/cli.js crawl https://example.com
 ```
 
-The examples in this guide use `yelling-toad`, the name the tool prints in its own help. From a checkout, put `pnpm cli` or `node dist-electron/cli.js` in its place. Do not write `pnpm cli -- crawl`: pnpm passes the `--` on, and the tool then reads every flag after it as a plain argument. See [Known gaps and limits](#known-gaps-and-limits).
+The examples in this guide use `yelling-toad`, the name the tool prints in its own help. From a checkout, put `pnpm cli` or `node dist-electron/cli.js` in its place. Both `pnpm cli <args>` and `pnpm cli -- <args>` work: pnpm passes the `--` on, and the tool drops one `--` when it is the first argument. A `--` anywhere else ends the flags, so what follows it is a plain argument (`crawl` refuses an address that starts with `-`).
 
 The installed app ships the same tool. How it is installed, and what it is called there, is in [cli-packaging.md](cli-packaging.md).
 
@@ -29,7 +29,8 @@ Help is built from the same command table that parses the arguments:
 
 - `yelling-toad help` lists the commands and the global options.
 - `yelling-toad help <command>` or `yelling-toad <command> --help` shows one command's arguments, options and examples.
-- `yelling-toad --version` prints the version.
+- `yelling-toad --version` prints the version. With `--json` (`--version --json`) it prints `{"version": "..."}`.
+- `yelling-toad help --json` prints the same command structure as `schema`, for all commands or, with a name, for one.
 
 ## Quick start
 
@@ -52,7 +53,7 @@ Done in 2 s: 42 URLs, 6 errors, 15 warnings, 20 notices
 Next: yelling-toad issues 0c0c7c70   |   yelling-toad export 0c0c7c70 -o site.csv
 ```
 
-Progress and notes go to stderr; the result line and the `Next:` line go to stdout. In a terminal, a progress bar replaces the `Crawled ...` lines. The `crawl` command names the file it wrote only in JSON output; see [Known gaps and limits](#known-gaps-and-limits).
+Progress and notes go to stderr; the result line and the `Next:` line go to stdout. In a terminal, a progress bar replaces the `Crawled ...` lines. With `--export`, text output adds `Exported <n> rows to <path>` after the result line (`... to stdout` on stderr for `--export -`); the JSON `finished` event carries `export: {file, rows}`.
 
 `issues` prints each severity with its issues and the URL count of each:
 
@@ -138,14 +139,14 @@ A paused crawl ends with `"status":"paused"` in its `finished` event, and an int
 | `4` | Busy: a crawl is already running, or the app is open on the same data folder. |
 | `5` | Data problem: the crawl file is damaged, missing, or from a newer version. |
 | `6` | The crawl finished and `--fail-on` found issues of that severity or worse. |
-| `130` | Paused or interrupted by a signal (Ctrl+C); the crawl can be resumed. |
+| `130` | Paused or interrupted by a signal (Ctrl+C), or because the reader of the output went away; the crawl can be resumed. No error is printed. |
 
 ### Error codes
 
 | Code | Exit | When |
 | --- | --- | --- |
 | `USAGE` | 2 | An unknown command or flag, a value outside its choices, a flag that does not apply (`--export` options without `--export`, config flags on `resume`), a non-http(s) address. |
-| `NOT_RESUMABLE` | 2 | `resume` on a crawl that is not paused or interrupted. |
+| `NOT_RESUMABLE` | 2 | `resume` on a crawl that is not paused or interrupted. Its hint: start a new crawl instead. |
 | `NOT_FOUND` | 3 | No crawl matches the id; `latest` with no crawls; a URL that is not in the crawl (`url`). |
 | `AMBIGUOUS_ID` | 3 | A prefix matches more than one crawl. |
 | `ALREADY_RUNNING` | 4 | A crawl is running (the app's or another command's), including `delete` or `resume` of that crawl. |
@@ -155,11 +156,11 @@ A paused crawl ends with `"status":"paused"` in its `finished` event, and an int
 | `DATA_MISSING` | 5 | The crawl's record exists but its file does not. |
 | `CRAWL_FAILED` | 1 | The crawl failed. Run again with `--verbose` for its log. |
 | `RENDER_UNAVAILABLE` | 1 | Rendered mode could not find or start Electron. See [Rendered mode](#rendered-mode). |
-| `INTERNAL` | 1 | An unexpected error (its hint asks for a bug report), or a file that could not be written by `export -o` or `--export` (its hint says to check the folder). |
+| `WRITE_FAILED` | 1 | A file could not be written: `export -o` or `--export` to a folder that does not exist or is not writable, or the data folder is read-only or full. Its hint says to check the folder. |
+| `INTERNAL` | 1 | An unexpected error. Its hint asks for a bug report. |
 | `FAIL_ON` | 6 | The `--fail-on` threshold was met. The crawl is saved. |
-| `INTERRUPTED` | 130 | Listed in `schema` for the exit code; no error is printed. The pause or interrupt message goes to stderr. |
 
-`NO_DISPLAY` is listed in `schema` but the tool never raises it.
+Exit code 130 has no error code: no error object is printed, and `schema` lists it under `exitCodes` only. The pause or interrupt message goes to stderr.
 
 ### Discovery with `schema`
 
@@ -219,17 +220,17 @@ Starts a crawl, saves it, and runs it to its end. The address is `<url>`, and `h
 | `--mode <raw\|rendered>` | `raw` | `raw` fetches the HTML; `rendered` also renders each page in a hidden browser. See [Rendered mode](#rendered-mode). |
 | `--name <text>` | the host | A name for the crawl. |
 | `--concurrency <n>` | `5` | Requests in flight at once (1..20). |
-| `--delay <ms>` | `0` | Delay between requests to one host (0..10000). |
-| `--max-urls <n>` | `0` | Stop after this many internal URLs (0 means no limit). |
-| `--max-depth <n>` | `0` | Follow links this many clicks from the start (0 means no limit). |
-| `--timeout <ms>` | `20000` | Per-request timeout (1000..120000). |
-| `--render-wait <ms>` | `2000` | Rendered mode: wait after load (0..30000). |
+| `--delay <ms>` | `0` | Delay between requests to one host (0..10000 ms). |
+| `--max-urls <n>` | `0` | Stop after this many internal URLs (0..10000000; 0 means no limit). |
+| `--max-depth <n>` | `0` | Follow links this many clicks from the start (0..1000; 0 means no limit). |
+| `--timeout <ms>` | `20000` | Per-request timeout (1000..120000 ms). |
+| `--render-wait <ms>` | `2000` | Rendered mode: wait after load (0..30000 ms). |
 | `--user-agent <text>` | the app's | The User-Agent header (at most 200 characters). |
 | `--no-robots` | off | Ignore robots.txt. |
 | `--no-external` | off | Do not check external links. |
 | `--follow-nofollow` | off | Follow links marked nofollow. |
 | `--subdomains` | off | Treat subdomains of the start host as internal. |
-| `--export <file>` | none | When the crawl ends, export a view to this file (`-` for stdout). |
+| `--export <file>` | none | When the crawl ends, export a view to this file (`-` for stdout; that needs text output, so add `--no-json`, and cannot be combined with JSON events). |
 | `--view <id>` | `internal` | The view to export with `--export`. |
 | `--format <csv\|json\|jsonl>` | `csv` | The format of `--export`. |
 | `--fail-on <error\|warning\|notice>` | none | Exit with code 6 when the crawl finds an issue of this severity or worse. |
@@ -282,7 +283,7 @@ JSON: `{crawl, file, status, storedStatus, meta: {startUrl, mode, status, starte
 yelling-toad delete <id> [options]
 ```
 
-Deletes a crawl's record and its files. A crawl that is running cannot be deleted.
+Deletes a crawl's record and its files. It is refused with `ALREADY_RUNNING` while any crawl is running (the app's or another command's), not only the one named, because it rewrites the crawl list.
 
 | Option | Default | Meaning |
 | --- | --- | --- |
@@ -390,7 +391,7 @@ A second Ctrl+C kills the crawl's worker at once. The crawl is saved as `interru
 
 **Ctrl+C before the crawl starts.** Nothing is saved, and the tool prints `Interrupted before the crawl started; nothing was saved.`
 
-**Ctrl+C during `--export`.** The crawl itself is complete, but the tool reports that the export was interrupted and that what was written is incomplete.
+**Ctrl+C during `--export`.** The crawl itself is complete, but the tool reports that the export was interrupted and that what was written is incomplete. With `--export -` that notice is a warning on stderr, shown even with `--quiet`.
 
 **Resume.**
 
@@ -402,7 +403,7 @@ A resumed crawl continues from its saved queue, fetches the URLs that were in fl
 
 **Killed without Ctrl+C.** If the process dies without a chance to pause (a kill -9, a power cut), the record still says `running`. `list` and `show` display such a crawl as `interrupted` without writing anything. The next `crawl`, `resume` or `delete` corrects the record. The rows the worker had committed stay; the uncommitted ones are fetched again on resume.
 
-**Closing the output early.** If the reader of stdout or stderr goes away (for example `yelling-toad crawl ... | head -3`), the tool exits at once, and the crawl is stopped mid-way and saved as `interrupted`. Write the output to a file, or let the command read it all, and resume the crawl afterwards if it was cut short.
+**Closing the output early.** If the reader of stdout or stderr goes away (for example `yelling-toad crawl ... | head -3`), the tool stops writing and treats it as a first Ctrl+C: the crawl pauses, the record reads `paused`, the lock is released and the exit code is 130. Resume it with `resume`. A command that only prints (`rows ... | head`) stops quietly with exit 0.
 
 ## Crawl settings
 
@@ -422,7 +423,7 @@ Each setting takes its value from, in order: the flag on the command line, the a
 | request timeout | `--timeout` | 20000 ms |
 | render wait | `--render-wait` | 2000 ms |
 
-A value outside its range is clamped to the nearest allowed value, the same way the app does it: `--concurrency 99` runs with 20, `--concurrency 0` with 1, `--delay 99999` with 10000, and `--timeout 5` with 1000. No error is given. The help text shows the ranges. A damaged or newer `settings.json` gives a warning and the defaults; the file is left alone.
+A value outside its range is clamped to the nearest allowed value, the same way the app does it: `--concurrency 99` runs with 20, `--concurrency 0` with 1, `--delay 99999` with 10000, and `--timeout 5` with 1000. `crawl` and `config` print one warning per clamped flag (`--concurrency 99 is above the limit; using 20`; in JSON mode the `{"warning":{...}}` line on stderr). `help crawl` and `schema` (the flag's `range`) show each range. A damaged or newer `settings.json` gives a warning and the defaults; the file is left alone.
 
 A crawl keeps the settings it started with. They are in the crawl file's `meta` table, and `show <id>` prints them. `resume` uses them and refuses config flags.
 
@@ -438,7 +439,7 @@ Rendered mode needs Electron. The tool finds it in this order:
 2. This process, when the tool runs inside Electron.
 3. The `electron` package installed in the checkout.
 
-If none is found, the crawl fails with `RENDER_UNAVAILABLE` (exit 1) and a hint. The render windows run in a separate Electron process, the render host, which the tool starts and stops with the crawl. It never shows a window, and it accepts only the messages of its protocol.
+If none is found, the crawl fails with `RENDER_UNAVAILABLE` (exit 1) and a hint. The render windows run in a separate Electron process, the render host, which the tool starts and stops with the crawl. It never shows a window, and it accepts only the messages of its protocol. Its browser profile is a temporary folder under a private per-user folder in the OS temp folder (`yelling-toad-render-<uid>`, mode 0700, created and checked by the tool); a profile left behind by a killed run is removed by the next rendered crawl when it is over a day old and no process holds it. If the private folder cannot be trusted (a symlink, another owner, writable by others), the tool uses a fresh temporary folder and cleans nothing.
 
 The render windows keep Chromium's sandbox on. On Linux a development copy often cannot start it, and the crawl then fails:
 
@@ -479,15 +480,10 @@ The CLI reads and writes `crawls.json` only. If the app's store is the SQLite ba
 
 ## Known gaps and limits
 
-- **`pnpm cli -- <args>` reads the flags as arguments.** pnpm passes the `--` on, and the tool treats every argument after it as a plain argument: `pnpm cli -- list --json` fails with `Unexpected argument '--json'`, and `pnpm cli -- crawl --help` crawls the address `https://--help/`. Write `pnpm cli <args>` instead.
-- **Closing the output early stops the crawl.** See [Progress, pause and resume](#progress-pause-and-resume).
-- **Settings out of range are clamped silently**, not refused, although the help shows the range.
-- **`--export` is not named in text output.** In text mode the file is written but its path is not printed; the JSON `finished` event carries it.
 - **Inlinks and post-crawl issues appear only after analysis.** Inlinks read 0, and duplicates, broken links, redirect chains and loops, broken canonicals and images without alt text are missing, while a crawl runs and while it is paused. `resume` runs the analysis at the end.
 - **The percentage is of the discovered URLs**, and the total grows during the crawl.
 - **Totals count every fetched URL**, images, CSS and JavaScript included, in the result line and `crawled`. Use `internal` and `external` for pages.
 - **The CLI reads the JSON crawl list only.** The app's SQLite store keeps the list in `yelling-toad.db`, which the CLI does not read.
 - **A running CLI crawl is not shown in the app's crawler screen.** The app's Crawls list follows it, but its live progress is not shown there.
 - **Raw mode** has the same limits as the app: no proxy, no HTTP/2, no certificate overrides, no cookies, login or custom headers.
-- **`export -o` and `--export` to a folder that does not exist** fail with `INTERNAL` (exit 1), not a usage error.
 - **Not run anywhere yet:** a real terminal with the progress bar, colours and the delete prompt; a crawl of a real site; Windows and macOS (the folders above come from the code, not from a run there).

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { CRAWL_SETTING_KEYS } from "../../shared/crawl/crawlSettings";
 import type { ParsedCommand } from "../args";
 import type { Context } from "../context";
-import { FLAG_OF_SETTING, effectiveCrawlSettings } from "../crawlSettingsFlags";
+import { FLAG_OF_SETTING, clampWarnings, effectiveCrawlSettings } from "../crawlSettingsFlags";
 import { safeText } from "../output/safeText";
 import { renderTable } from "../output/table";
 import { SETTINGS_FILE, readCrawlSettings } from "../settingsFile";
@@ -16,6 +16,7 @@ import { SETTINGS_FILE, readCrawlSettings } from "../settingsFile";
 export async function config(ctx: Context, args: ParsedCommand<"config">): Promise<number> {
   const read = readCrawlSettings(ctx.dataDir);
   if (read.warning) ctx.out.warn(safeText(read.warning));
+  for (const w of clampWarnings(args.flags, args.given)) ctx.out.warn(w);
   const eff = effectiveCrawlSettings(read, args.flags, args.given);
   const settings = CRAWL_SETTING_KEYS.map((key) => ({ key, flag: `--${FLAG_OF_SETTING[key]}`, value: eff.settings[key], source: eff.sources[key] }));
   const json = {
@@ -32,7 +33,7 @@ export async function config(ctx: Context, args: ParsedCommand<"config">): Promi
       // Source is dim when it is the default; the flag column is always dim. Colour is added after cleaning.
       { ansi: a, maxWidth: ctx.io.stdout.columns, style: (row, col, text) => (col === 3 || (col === 2 && settings[row]!.source === "default") ? a.dim(text) : text) },
     );
-    const from = read.source === "file" ? json.settingsFile.path : "defaults (no settings file)";
+    const from = read.source === "file" ? json.settingsFile.path : read.warning ? `defaults (${SETTINGS_FILE} could not be read)` : "defaults (no settings file)";
     return `${table}\n\n${a.dim(`Settings: ${from}`)}`;
   });
   return 0;

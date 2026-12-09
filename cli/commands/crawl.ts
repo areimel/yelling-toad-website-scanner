@@ -20,7 +20,8 @@ import type { ParsedCommand } from "../args";
 import type { Context } from "../context";
 import { crawlsDirOf, crawlPathOf } from "../dataDir";
 import { runCrawl } from "../crawlRunner";
-import { effectiveCrawlSettings } from "../crawlSettingsFlags";
+import { clampWarnings, effectiveCrawlSettings } from "../crawlSettingsFlags";
+import { BIN } from "../bin";
 import { CliError } from "../errors";
 import { resolveViewQuery } from "../rowsView";
 import { readCrawlSettings } from "../settingsFile";
@@ -40,10 +41,15 @@ export async function crawl(ctx: Context, args: ParsedCommand<"crawl">): Promise
   const f = args.flags;
   const flagError = exportFlagError({ export: f.export, given: args.given, json: ctx.mode.json });
   if (flagError !== null) throw new CliError("USAGE", flagError);
+  // After a `--` terminator a flag-like word arrives as a positional; parseStartUrl would make `--help` into https://--help.
+  if (args.positionals.url.startsWith("-")) {
+    throw new CliError("USAGE", `'${args.positionals.url}' is not a web address (it starts with '-')`, `Run \`${BIN} help crawl\` for the usage.`);
+  }
   const parsed = parseStartUrl(args.positionals.url);
   if (!parsed.ok) throw new CliError("USAGE", parsed.error);
   const settings = readCrawlSettings(ctx.dataDir);
   if (settings.warning) ctx.out.warn(safeText(settings.warning));
+  for (const w of clampWarnings(f, args.given)) ctx.out.warn(w);
   const config = effectiveCrawlSettings(settings, f, args.given).config;
 
   assertNoApp(ctx);
@@ -65,9 +71,9 @@ export async function crawl(ctx: Context, args: ParsedCommand<"crawl">): Promise
     const target = f.export;
     return await runCrawl(ctx, {
       record, file, resume: false, config, failOn: f["fail-on"],
-      after: target === undefined ? undefined : async (db) => {
+      after: target === undefined ? undefined : async (db, signal) => {
         const q = resolveViewQuery({ view: f.view, filter: "all", search: undefined, sort: undefined, dir: undefined });
-        const r = await exportRows(ctx, db, q, f.format, target);
+        const r = await exportRows(ctx, db, q, f.format, target, signal);
         return { file: r.file, rows: r.rows };
       },
       resultOnStderr: target === "-",

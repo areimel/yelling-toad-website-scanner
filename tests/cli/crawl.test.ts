@@ -10,6 +10,9 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { acquireLock, APP_LOCK, CRAWL_LOCK } from "../../electron/features/crawl/dataLock";
 import { assertNoApp, assertNoCrawl, fixStaleRecords, takeCrawlLock } from "../../cli/writeGuard";
+import { clampWarnings, limitsOfFlag } from "../../cli/crawlSettingsFlags";
+import { CONFIG_FLAGS, commandDef } from "../../cli/commandTable";
+import { CRAWL_LIMITS } from "../../shared/crawl/crawlSettings";
 import { createContext } from "../../cli/context";
 import { tempDir, testIo } from "./cliIo";
 import type { CrawlProgress } from "../../shared/crawl/types";
@@ -88,6 +91,40 @@ describe("export flag checks", () => {
   });
 });
 
+describe("clamp warnings and ranges come from CRAWL_LIMITS", () => {
+  it("clampWarnings names each clamped flag and nothing else", () => {
+    const given = new Set(["concurrency", "delay", "max-urls", "user-agent"]);
+    const w = clampWarnings({ concurrency: 0, delay: 10_000, "max-urls": 20_000_000, "user-agent": "x".repeat(300) }, given);
+    expect(w).toEqual([
+      "--concurrency 0 is below the limit; using 1",
+      "--max-urls 20000000 is above the limit; using 10000000",
+      "--user-agent is longer than 200 characters; using the first 200",
+    ]);
+    expect(clampWarnings({ concurrency: 99 }, new Set())).toEqual([]);   // not on the command line
+  });
+  it("every numeric config flag has a CRAWL_LIMITS range, and its help text shows it", () => {
+    const crawl = commandDef("crawl");
+    for (const f of CONFIG_FLAGS.filter((x) => x.type === "number")) {
+      const lim = limitsOfFlag(f);
+      expect(lim, f.name).toEqual(CRAWL_LIMITS[f.setting as keyof typeof CRAWL_LIMITS]);
+      const shown = crawl.flags.find((x) => x.name === f.name)!.description;
+      expect(shown, f.name).toContain(`${lim!.min}..${lim!.max}`);
+    }
+  });
+  it("`help crawl` and `schema` show the ranges; `--export` says it needs --no-json", async () => {
+    const h = testIo();
+    await run(["help", "crawl"], h.io);
+    expect(h.stdout.text).toContain("(1..20)");
+    expect(h.stdout.text).toContain("1000..120000 ms");
+    expect(h.stdout.text).toMatch(/--no-json/);
+    const s = testIo();
+    await run(["schema"], s.io);
+    const flags = JSON.parse(s.stdout.text).commands.find((c: { name: string }) => c.name === "crawl").flags;
+    expect(flags.find((f: { name: string }) => f.name === "concurrency").range).toEqual({ min: 1, max: 20 });
+    expect(flags.find((f: { name: string }) => f.name === "no-robots").range).toBeUndefined();
+  });
+});
+
 describe("command refusals (no worker is started)", () => {
   it("a bad address is USAGE and leaves no record", async () => {
     const dir = tempDir();
@@ -95,6 +132,35 @@ describe("command refusals (no worker is started)", () => {
     expect(await run(["crawl", "ftp://x.test", "--data-dir", dir], io)).toBe(2);
     expect(JSON.parse(stderr.text).error.code).toBe("USAGE");
     expect(await run(["list", "--data-dir", dir], testIo().io)).toBe(0);
+  });
+  it("an address that starts with '-' is USAGE with a help hint, never crawled as https://--help", async () => {
+    const dir = tempDir();
+    const { io, stderr } = testIo();
+    expect(await run(["crawl", "--data-dir", dir, "--", "--help"], io)).toBe(2);
+    const e = JSON.parse(stderr.text).error;
+    expect(e.code).toBe("USAGE");
+    expect(e.message).toContain("--help");
+    expect(e.hint).toContain("help crawl");
+    expect(await run(["list", "--data-dir", dir], testIo().io)).toBe(0);
+  });
+  it("`-- crawl --help` (as pnpm passes it) is the crawl help, not a crawl", async () => {
+    const { io, stdout } = testIo();
+    expect(await run(["--", "crawl", "--help"], io)).toBe(0);
+    expect(stdout.text).toContain("Usage: yelling-toad crawl");
+  });
+  it("an out-of-range config flag warns once and the clamp is kept (crawl is not started here: config shows it)", async () => {
+    const dir = tempDir();
+    const t = testIo();
+    expect(await run(["config", "--concurrency", "99", "--timeout", "5", "--delay", "100", "--data-dir", dir], t.io)).toBe(0);
+    const warnings = t.stderr.text.trim().split("\n").map((l) => JSON.parse(l).warning.message as string);
+    expect(warnings).toEqual(["--concurrency 99 is above the limit; using 20", "--timeout 5 is below the limit; using 1000"]);
+    const doc = JSON.parse(t.stdout.text);
+    expect(doc.config).toMatchObject({ concurrency: 20, timeoutMs: 1000, delayMs: 100 });
+  });
+  it("in text mode the warning reads `warning: ...` on stderr", async () => {
+    const t = testIo();
+    await run(["config", "--max-depth", "5000", "--no-json", "--data-dir", tempDir()], t.io);
+    expect(t.stderr.text).toBe("warning: --max-depth 5000 is above the limit; using 1000\n");
   });
   it("--export - with JSON output is refused before anything is created", async () => {
     const dir = tempDir();

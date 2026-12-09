@@ -3,7 +3,7 @@
 // Plain Node: never imports electron, not even to resolve it (the cli bundle has a build guard). A render never
 // rejects: when the host is gone every render answers "Rendering is not available" and the page keeps its raw HTML.
 import { spawn as nodeSpawn, type ChildProcess } from "node:child_process";
-import { mkdtempSync, readdirSync, readlinkSync, rmSync, statSync } from "node:fs";
+import { lstatSync, mkdirSync, mkdtempSync, readdirSync, readlinkSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -111,32 +111,62 @@ function profileInUse(dir: string): boolean {
   }
 }
 
+const currentUid = (): number | undefined => (typeof process.getuid === "function" ? process.getuid() : undefined);
+
+/**
+ * The private folder the render profiles live in: `<temp>/yelling-toad-render-<uid>`, created with mode 0700 and accepted
+ * only when it is a real directory (never a symlink), owned by `uid` (when the platform has uids) and not writable by
+ * group or others. Anyone can create names in the shared temp folder, so anything else there is not trusted. Returns
+ * null when the check fails; the caller then uses a fresh mkdtemp folder and skips the cleanup.
+ */
+export function privateProfileRoot(base: string = tmpdir(), uid: number | undefined = currentUid()): string | null {
+  const dir = join(base, `${PROFILE_PREFIX}${uid ?? "user"}`);
+  try {
+    try {
+      mkdirSync(dir, { mode: 0o700 });
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== "EEXIST") return null;
+    }
+    const st = lstatSync(dir);
+    if (!st.isDirectory()) return null;                        // lstat: a symlink is not a directory here
+    if (uid !== undefined && st.uid !== uid) return null;
+    if (uid !== undefined && (st.mode & 0o022) !== 0) return null;
+    return dir;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * A render host's temp profile is removed when it closes, but a CLI killed hard leaves it behind. Removes the
- * `yelling-toad-render-*` folders in `root` (the OS temp folder) last changed over a day ago, unless a live process
- * still holds one. Best effort: never throws. Returns the folders removed.
+ * `yelling-toad-render-*` folders in `root` (the private folder from privateProfileRoot) last changed over a day ago,
+ * unless a live process still holds one. Never follows a symlink and never touches an entry that is not a real directory
+ * owned by `uid`. Best effort: never throws. Returns the folders removed.
  */
-export function removeStaleProfiles(root: string = tmpdir(), now: number = Date.now()): string[] {
+export function removeStaleProfiles(root: string, now: number = Date.now(), uid: number | undefined = currentUid()): string[] {
   const removed: string[] = [];
   try {
     for (const name of readdirSync(root)) {
       if (!name.startsWith(PROFILE_PREFIX)) continue;
       const dir = join(root, name);
       try {
-        if (now - statSync(dir).mtimeMs < STALE_PROFILE_MS || profileInUse(dir)) continue;
+        const st = lstatSync(dir);
+        if (!st.isDirectory() || (uid !== undefined && st.uid !== uid)) continue;
+        if (now - st.mtimeMs < STALE_PROFILE_MS || profileInUse(dir)) continue;
         rmSync(dir, { recursive: true, force: true });
         removed.push(dir);
       } catch { /* not ours to clean, or already gone */ }
     }
-  } catch { /* no readable temp folder */ }
+  } catch { /* no readable folder */ }
   return removed;
 }
 
 export async function startRenderHost(o: StartRenderHostOptions): Promise<RenderHost> {
   const spawn = o.spawn ?? nodeSpawn;
   const onLog = o.onLog ?? (() => {});
-  removeStaleProfiles();
-  const userData = mkdtempSync(join(tmpdir(), PROFILE_PREFIX));
+  const root = privateProfileRoot();
+  if (root !== null) removeStaleProfiles(root);
+  const userData = mkdtempSync(join(root ?? tmpdir(), PROFILE_PREFIX));
   const env: NodeJS.ProcessEnv = { ...(o.env ?? process.env) };
   delete env.ELECTRON_RUN_AS_NODE;   // the host is the app's main process, not a Node runner
   const args = [...(o.appPath !== undefined ? [o.appPath] : []), "--render-host", "--headless", ...sandboxArgs(env), `--user-data-dir=${userData}`];

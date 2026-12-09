@@ -1,10 +1,10 @@
 import { EventEmitter } from "node:events";
-import { existsSync, mkdirSync, mkdtempSync, symlinkSync, utimesSync } from "node:fs";
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CliError } from "../../cli/errors";
-import { PROFILE_PREFIX, STALE_PROFILE_MS, removeStaleProfiles, resolveElectron, sandboxArgs, startRenderHost, type StartRenderHostOptions } from "../../cli/renderClient";
+import { PROFILE_PREFIX, STALE_PROFILE_MS, privateProfileRoot, removeStaleProfiles, resolveElectron, sandboxArgs, startRenderHost, type StartRenderHostOptions } from "../../cli/renderClient";
 
 class FakeChild extends EventEmitter {
   stdout = new EventEmitter();
@@ -201,5 +201,63 @@ describe("removeStaleProfiles", () => {
   });
   it("never throws, even for a missing folder", () => {
     expect(removeStaleProfiles(join(tmpdir(), "yt-no-such-folder-xyz"))).toEqual([]);
+  });
+  it("never follows a symlink that has the prefix: neither it nor its target is removed", () => {
+    const root = mkdtempSync(join(tmpdir(), "yt-profiles-"));
+    const target = mkdtempSync(join(tmpdir(), "yt-target-"));
+    writeFileSync(join(target, "precious.txt"), "keep");
+    const t = (Date.now() - STALE_PROFILE_MS * 3) / 1000;
+    utimesSync(target, t, t);
+    const link = join(root, `${PROFILE_PREFIX}link`);
+    symlinkSync(target, link);
+    expect(removeStaleProfiles(root)).toEqual([]);
+    expect(lstatSync(link).isSymbolicLink()).toBe(true);
+    expect(existsSync(join(target, "precious.txt"))).toBe(true);
+  });
+  it("skips a plain file with the prefix", () => {
+    const root = mkdtempSync(join(tmpdir(), "yt-profiles-"));
+    writeFileSync(join(root, `${PROFILE_PREFIX}file`), "x");
+    expect(removeStaleProfiles(root)).toEqual([]);
+    expect(existsSync(join(root, `${PROFILE_PREFIX}file`))).toBe(true);
+  });
+  it("skips a folder owned by someone else (the uid check is injected)", () => {
+    const root = mkdtempSync(join(tmpdir(), "yt-profiles-"));
+    const old = aged(root, `${PROFILE_PREFIX}theirs`, STALE_PROFILE_MS * 3);
+    const mine = lstatSync(old).uid;
+    expect(removeStaleProfiles(root, Date.now(), mine + 1)).toEqual([]);
+    expect(existsSync(old)).toBe(true);
+    expect(removeStaleProfiles(root, Date.now(), mine)).toEqual([old]);
+  });
+});
+
+describe("privateProfileRoot", () => {
+  const uid = typeof process.getuid === "function" ? process.getuid() : undefined;
+  it("creates a 0700 folder named for the user and accepts it again", () => {
+    const base = mkdtempSync(join(tmpdir(), "yt-base-"));
+    const dir = privateProfileRoot(base, uid);
+    expect(dir).toBe(join(base, `${PROFILE_PREFIX}${uid ?? "user"}`));
+    if (uid !== undefined) expect(lstatSync(dir as string).mode & 0o077).toBe(0);
+    expect(privateProfileRoot(base, uid)).toBe(dir);
+  });
+  it.skipIf(uid === undefined)("refuses a symlink, a foreign owner and a group- or world-writable folder", () => {
+    const base = mkdtempSync(join(tmpdir(), "yt-base-"));
+    const name = `${PROFILE_PREFIX}${uid}`;
+    const elsewhere = mkdtempSync(join(tmpdir(), "yt-elsewhere-"));
+    symlinkSync(elsewhere, join(base, name));
+    expect(privateProfileRoot(base, uid)).toBeNull();
+
+    const base2 = mkdtempSync(join(tmpdir(), "yt-base-"));
+    expect(privateProfileRoot(base2, uid)).not.toBeNull();
+    expect(privateProfileRoot(base2, (uid as number) + 1)).toBeNull();     // a folder named for another user does not exist; theirs would be refused
+    const dir = join(base2, name);
+    chmodSync(dir, 0o777);
+    expect(privateProfileRoot(base2, uid)).toBeNull();
+    chmodSync(dir, 0o700);
+    expect(privateProfileRoot(base2, uid)).toBe(dir);
+  });
+  it.skipIf(uid === undefined)("refuses a folder whose owner is not the expected uid", () => {
+    const base = mkdtempSync(join(tmpdir(), "yt-base-"));
+    mkdirSync(join(base, `${PROFILE_PREFIX}${(uid as number) + 1}`), { mode: 0o700 });   // ours, but the check wants another uid
+    expect(privateProfileRoot(base, (uid as number) + 1)).toBeNull();
   });
 });

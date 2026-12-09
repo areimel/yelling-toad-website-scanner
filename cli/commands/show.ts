@@ -10,7 +10,6 @@ import { META_KEYS } from "../../electron/engine/schema";
 import { queryOverview } from "../../electron/features/crawl/crawlQuery";
 import { CRAWL_STATUSES, RESUMABLE, type CrawlStatus } from "../../shared/crawl/status";
 import { crawlStatusLabel } from "../../shared/crawl/labels";
-import { isCrawlConfig } from "../../shared/crawl/protocol";
 import type { CrawlConfig } from "../../shared/crawl/types";
 import { VIEWS } from "../../shared/crawl/views";
 import { durationLabel, formatCount } from "../../shared/format";
@@ -18,6 +17,7 @@ import type { ParsedCommand } from "../args";
 import { BIN } from "../bin";
 import type { Context } from "../context";
 import { withCrawl } from "../crawlAccess";
+import { savedConfigOf } from "../crawlMeta";
 import { liveCrawlId, shortId } from "../crawlIds";
 import { issueCounts } from "../issueCounts";
 import { safeText } from "../output/safeText";
@@ -36,16 +36,11 @@ const num = (s: string | undefined): number | null => {
 
 function readMeta(db: DatabaseSync): Meta {
   const m = new Map((db.prepare("SELECT key, value FROM meta").all() as { key: string; value: string }[]).map((r) => [r.key, r.value]));
-  let config: CrawlConfig | null = null;
-  try {
-    const parsed: unknown = JSON.parse(m.get(META_KEYS.config) ?? "null");
-    if (isCrawlConfig(parsed)) config = parsed;
-  } catch { /* not JSON: no config */ }
   const status = m.get(META_KEYS.status);
   return {
     startUrl: m.get(META_KEYS.startUrl) ?? null, mode: m.get(META_KEYS.mode) ?? null,
     status: CRAWL_STATUSES.find((s) => s === status) ?? null,
-    startedAt: num(m.get(META_KEYS.startedAt)), finishedAt: num(m.get(META_KEYS.finishedAt)), elapsedMs: num(m.get(META_KEYS.elapsedMs)), config,
+    startedAt: num(m.get(META_KEYS.startedAt)), finishedAt: num(m.get(META_KEYS.finishedAt)), elapsedMs: num(m.get(META_KEYS.elapsedMs)), config: savedConfigOf(db),
   };
 }
 

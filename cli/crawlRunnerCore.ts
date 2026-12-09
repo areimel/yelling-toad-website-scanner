@@ -9,6 +9,7 @@ import { CliError, toCliError } from "./errors";
 import { issueCounts, type IssueCounts } from "./issueCounts";
 import { safeText } from "./output/safeText";
 import { etaSeconds, percentOf } from "./output/progressModel";
+import { plural } from "./output/plural";
 
 export { BIN, issueCounts, type IssueCounts };
 export const PLAIN_PROGRESS_MS = 5_000;
@@ -46,13 +47,15 @@ export function finishedEvent(i: FinishedInfo): Record<string, unknown> {
 /** `example.com  rendered  crawl 0123456789abcdef` */
 export const headerLine = (host: string, mode: CrawlMode, crawlId: string): string => `${host}  ${mode}  crawl ${crawlId}`;
 
-const plural = (n: number, one: string, many: string): string => `${formatCount(n)} ${n === 1 ? one : many}`;
 
 /** `Done in 1 min 02 s: 2,130 URLs, 12 errors, 48 warnings, 96 notices` (the first word follows the status). */
+/** "Exported 42 rows to /abs/site.csv" (a file) or "... to stdout". */
+export const exportedLine = (e: { file: string | null; rows: number }): string => `Exported ${plural(e.rows, "row")} to ${e.file ?? "stdout"}`;
+
 export function resultLine(status: CrawlStatus, durationMs: number, s: RunSummary): string {
   const head = status === "stopped" ? "Stopped after" : "Done in";
-  return `${head} ${durationLabel(durationMs)}: ${plural(s.totals.crawled, "URL", "URLs")}, ${plural(s.issues.error, "error", "errors")}, `
-    + `${plural(s.issues.warning, "warning", "warnings")}, ${plural(s.issues.notice, "notice", "notices")}`;
+  return `${head} ${durationLabel(durationMs)}: ${plural(s.totals.crawled, "URL")}, ${plural(s.issues.error, "error")}, `
+    + `${plural(s.issues.warning, "warning")}, ${plural(s.issues.notice, "notice")}`;
 }
 
 export const nextLine = (id: string): string => `Next: ${BIN} issues ${shortId(id)}   |   ${BIN} export ${shortId(id)} -o site.csv`;
@@ -94,6 +97,7 @@ export function notStartedError(workerError: string | null, readyError: unknown)
 /** The line printed when a signal arrives before the crawl got going: nothing was started, so nothing was saved. */
 export const NOT_STARTED_INTERRUPTED = "Interrupted before the crawl started; nothing was saved.";
 /** The line printed when a signal arrives after the crawl finished, while `--export` was still writing. */
+export const EXPORT_INTERRUPTED_STDOUT = "The crawl finished, but the export to stdout was interrupted: the output is incomplete.";
 export const EXPORT_INTERRUPTED = "The crawl finished, but the export was interrupted; what was written is incomplete.";
 /** True when a start failure is only the worker going away early, which a signal the person sent explains. */
 export const isInterruptedStart = (e: CliError, signalled: boolean): boolean => signalled && e.code === "CRAWL_FAILED";

@@ -10,6 +10,7 @@ import { VIEWS, filterLabel, filtersOfView, isPredicateId } from "../../shared/c
 import { isFinal } from "../../electron/features/crawl/crawlManagerCore";
 import { COMMAND_NAMES, GLOBAL_FLAGS, commandDef, type CommandName, type FlagDef } from "../commandTable";
 import type { Context } from "../context";
+import { limitsOfFlag } from "../crawlSettingsFlags";
 import { ERROR_CODES, ERROR_CODE_IDS, EXIT_CODES } from "../errors";
 import type { ParsedCommand } from "../args";
 import { CLI_VERSION } from "../version";
@@ -25,6 +26,8 @@ const flagJson = (f: FlagDef) => ({
   ...(f.min !== undefined ? { min: f.min } : {}),
   ...(f.max !== undefined ? { max: f.max } : {}),
   ...(f.setting ? { setting: f.setting } : {}),
+  // Config flags: the allowed range; a value outside it is clamped to it with a warning (not refused).
+  ...(limitsOfFlag(f) ? { range: limitsOfFlag(f) } : {}),
   description: f.description,
 });
 

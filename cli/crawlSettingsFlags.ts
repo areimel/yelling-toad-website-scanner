@@ -1,6 +1,6 @@
 // The effective crawl settings: config flags over settings.json over the defaults, clamped by the app's own heal.
 // `config` prints this; `crawl` passes `config` to the worker. Pure, tested.
-import { CRAWL_SETTING_KEYS, healCrawlSettingsPatch, toCrawlConfig, type CrawlSettings } from "../shared/crawl/crawlSettings";
+import { CRAWL_LIMITS, CRAWL_SETTING_KEYS, CRAWL_USER_AGENT_MAX, healCrawlSettingsPatch, toCrawlConfig, type CrawlSettings } from "../shared/crawl/crawlSettings";
 import type { CrawlConfig } from "../shared/crawl/types";
 import { CONFIG_FLAGS } from "./commandTable";
 import type { CrawlSettingsRead } from "./settingsFile";
@@ -42,4 +42,29 @@ export function effectiveCrawlSettings(
     k, k in fromFlags ? "flag" : read.fromFile.has(k) ? "file" : "default",
   ])) as Record<keyof CrawlSettings, SettingSource>;
   return { settings, config: toCrawlConfig(settings), sources };
+}
+
+/** The allowed inclusive range of a number flag (CRAWL_LIMITS, the table the clamp uses); null for any other flag. */
+export function limitsOfFlag(f: { setting?: keyof CrawlSettings | undefined }): { min: number; max: number } | null {
+  return f.setting !== undefined && Object.hasOwn(CRAWL_LIMITS, f.setting) ? CRAWL_LIMITS[f.setting as keyof typeof CRAWL_LIMITS] : null;
+}
+
+/**
+ * One line per config flag whose value the heal changes: a number outside CRAWL_LIMITS (clamped), a user agent longer than
+ * the limit (cut). The clamp itself is healCrawlSettingsPatch; this only says it happened.
+ */
+export function clampWarnings(flags: Readonly<Record<string, unknown>>, given: ReadonlySet<string>): string[] {
+  const out: string[] = [];
+  for (const f of CONFIG_FLAGS) {
+    if (!given.has(f.name)) continue;
+    const v = flags[f.name];
+    const limits = limitsOfFlag(f);
+    if (limits !== null && typeof v === "number") {
+      if (v < limits.min) out.push(`--${f.name} ${v} is below the limit; using ${limits.min}`);
+      else if (v > limits.max) out.push(`--${f.name} ${v} is above the limit; using ${limits.max}`);
+    } else if (f.name === "user-agent" && typeof v === "string" && v.trim().length > CRAWL_USER_AGENT_MAX) {
+      out.push(`--user-agent is longer than ${CRAWL_USER_AGENT_MAX} characters; using the first ${CRAWL_USER_AGENT_MAX}`);
+    }
+  }
+  return out;
 }

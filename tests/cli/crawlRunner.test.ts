@@ -1,8 +1,6 @@
 // cli/crawlRunner.ts over crawlSession with a fake worker: the record patches, events, signals, failures and cleanup.
 import { EventEmitter } from "node:events";
-import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it, vi } from "vitest";
-import { abortableDb, AbortedRead } from "../../cli/abortableDb";
 import { STOPPED_EARLY } from "../../electron/features/crawl/crawlSession";
 import { createContext, type Context } from "../../cli/context";
 import { runCrawl, type RunDeps, type RunSpec } from "../../cli/crawlRunner";
@@ -209,6 +207,33 @@ describe("runCrawl", () => {
     expect(s.signals.listenerCount("SIGINT") + s.signals.listenerCount("SIGTERM")).toBe(0);
   });
 
+  it("text output names the exported file and its row count (plural handled)", async () => {
+    for (const [rows, words] of [[1, "1 row"], [1200, "1,200 rows"]] as const) {
+      const s = setup({ flags: { json: false, "no-json": true, "no-progress": true } });
+      s.deps.readSummary = async () => ({ ...SUMMARY, exported: { file: "/tmp/site.csv", rows } });
+      const p = runCrawl(s.ctx, s.spec, s.deps);
+      s.worker.send({ t: "ready" }); s.worker.send(statusMsg("done")); s.worker.emit("exit", 0);
+      expect(await p).toBe(0);
+      const lines = s.t.stdout.text.split("\n");
+      expect(lines[0]).toMatch(/^Done in /);
+      expect(lines[1]).toBe(`Exported ${words} to /tmp/site.csv`);
+    }
+  });
+
+  it("an export to stdout cut short says on stderr, even with --quiet, that the output is incomplete", async () => {
+    const s = setup({ flags: { json: false, "no-json": true, "no-progress": true, quiet: true } });
+    s.spec.resultOnStderr = true;
+    s.deps.readSummary = (_c, _s, signal) => new Promise((resolve) => {
+      signal.addEventListener("abort", () => resolve({ ...SUMMARY, exportError: new Error("Interrupted") }));
+    });
+    const p = runCrawl(s.ctx, s.spec, s.deps);
+    s.worker.send({ t: "ready" }); s.worker.send(statusMsg("done")); s.worker.emit("exit", 0);
+    await tick(20);
+    s.signals.emit("SIGINT");
+    expect(await p).toBe(130);
+    expect(s.t.stderr.text).toContain("export to stdout was interrupted: the output is incomplete");
+  });
+
   it("an export that fails without a signal is still thrown", async () => {
     const s = setup();
     s.deps.readSummary = async () => ({ ...SUMMARY, exportError: new Error("disk full") });
@@ -237,24 +262,5 @@ describe("runCrawl", () => {
     expect(s.t.stderr.text).toContain("Interrupted before the crawl started");
     expect(s.t.stdout.text).toBe("");
     expect(s.signals.listenerCount("SIGINT")).toBe(0);
-  });
-});
-
-describe("abortableDb", () => {
-  it("yields rows until the signal aborts, then throws", () => {
-    const db = new DatabaseSync(":memory:");
-    db.exec("CREATE TABLE t (n INTEGER); INSERT INTO t VALUES (1),(2),(3)");
-    const c = new AbortController();
-    const wrapped = abortableDb(db, c.signal);
-    const got: unknown[] = [];
-    expect(() => {
-      for (const r of wrapped.prepare("SELECT n FROM t").iterate() as Iterable<{ n: number }>) {
-        got.push(r.n);
-        if (r.n === 2) c.abort();
-      }
-    }).toThrow(AbortedRead);
-    expect(got).toEqual([1, 2]);
-    expect(() => wrapped.prepare("SELECT 1")).toThrow(AbortedRead);
-    expect((db.prepare("SELECT COUNT(*) AS c FROM t").get() as { c: number }).c).toBe(3);
   });
 });

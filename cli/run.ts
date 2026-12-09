@@ -6,15 +6,19 @@ import { parseCli } from "./args";
 import { dispatch } from "./commands";
 import { createContext, type CliIo } from "./context";
 import { CliError, toCliError } from "./errors";
+import { guardStream } from "./pipeGuard";
 import { createEmitter, resolveOutputMode } from "./output/emit";
 import { safeText } from "./output/safeText";
 import { CLI_VERSION } from "./version";
 
-/** The real process as a CliIo. Creates nothing until used (the prompt opens readline only when asked). */
-export function processIo(): CliIo {
+/**
+ * The real process as a CliIo. Creates nothing until used (the prompt opens readline only when asked). `onPipeClosed` runs
+ * when stdout or stderr loses its reader (EPIPE); both streams then drop what is written to them.
+ */
+export function processIo(onPipeClosed: () => void = () => {}): CliIo {
   return {
-    stdout: process.stdout,
-    stderr: process.stderr,
+    stdout: guardStream(process.stdout, onPipeClosed),
+    stderr: guardStream(process.stderr, onPipeClosed),
     stdin: process.stdin,
     env: process.env,
     platform: process.platform,

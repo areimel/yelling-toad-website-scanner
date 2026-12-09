@@ -6,14 +6,14 @@ import { CRAWL_MODES } from "../shared/crawl/status";
 import { COLUMNS, type ColumnId } from "../shared/crawl/columns";
 import { SEVERITY_IDS, SORT_DIRS } from "../shared/crawl/types";
 import { FILTER_IDS, VIEW_IDS } from "../shared/crawl/views";
-import type { CrawlSettings } from "../shared/crawl/crawlSettings";
+import { CRAWL_LIMITS, CRAWL_USER_AGENT_MAX, type CrawlSettings } from "../shared/crawl/crawlSettings";
 
 export type FlagType = "string" | "number" | "boolean";
 
 /**
  * One flag. `name` is the long name without `--` and the key in `args.flags`. Booleans default to false and take no
  * value. Numbers must be whole numbers (args.ts); `min`/`max` reject values out of range with USAGE (config flags
- * have none: healCrawlSettingsPatch clamps them like the app does). `choices` restricts a string. `default` is
+ * have none: healCrawlSettingsPatch clamps them like the app does, and crawlSettingsFlags.ts warns). `choices` restricts a string. `default` is
  * applied by args.ts when the flag is absent; absent with no default reads as undefined.
  * `setting` maps a config flag to its CrawlSettings key: a number or string flag sets the key to its value; a
  * boolean flag, when given, sets the key to `settingValue`.
@@ -61,15 +61,18 @@ const DIR = { name: "dir", type: "string", choices: SORT_DIRS, description: "Sor
 const FORMAT = { name: "format", type: "string", choices: ["csv", "json", "jsonl"], default: "csv", description: "File format of the export." } as const;
 const FAIL_ON = { name: "fail-on", type: "string", choices: SEVERITY_IDS, description: "Exit with code 6 when the crawl finds an issue of this severity or worse." } as const;
 
+/** "1..20 ms" from the app's own limits (the heal clamps to them), so help and `schema` never drift from the clamp. */
+const range = (key: keyof typeof CRAWL_LIMITS, unit = ""): string => `${CRAWL_LIMITS[key].min}..${CRAWL_LIMITS[key].max}${unit}`;
+
 /** The crawl settings as flags. `crawl` and `config` take them; `resume` refuses them (the crawl file's config wins). */
 export const CONFIG_FLAGS = [
-  { name: "concurrency", type: "number", valueName: "n", setting: "crawlConcurrency", description: "Requests in flight at once (1..20)." },
-  { name: "delay", type: "number", valueName: "ms", setting: "crawlDelayMs", description: "Delay between requests to one host (0..10000 ms)." },
-  { name: "max-urls", type: "number", valueName: "n", setting: "crawlMaxUrls", description: "Stop after this many internal URLs (0 = no limit)." },
-  { name: "max-depth", type: "number", valueName: "n", setting: "crawlMaxDepth", description: "Follow links this many clicks from the start (0 = no limit)." },
-  { name: "timeout", type: "number", valueName: "ms", setting: "crawlTimeoutMs", description: "Per-request timeout (1000..120000 ms)." },
-  { name: "render-wait", type: "number", valueName: "ms", setting: "crawlRenderWaitMs", description: "Rendered mode: wait after load (0..30000 ms)." },
-  { name: "user-agent", type: "string", valueName: "text", setting: "crawlUserAgent", description: "The User-Agent header (at most 200 characters)." },
+  { name: "concurrency", type: "number", valueName: "n", setting: "crawlConcurrency", description: `Requests in flight at once (${range("crawlConcurrency")}).` },
+  { name: "delay", type: "number", valueName: "ms", setting: "crawlDelayMs", description: `Delay between requests to one host (${range("crawlDelayMs", " ms")}).` },
+  { name: "max-urls", type: "number", valueName: "n", setting: "crawlMaxUrls", description: `Stop after this many internal URLs (${range("crawlMaxUrls")}; 0 = no limit).` },
+  { name: "max-depth", type: "number", valueName: "n", setting: "crawlMaxDepth", description: `Follow links this many clicks from the start (${range("crawlMaxDepth")}; 0 = no limit).` },
+  { name: "timeout", type: "number", valueName: "ms", setting: "crawlTimeoutMs", description: `Per-request timeout (${range("crawlTimeoutMs", " ms")}).` },
+  { name: "render-wait", type: "number", valueName: "ms", setting: "crawlRenderWaitMs", description: `Rendered mode: wait after load (${range("crawlRenderWaitMs", " ms")}).` },
+  { name: "user-agent", type: "string", valueName: "text", setting: "crawlUserAgent", description: `The User-Agent header (at most ${CRAWL_USER_AGENT_MAX} characters).` },
   { name: "no-robots", type: "boolean", setting: "crawlRespectRobots", settingValue: false, description: "Ignore robots.txt." },
   { name: "no-external", type: "boolean", setting: "crawlCheckExternal", settingValue: false, description: "Do not check external links." },
   { name: "follow-nofollow", type: "boolean", setting: "crawlFollowNofollow", settingValue: true, description: "Follow links marked nofollow." },
@@ -102,7 +105,7 @@ export const COMMAND_TABLE = {
       { name: "mode", type: "string", choices: CRAWL_MODES, default: "raw", description: "raw fetches HTML; rendered also renders each page in a hidden browser." },
       { name: "name", type: "string", valueName: "text", description: "A name for the crawl (default: the host)." },
       ...CONFIG_FLAGS,
-      { name: "export", type: "string", valueName: "file", description: "When the crawl ends, export a view to this file (- for stdout)." },
+      { name: "export", type: "string", valueName: "file", description: "When the crawl ends, export a view to this file (- for stdout; that needs text output, so add --no-json, and cannot be combined with JSON events)." },
       VIEW, { ...FORMAT, description: "Format of --export." }, FAIL_ON,
     ],
     examples: ["yelling-toad crawl example.com", "yelling-toad crawl https://example.com --max-urls 500 --export site.csv", "yelling-toad crawl example.com --json --fail-on error"],

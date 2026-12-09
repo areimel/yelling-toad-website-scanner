@@ -16,6 +16,7 @@ import { formatCount } from "../../shared/format";
 import type { ParsedCommand } from "../args";
 import { withCrawl } from "../crawlAccess";
 import type { Context } from "../context";
+import { plural } from "../output/plural";
 import { DEFAULT_WIDTH, renderTable } from "../output/table";
 import { PARTIAL_NOTE, columnsThatFit, isPartial, resolveViewQuery, rowsCommand, withViewHint } from "../rowsView";
 
@@ -40,7 +41,7 @@ export async function rows(ctx: Context, args: ParsedCommand<"rows">): Promise<n
     };
     ctx.out.result(json, () => {
       if (page.total === 0) { ctx.out.info("No rows match."); return ""; }
-      if (page.rows.length === 0) { ctx.out.info(`No rows at offset ${formatCount(offset)}; the view has ${formatCount(page.total)}.`); return ""; }
+      if (page.rows.length === 0) { ctx.out.info(`No rows at offset ${formatCount(offset)}; this view has ${plural(page.total, "row")}.`); return ""; }
       const origin = originOf(record.startUrl);
       const width = ctx.io.stdout.columns ?? DEFAULT_WIDTH;
       const text = page.rows.map((cells) => cells.map((v, c) => formatCell(COLUMNS[ids[c]!].type, v, origin, ids[c]).text));

@@ -2,6 +2,8 @@ import { existsSync, readdirSync, readFileSync, writeFileSync, mkdirSync } from 
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
+import { createContext } from "../../cli/context";
+import { ExportAborted, exportRows } from "../../cli/commands/exportCmd";
 import { run } from "../../cli/run";
 import { resolveViewQuery, rowsCommand, shellQuote, viewHint } from "../../cli/rowsView";
 import { VIEWS, viewById } from "../../shared/crawl/views";
@@ -286,12 +288,49 @@ describe("export", () => {
     expect(r.code).toBe(1);
     const e = JSON.parse(r.err).error;
     expect(e.message).toContain("Could not write");
+    expect(e.code).toBe("WRITE_FAILED");
     expect(e.hint).toContain("writable");
     mkdirSync(join(cwd, "dir.csv"));
     const d = await go(fx, ["export", "latest", "-o", "dir.csv"], { cwd });
     expect(d.code).toBe(1);
     expect(readdirSync(cwd)).toEqual(["dir.csv"]);
     expect(existsSync(join(cwd, "nope"))).toBe(false);
+  });
+
+  it("exportRows stops when its signal fires, leaves no temp file, and stdout keeps what was written", async () => {
+    const fx = setup({}, (db) => {
+      db.exec("BEGIN");
+      for (let i = 0; i < 2500; i++) addUrl(db, 1000 + i, `https://example.com/p/${i}`, { index_reason: "ok", indexable: 1, title: `P ${i}`, title_len: 3, title_count: 1, depth: 2 });
+      db.exec("COMMIT");
+    });
+    const cwd = tempDir("cli-out-");
+    const t = testIo();
+    t.io.cwd = cwd;
+    const ctx = createContext({ "data-dir": fx.dataDir, json: false, "no-json": true } as never, t.io);
+    const db = new DatabaseSync(fx.paths[0]!, { readOnly: true });
+    const q = resolveViewQuery({ view: "internal", filter: "all", search: "/p/", sort: undefined, dir: undefined });
+    const ac = new AbortController();
+    ac.abort();
+    await expect(exportRows(ctx, db, q, "csv", "a.csv", ac.signal)).rejects.toBeInstanceOf(ExportAborted);
+    expect(readdirSync(cwd)).toEqual([]);
+    // fires midway: after the first chunk of lines went to stdout
+    const mid = new AbortController();
+    const seen: string[] = [];
+    const sink = { ...ctx, out: { ...ctx.out, raw: async (c: string) => { seen.push(c); mid.abort(); } } } as typeof ctx;
+    await expect(exportRows(sink, db, q, "jsonl", "-", mid.signal)).rejects.toBeInstanceOf(ExportAborted);
+    expect(seen).toHaveLength(1);                                                // the first 2000-row chunk went out, then the rest was cut
+    expect(await exportRows(ctx, db, q, "csv", "ok.csv", new AbortController().signal)).toMatchObject({ rows: 2500 });
+    db.close();
+  });
+
+  it("rows past the end say how many rows the view has, singular handled", async () => {
+    const fx = setup();
+    const total = (await json(fx, ["rows", "latest", "--limit", "1"])).doc.total as number;
+    const r = await go(fx, ["rows", "latest", "--offset", "100000", "--limit", "2", "--no-json"]);
+    expect(r.code).toBe(0);
+    expect(r.err).toBe(`No rows at offset 100,000; this view has ${total} ${total === 1 ? "row" : "rows"}.\n`);
+    const one = await go(fx, ["rows", "latest", "--view", "titles", "--filter", "title_missing", "--offset", "9", "--no-json"]);
+    expect(one.err).toMatch(/this view has \d+ rows?\.\n$/);
   });
 
   it("5,000 rows stream to a valid file", async () => {

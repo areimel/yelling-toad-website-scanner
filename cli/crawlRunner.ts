@@ -11,14 +11,13 @@ import { asError, startCrawlSession, type CrawlSession, type SessionEnd, type Sp
 import type { RenderRequest, StartMessage } from "../shared/crawl/protocol";
 import type { CrawlConfig, CrawlMode, CrawlStatus, Severity } from "../shared/crawl/types";
 import type { Context } from "./context";
-import { abortableDb } from "./abortableDb";
 import { withCrawl } from "./crawlAccess";
 import { createReporter, type Reporter } from "./crawlReporter";
 import {
-  EXPORT_INTERRUPTED, NOT_STARTED_INTERRUPTED, failOnExceeded, failureError, finishedEvent, interruptedLine, isInterruptedStart, issueCounts,
+  EXPORT_INTERRUPTED, EXPORT_INTERRUPTED_STDOUT, NOT_STARTED_INTERRUPTED, exportedLine, failOnExceeded, failureError, finishedEvent, interruptedLine, isInterruptedStart, issueCounts,
   nextLine, notStartedError, pausedLine, resultLine, signalAction, type RunSummary,
 } from "./crawlRunnerCore";
-import { ERROR_CODES, toCliError } from "./errors";
+import { ERROR_CODES, INTERRUPTED_EXIT, toCliError } from "./errors";
 import { NO_SANDBOX_ENV, resolveElectron, startRenderHost, type RenderHost, type StartRenderHostOptions } from "./renderClient";
 
 export interface RunSpec {
@@ -30,9 +29,9 @@ export interface RunSpec {
   failOn?: Severity | undefined;
   /**
    * After a done or stopped crawl, on its read-only connection (`--export`). Its error is reported after the result. The
-   * connection stops yielding rows once a signal arrives (the export then fails and cleans up after itself).
+   * signal aborts once a Ctrl+C arrives (the export then throws and cleans up after itself).
    */
-  after?: ((db: DatabaseSync) => Promise<{ file: string | null; rows: number } | null>) | undefined;
+  after?: ((db: DatabaseSync, signal: AbortSignal) => Promise<{ file: string | null; rows: number } | null>) | undefined;
   /** The result line goes to stderr when stdout carries the export (`--export -`). */
   resultOnStderr?: boolean;
   /** Called once when the crawl never started (render host or worker did not come up), before the error is thrown. */
@@ -67,7 +66,7 @@ export async function readCrawlSummary(ctx: Context, spec: RunSpec, withAfter: b
     let exported: { file: string | null; rows: number } | null = null;
     let exportError: Error | null = null;
     if (withAfter && spec.after) {
-      try { exported = await spec.after(abortableDb(db, signal)); } catch (e) { exportError = asError(e); }
+      try { exported = await spec.after(db, signal); } catch (e) { exportError = asError(e); }
     }
     return { summary: { totals, issues: issueCounts(totals) }, exported, exportError };
   });
@@ -165,7 +164,7 @@ export async function runCrawl(ctx: Context, spec: RunSpec, deps: RunDeps = {}):
       if (signals > 0 && isInterruptedStart(toCliError(e), true)) {
         reporter.stop();
         ctx.out.info(NOT_STARTED_INTERRUPTED);
-        return ERROR_CODES.INTERRUPTED.exit;
+        return INTERRUPTED_EXIT;
       }
       throw e;
     }
@@ -197,21 +196,25 @@ async function finish(ctx: Context, spec: RunSpec, end: SessionEnd, signalled: b
   }));
   if (resting) {
     ctx.out.info(end.status === "paused" ? pausedLine(record.id) : interruptedLine(record.id));
-    return signalled || end.status === "interrupted" ? ERROR_CODES.INTERRUPTED.exit : 0;
+    return signalled || end.status === "interrupted" ? INTERRUPTED_EXIT : 0;
   }
   // The result is what --quiet keeps; json mode has the `finished` event instead. With `--export -` stdout is the export.
   const result = resultLine(end.status, end.elapsedMs, read.summary);
   if (spec.resultOnStderr) {
     ctx.out.info(result);
+    if (read.exported) ctx.out.info(exportedLine(read.exported));
     ctx.out.info(ctx.out.ansiErr.dim(nextLine(record.id)));
   } else if (!ctx.mode.json) {
     ctx.out.text(result);
+    if (read.exported) ctx.out.text(exportedLine(read.exported));
     if (!ctx.mode.quiet) ctx.out.text(ctx.out.ansi.dim(nextLine(record.id)));
   }
   if (read.exportError !== null) {
     if (abort.aborted) {
-      ctx.out.info(EXPORT_INTERRUPTED);
-      return ERROR_CODES.INTERRUPTED.exit;
+      // On stdout the reader may keep a half file: say so even with --quiet.
+      if (spec.resultOnStderr) ctx.out.warn(EXPORT_INTERRUPTED_STDOUT);
+      else ctx.out.info(EXPORT_INTERRUPTED);
+      return INTERRUPTED_EXIT;
     }
     throw read.exportError;
   }
