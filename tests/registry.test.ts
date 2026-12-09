@@ -4,8 +4,8 @@ import { APPS, BASE_APPS, DEV_APPS } from "../renderer/apps/registry";
 import { activeCommands } from "../renderer/shell/commandTable";
 
 describe("app registry", () => {
-  it("has the eight demos in sheet order", () => {
-    expect(BASE_APPS.map((a) => a.id)).toEqual(["notes", "tasks", "editor", "clipboard", "timer", "system", "news", "player"]);
+  it("has the two demos in sheet order", () => {
+    expect(BASE_APPS.map((a) => a.id)).toEqual(["notes", "tasks"]);
   });
   it("lists the dev-only apps separately", () => {
     expect(DEV_APPS.map((a) => a.id)).toEqual(["styleguide"]);

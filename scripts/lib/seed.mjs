@@ -17,7 +17,7 @@ export const NOTES = [
   ["Welcome to the template", "Each sheet teaches one desktop skill.", true],
   ["Shopping list", "Coffee\nOats\nLemons", false],
   ["Meeting notes", "Agree the release date and who writes the changelog.", false],
-  ["Ideas", "A tray menu for the timer.\nDrag and drop into the editor.", false],
+  ["Ideas", "A tray menu for the crawler.\nExport the report.", false],
   ["Reading queue", "Electron security checklist.", false],
 ].map(([title, body, pinned], i) => ({ id: id("a", i + 1), title, body, pinned, ...stamp(i) }));
 

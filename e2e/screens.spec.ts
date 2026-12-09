@@ -1,13 +1,12 @@
-import { DEMOS, bodyText, expect, expectNoErrorSheet, expectText, openApp, test } from "./app";
+import { DEMOS, expect, expectNoErrorSheet, expectText, openApp, test } from "./app";
 
 // Every screen opens on the real app without the shell's error sheet. Per-demo text comes from the seeded profile.
 const SEEDED_TEXT: Record<string, string> = {
   Notes: "Shopping list",
   Tasks: "Review the pull request",
-  Clipboard: "Email sign-off",
 };
 
-test("home lists the eight demos", async ({ launch }) => {
+test("home lists the two demos", async ({ launch }) => {
   const { page } = await launch();
   await expect(page.getByRole("list", { name: "Sheet index" })).toBeVisible();
   for (const name of DEMOS) await expect(page.locator(".sheet-name", { hasText: new RegExp(`^${name}$`) })).toBeVisible();
@@ -22,8 +21,6 @@ for (const name of DEMOS) {
     await expectNoErrorSheet(page);
     const text = SEEDED_TEXT[name];
     if (text) await expectText(page, text);
-    // News needs the network: whatever state it settles in (stories, offline, error), the sheet itself renders.
-    if (name === "News") expect(await bodyText(page)).toContain("news");
   });
 }
 

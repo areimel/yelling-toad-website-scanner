@@ -19,13 +19,6 @@ protocols:
   - name: App Template
     schemes:
       - app-template
-# File association for Markdown files, off by default: once installed it makes this app a candidate
-# for opening every .md file on the machine. To turn it on, uncomment this block and add text/markdown
-# to linux.mimeTypes below.
-# fileAssociations:
-#   - ext: md
-#     name: Markdown document
-#     role: Editor
 linux:
   target:
     - target: deb
