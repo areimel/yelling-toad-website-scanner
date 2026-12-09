@@ -157,3 +157,15 @@ describe("sitemaps", () => {
   });
   it("is empty for ALLOW_ALL", () => expect(sitemaps(ALLOW_ALL)).toEqual([]));
 });
+
+describe("hostile patterns", () => {
+  it("matches a pattern with many wildcards in linear time", () => {
+    const rules = parseRobots("User-agent: *\nDisallow: /" + "*a".repeat(40) + "$\nDisallow: /x*y*z$\nAllow: /x**y");
+    const started = Date.now();
+    expect(isAllowed(rules, "http://h/" + "a".repeat(5000) + "b")).toBe(true);
+    expect(Date.now() - started).toBeLessThan(200);
+    expect(isAllowed(rules, "http://h/x1y2z")).toBe(false);
+    expect(isAllowed(rules, "http://h/x1y2z3")).toBe(true);
+    expect(isAllowed(rules, "http://h/xz")).toBe(true);
+  });
+});

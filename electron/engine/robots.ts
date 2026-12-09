@@ -7,7 +7,7 @@ interface Rule {
   allow: boolean;
   /** Length of the normalised pattern: the specificity used to pick a winner. */
   length: number;
-  re: RegExp;
+  match(target: string): boolean;
 }
 
 interface Group {
@@ -35,12 +35,30 @@ function canon(s: string): string {
   return out.replace(/%[0-9a-fA-F]{2}/g, (m) => m.toUpperCase());
 }
 
-function compile(pattern: string): { re: RegExp; length: number } {
+/**
+ * Compiles a robots pattern (`*` wildcards, optional trailing `$`) to a matcher. It walks the string with
+ * indexOf and never backtracks, so a hostile robots.txt cannot stall the crawl the way a regex could.
+ */
+function compile(pattern: string): { match(target: string): boolean; length: number } {
   const p = canon(pattern);
   const anchored = p.endsWith("$");
-  const body = anchored ? p.slice(0, -1) : p;
-  const source = body.split("*").map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*");
-  return { re: new RegExp("^" + source + (anchored ? "$" : "")), length: p.length };
+  const parts = (anchored ? p.slice(0, -1) : p).split("*");
+  const first = parts[0] ?? "";
+  const last = parts.length > 1 ? parts[parts.length - 1] ?? "" : null;
+  const middle = parts.slice(1, last === null ? 1 : -1).filter((part) => part !== "");
+  const match = (target: string): boolean => {
+    if (!target.startsWith(first)) return false;
+    if (last === null) return anchored ? target.length === first.length : true;
+    let pos = first.length;
+    for (const part of middle) {
+      const at = target.indexOf(part, pos);
+      if (at < 0) return false;
+      pos = at + part.length;
+    }
+    if (!anchored) return last === "" || target.indexOf(last, pos) >= 0;
+    return target.length - last.length >= pos && target.endsWith(last);
+  };
+  return { match, length: p.length };
 }
 
 /** Parse robots.txt text. Input over 500 KB is truncated; a BOM, comments and unknown directives are ignored. */
@@ -69,8 +87,8 @@ export function parseRobots(text: string): RobotsRules {
     } else if (key === "allow" || key === "disallow") {
       collectingAgents = false;
       if (!current || value === "") continue;
-      const { re, length } = compile(value);
-      current.rules.push({ allow: key === "allow", length, re });
+      const { match, length } = compile(value);
+      current.rules.push({ allow: key === "allow", length, match });
     } else if (key === "crawl-delay") {
       collectingAgents = false;
       const n = Number(value);
@@ -104,7 +122,7 @@ export function isAllowed(rules: RobotsRules, url: string, agentToken = "yelling
   let best: Rule | null = null;
   for (const group of groupsFor(rules, agentToken)) {
     for (const rule of group.rules) {
-      if (!rule.re.test(target)) continue;
+      if (!rule.match(target)) continue;
       if (!best || rule.length > best.length || (rule.length === best.length && rule.allow && !best.allow)) best = rule;
     }
   }
