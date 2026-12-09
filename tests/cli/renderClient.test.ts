@@ -1,0 +1,179 @@
+import { EventEmitter } from "node:events";
+import { existsSync } from "node:fs";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { CliError } from "../../cli/errors";
+import { resolveElectron, sandboxArgs, startRenderHost, type StartRenderHostOptions } from "../../cli/renderClient";
+
+class FakeChild extends EventEmitter {
+  stdout = new EventEmitter();
+  stderr = new EventEmitter();
+  sent: unknown[] = [];
+  killed: string[] = [];
+  disconnects = 0;
+  autoExitOnDisconnect = true;
+  send = (m: unknown, cb?: (e: Error | null) => void): boolean => { this.sent.push(m); cb?.(null); return true; };
+  disconnect = (): void => { this.disconnects++; if (this.autoExitOnDisconnect) queueMicrotask(() => this.emit("exit", 0, null)); };
+  kill = (sig: string): boolean => { this.killed.push(sig); queueMicrotask(() => this.emit("exit", null, sig)); return true; };
+  host(m: unknown): void { this.emit("message", m); }
+}
+
+const outcome = (html: string) => ({ ok: true, finalUrl: "http://a/", status: 200, html, truncated: false, error: null });
+const req = (url: string) => ({ t: "render" as const, reqId: 0, url, timeoutMs: 1000, settleMs: 0 });
+const tick = () => new Promise((r) => setTimeout(r, 0));
+
+function setup(extra: Partial<StartRenderHostOptions> = {}) {
+  const child = new FakeChild();
+  let args: string[] = [];
+  let opts: { env?: NodeJS.ProcessEnv } = {};
+  const spawn = ((_bin: string, a: string[], o: { env?: NodeJS.ProcessEnv }) => { args = a; opts = o; return child; }) as unknown as StartRenderHostOptions["spawn"];
+  const logs: string[] = [];
+  const started = startRenderHost({ electronPath: "/e/electron", appPath: "/app", concurrency: 2, userAgent: "ua", spawn, onLog: (l) => logs.push(l), env: { ELECTRON_RUN_AS_NODE: "1", KEEP: "1" }, ...extra });
+  return { child, started, logs, get args() { return args; }, get opts() { return opts; } };
+}
+
+afterEach(() => vi.useRealTimers());
+
+describe("startRenderHost", () => {
+  it("spawns with the host flags, a fresh user data dir and no ELECTRON_RUN_AS_NODE", async () => {
+    const s = setup();
+    s.child.host({ t: "ready" });
+    const host = await s.started;
+    expect(s.args.slice(0, 3)).toEqual(["/app", "--render-host", "--headless"]);
+    const ud = s.args.find((a) => a.startsWith("--user-data-dir="))?.slice("--user-data-dir=".length) ?? "";
+    expect(existsSync(ud)).toBe(true);
+    expect(s.opts.env?.ELECTRON_RUN_AS_NODE).toBeUndefined();
+    expect(s.opts.env?.KEEP).toBe("1");
+    await host.close();
+    expect(existsSync(ud)).toBe(false);
+  });
+
+  it("omits the app path when packaged", async () => {
+    const s = setup({ appPath: undefined });
+    s.child.host({ t: "ready" });
+    const host = await s.started;
+    expect(s.args[0]).toBe("--render-host");
+    await host.close();
+  });
+
+  it("sends prepare only after ready", async () => {
+    const s = setup();
+    await tick();
+    expect(s.child.sent).toEqual([]);
+    s.child.host({ t: "ready" });
+    const host = await s.started;
+    expect(s.child.sent).toEqual([{ t: "prepare", concurrency: 2, userAgent: "ua" }]);
+    await host.close();
+  });
+
+  it("rejects and kills the host when ready does not come", async () => {
+    vi.useFakeTimers();
+    const s = setup({ readyTimeoutMs: 50 });
+    const failed = s.started.catch((e: unknown) => e);
+    s.child.autoExitOnDisconnect = false;
+    await vi.advanceTimersByTimeAsync(60);
+    await vi.advanceTimersByTimeAsync(3100);
+    const e = await failed;
+    expect(e).toBeInstanceOf(CliError);
+    expect((e as CliError).code).toBe("RENDER_UNAVAILABLE");
+    expect(s.child.killed).toEqual(["SIGKILL"]);
+  });
+
+  it("rejects when the host exits before ready", async () => {
+    const s = setup();
+    s.child.emit("exit", 1, null);
+    await expect(s.started).rejects.toBeInstanceOf(CliError);
+  });
+
+  it("matches replies to renders by id, out of order", async () => {
+    const s = setup();
+    s.child.host({ t: "ready" });
+    const host = await s.started;
+    const a = host.render(req("http://a/1"));
+    const b = host.render(req("http://a/2"));
+    const sent = s.child.sent.slice(1) as { id: number; req: { url: string } }[];
+    expect(sent.map((m) => m.req.url)).toEqual(["http://a/1", "http://a/2"]);
+    s.child.host({ t: "rendered", id: sent[1].id, result: outcome("two") });
+    s.child.host({ t: "rendered", id: sent[0].id, result: outcome("one") });
+    expect((await a).html).toBe("one");
+    expect((await b).html).toBe("two");
+    await host.close();
+  });
+
+  it("ignores invalid and unknown messages", async () => {
+    const s = setup();
+    s.child.host({ t: "ready" });
+    const host = await s.started;
+    const p = host.render(req("http://a/"));
+    const id = (s.child.sent[1] as { id: number }).id;
+    s.child.host({ t: "rendered", id: id, result: { ok: "maybe" } });
+    s.child.host({ t: "rendered", id: 999, result: outcome("stray") });
+    s.child.host("garbage");
+    s.child.host({ t: "rendered", id, result: outcome("good") });
+    expect((await p).html).toBe("good");
+    expect(s.logs.some((l) => l.includes("invalid"))).toBe(true);
+    await host.close();
+  });
+
+  it("fails pending and later renders when the host exits, without rejecting", async () => {
+    const s = setup();
+    s.child.host({ t: "ready" });
+    const host = await s.started;
+    const p = host.render(req("http://a/"));
+    s.child.emit("exit", 1, null);
+    expect(await p).toMatchObject({ ok: false, html: null, error: "Rendering is not available" });
+    expect(await host.render(req("http://a/2"))).toMatchObject({ ok: false, error: "Rendering is not available" });
+    await host.close();
+  });
+
+  it("close is idempotent, disconnects once and kills a host that will not leave", async () => {
+    vi.useFakeTimers();
+    const s = setup({ exitWaitMs: 100 });
+    s.child.host({ t: "ready" });
+    const host = await s.started;
+    s.child.autoExitOnDisconnect = false;
+    const p = host.render(req("http://a/"));
+    const c1 = host.close();
+    const c2 = host.close();
+    expect(c1).toBe(c2);
+    await vi.advanceTimersByTimeAsync(150);
+    await c1;
+    expect(s.child.disconnects).toBe(1);
+    expect(s.child.killed).toEqual(["SIGKILL"]);
+    expect((await p).ok).toBe(false);
+    await host.close();
+    expect(s.child.disconnects).toBe(1);
+  });
+
+  it("forwards host output lines to onLog", async () => {
+    const s = setup();
+    s.child.stderr.emit("data", Buffer.from("one\ntw"));
+    s.child.stderr.emit("data", Buffer.from("o\n"));
+    s.child.host({ t: "ready" });
+    const host = await s.started;
+    expect(s.logs).toEqual(["one", "two"]);
+    await host.close();
+  });
+});
+
+describe("resolveElectron", () => {
+  const base = { execPath: "/run/app", fromDir: "/x" };
+  it("prefers the env var, then the running Electron, then the package", () => {
+    expect(resolveElectron({ YELLING_TOAD_ELECTRON: "/env/e" }, { ...base, electronVersion: "45" })).toBe("/env/e");
+    expect(resolveElectron({}, { ...base, electronVersion: "45" })).toBe("/run/app");
+    expect(resolveElectron({}, { ...base, requirePackage: () => "/pkg/e" })).toBe("/pkg/e");
+  });
+  it("throws RENDER_UNAVAILABLE when nothing is found", () => {
+    try { resolveElectron({}, { ...base, requirePackage: () => null }); expect.unreachable(); } catch (e) {
+      expect((e as CliError).code).toBe("RENDER_UNAVAILABLE");
+    }
+  });
+});
+
+describe("sandboxArgs", () => {
+  it("adds --no-sandbox on Linux unless chrome-sandbox is setuid root", () => {
+    expect(sandboxArgs("/e/electron", "linux", () => ({ uid: 0, mode: 0o104755 }))).toEqual([]);
+    expect(sandboxArgs("/e/electron", "linux", () => ({ uid: 1000, mode: 0o100755 }))).toEqual(["--no-sandbox"]);
+    expect(sandboxArgs("/e/electron", "linux", () => { throw new Error("none"); })).toEqual(["--no-sandbox"]);
+    expect(sandboxArgs("/e/electron", "darwin")).toEqual([]);
+  });
+});

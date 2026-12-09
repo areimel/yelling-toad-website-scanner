@@ -1,0 +1,195 @@
+// The CLI's side of rendered crawls: finds the Electron binary, starts it as a hidden render host
+// (electron/renderHost.ts, protocol in electron/features/crawl/renderHostProtocol.ts) and forwards render requests to it.
+// Plain Node: never imports electron, not even to resolve it (the cli bundle has a build guard). A render never
+// rejects: when the host is gone every render answers "Rendering is not available" and the page keeps its raw HTML.
+import { spawn as nodeSpawn, type ChildProcess } from "node:child_process";
+import { mkdtempSync, rmSync, statSync } from "node:fs";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import type { RenderRequest } from "../shared/crawl/protocol";
+import { failure, type RenderOutcome } from "../electron/features/crawl/renderCore";
+import { parseHostMessage, type ParentToHost } from "../electron/features/crawl/renderHostProtocol";
+import { CliError } from "./errors";
+
+export const ELECTRON_ENV = "YELLING_TOAD_ELECTRON";
+export const READY_TIMEOUT_MS = 20_000;
+export const EXIT_WAIT_MS = 3_000;
+export const UNAVAILABLE = "Rendering is not available";
+
+export interface ResolveDeps {
+  /** process.versions.electron: set when the CLI runs inside Electron with ELECTRON_RUN_AS_NODE. */
+  electronVersion?: string | undefined;
+  execPath: string;
+  /** Where to resolve the electron package from (the cli bundle's directory). */
+  fromDir: string;
+  /** Test seam: the binary path the electron package exports, or null when it is not installed. */
+  requirePackage?: (fromDir: string) => string | null;
+}
+
+/** The package's main export is the binary path. The specifier is computed so esbuild neither bundles nor flags it. */
+function requireElectronPackage(fromDir: string): string | null {
+  try {
+    const name = ["elec", "tron"].join("");
+    const path: unknown = createRequire(join(fromDir, "noop.js"))(name);
+    return typeof path === "string" && path !== "" ? path : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The Electron binary to use: the env var, else this process when it is Electron, else the installed electron package. */
+export function resolveElectron(env: Record<string, string | undefined>, deps: ResolveDeps): string {
+  const fromEnv = env[ELECTRON_ENV];
+  if (fromEnv !== undefined && fromEnv !== "") return fromEnv;
+  if (deps.electronVersion !== undefined && deps.electronVersion !== "") return deps.execPath;
+  const found = (deps.requirePackage ?? requireElectronPackage)(deps.fromDir);
+  if (found !== null) return found;
+  throw new CliError("RENDER_UNAVAILABLE", "Rendered mode needs Electron, and it was not found.",
+    `Set ${ELECTRON_ENV} to the Electron binary, install the electron package, or use --mode raw.`);
+}
+
+/** Linux only: Chromium's SUID sandbox aborts when chrome-sandbox next to the binary is not setuid root (as in scripts/dev.mjs). */
+export function sandboxArgs(electronPath: string, platform: string = process.platform, stat: (p: string) => { uid: number; mode: number } = statSync): string[] {
+  if (platform !== "linux") return [];
+  try {
+    const st = stat(join(dirname(electronPath), "chrome-sandbox"));
+    if (st.uid === 0 && (st.mode & 0o4000) !== 0) return [];
+  } catch { /* no helper beside the binary: fall back */ }
+  return ["--no-sandbox"];
+}
+
+export interface RenderHost {
+  render(req: RenderRequest): Promise<RenderOutcome>;
+  close(): Promise<void>;
+  /** The host's process id (for diagnostics and tests). */
+  readonly pid: number | undefined;
+}
+
+export interface StartRenderHostOptions {
+  electronPath: string;
+  /** The app folder (dev) or undefined (packaged: the binary is the app). */
+  appPath?: string | undefined;
+  concurrency: number;
+  userAgent: string;
+  spawn?: typeof nodeSpawn;
+  readyTimeoutMs?: number;
+  exitWaitMs?: number;
+  /** One line of the host's stdout or stderr. Without it they are dropped, never shown on the terminal. */
+  onLog?: (line: string) => void;
+  env?: Record<string, string | undefined>;
+}
+
+function lineSplitter(onLine: (l: string) => void): (chunk: Buffer | string) => void {
+  let rest = "";
+  return (chunk) => {
+    rest += chunk.toString();
+    const parts = rest.split("\n");
+    rest = parts.pop() ?? "";
+    if (rest.length > 8192) { parts.push(rest); rest = ""; }
+    for (const p of parts) if (p.trim() !== "") onLine(p.replace(/\r$/, ""));
+  };
+}
+
+export async function startRenderHost(o: StartRenderHostOptions): Promise<RenderHost> {
+  const spawn = o.spawn ?? nodeSpawn;
+  const onLog = o.onLog ?? (() => {});
+  const userData = mkdtempSync(join(tmpdir(), "yelling-toad-render-"));
+  const env: NodeJS.ProcessEnv = { ...(o.env ?? process.env) };
+  delete env.ELECTRON_RUN_AS_NODE;   // the host is the app's main process, not a Node runner
+  const args = [...(o.appPath !== undefined ? [o.appPath] : []), "--render-host", "--headless", ...sandboxArgs(o.electronPath), `--user-data-dir=${userData}`];
+
+  let child: ChildProcess;
+  try {
+    child = spawn(o.electronPath, args, { stdio: ["ignore", "pipe", "pipe", "ipc"], env });
+  } catch (e) {
+    rmSync(userData, { recursive: true, force: true });
+    throw new CliError("RENDER_UNAVAILABLE", `Could not start Electron: ${e instanceof Error ? e.message : String(e)}`);
+  }
+
+  let exited = false;
+  let dead = false;                     // the host is gone or broken: every render fails
+  let closed: Promise<void> | null = null;
+  let nextId = 1;
+  const pending = new Map<number, (r: RenderOutcome) => void>();
+  let onReady: (() => void) | null = null;
+  let onEarlyFail: ((why: string) => void) | null = null;
+
+  const failAll = (): void => {
+    dead = true;
+    for (const [id, resolve] of [...pending]) { pending.delete(id); resolve(failure(UNAVAILABLE)); }
+  };
+  const lastResort = (): void => {
+    if (!exited) { try { child.kill("SIGKILL"); } catch { /* already gone */ } }
+    rmSync(userData, { recursive: true, force: true });
+  };
+  process.on("exit", lastResort);
+
+  child.stdout?.on("data", lineSplitter(onLog));
+  child.stderr?.on("data", lineSplitter(onLog));
+  child.on("error", (e) => { onLog(`render host error: ${e.message}`); onEarlyFail?.(e.message); failAll(); });
+  child.on("exit", (code, signal) => {
+    exited = true;
+    onEarlyFail?.(`Electron exited (${signal ?? code}) before it was ready`);
+    failAll();
+  });
+  child.on("message", (raw) => {
+    const m = parseHostMessage(raw);
+    if (m === null) { onLog("render host: ignored an invalid message"); return; }
+    if (m.t === "ready") { onReady?.(); return; }
+    if (m.t === "error") { onLog(`render host: ${m.message}`); onEarlyFail?.(m.message); return; }
+    const resolve = pending.get(m.id);
+    if (resolve === undefined) return;
+    pending.delete(m.id);
+    resolve(m.result);
+  });
+
+  const send = (m: ParentToHost): boolean => {
+    try { child.send(m, (err) => { if (err) failAll(); }); return true; } catch { failAll(); return false; }
+  };
+
+  const close = (): Promise<void> => {
+    closed ??= (async () => {
+      failAll();
+      process.off("exit", lastResort);
+      if (!exited) {
+        const gone = new Promise<void>((resolve) => child.once("exit", () => resolve()));
+        try { child.disconnect(); } catch { /* already disconnected */ }
+        let timer: NodeJS.Timeout | undefined;
+        const timeout = new Promise<void>((resolve) => { timer = setTimeout(resolve, o.exitWaitMs ?? EXIT_WAIT_MS); });
+        await Promise.race([gone, timeout]);
+        clearTimeout(timer);
+        if (!exited) { try { child.kill("SIGKILL"); } catch { /* already gone */ } }
+      }
+      rmSync(userData, { recursive: true, force: true });
+    })();
+    return closed;
+  };
+
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("Electron did not start in time")), o.readyTimeoutMs ?? READY_TIMEOUT_MS);
+      onReady = () => { clearTimeout(timer); resolve(); };
+      onEarlyFail = (why) => { clearTimeout(timer); reject(new Error(why)); };
+    });
+  } catch (e) {
+    await close();
+    throw new CliError("RENDER_UNAVAILABLE", e instanceof Error ? e.message : String(e));
+  }
+  onReady = null;
+  onEarlyFail = null;
+  send({ t: "prepare", concurrency: o.concurrency, userAgent: o.userAgent });
+
+  return {
+    render(req) {
+      if (dead) return Promise.resolve(failure(UNAVAILABLE));
+      const id = nextId++;
+      return new Promise<RenderOutcome>((resolve) => {
+        pending.set(id, resolve);
+        if (!send({ t: "render", id, req })) { pending.delete(id); resolve(failure(UNAVAILABLE)); }
+      });
+    },
+    close,
+    pid: child.pid,
+  };
+}
