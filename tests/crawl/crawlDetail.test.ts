@@ -1,0 +1,91 @@
+import { describe, expect, it } from "vitest";
+import { queryLinks, queryUrl } from "../../electron/features/crawl/crawlDetail";
+import { sampleCrawlDb } from "./queryDb";
+
+const db = sampleCrawlDb();
+const L = { offset: 0, limit: 100 };
+
+describe("queryUrl", () => {
+  it("returns null for an unknown id", () => {
+    expect(queryUrl(db, 999)).toBeNull();
+  });
+
+  it("decodes a page, its headers and its issues", () => {
+    const d = queryUrl(db, 1)!;
+    expect(d).toMatchObject({
+      id: 1, url: "https://example.com/", host: "example.com", internal: true, state: 2, depth: 0, foundFrom: null,
+      foundFromUrl: null, status: 200, statusText: "OK", kind: "html", title: "Home", titleLen: 4, indexable: true,
+      indexReason: "ok", inlinks: 2, rendered: false, error: null, redirectChain: [],
+      headers: [["content-type", "text/html"], ["server", "toad"]],
+      issues: ["broken_internal_link"],
+    });
+    expect(queryUrl(db, 2)!.foundFromUrl).toBe("https://example.com/");
+  });
+
+  it("tolerates bad header JSON and missing rows", () => {
+    expect(queryUrl(db, 2)!.headers).toEqual([]);
+    expect(queryUrl(db, 3)!.headers).toEqual([]);
+  });
+
+  it("decodes errors, nulls and external urls", () => {
+    expect(queryUrl(db, 15)).toMatchObject({ status: null, error: "dns", kind: null, indexable: null });
+    expect(queryUrl(db, 21)).toMatchObject({ internal: false });
+    expect(queryUrl(db, 14)).toMatchObject({ state: 3, indexable: false, indexReason: "blocked_robots" });
+  });
+
+  it("follows a redirect chain", () => {
+    expect(queryUrl(db, 6)!.redirectChain).toEqual([
+      { url: "https://example.com/r1", status: 301 }, { url: "https://example.com/r2", status: 301 },
+      { url: "https://example.com/final", status: 200 },
+    ]);
+    expect(queryUrl(db, 8)!.redirectChain).toEqual([]);
+  });
+
+  it("stops at a loop", () => {
+    expect(queryUrl(db, 9)!.redirectChain).toEqual([
+      { url: "https://example.com/loopA", status: 301 }, { url: "https://example.com/loopB", status: 301 },
+    ]);
+  });
+
+  it("stops at 20 entries and shows an unresolved target", () => {
+    const long = sampleCrawlDb();
+    for (let i = 100; i < 130; i++) {
+      long.prepare("INSERT INTO urls (id, url, host, internal, state, status, redirect_to) VALUES (?, ?, 'x', 1, 2, 301, ?)")
+        .run(i, `https://example.com/h${i}`, i + 1);
+    }
+    expect(queryUrl(long, 100)!.redirectChain).toHaveLength(20);
+    long.prepare("UPDATE urls SET redirect_url = 'https://far.example/', redirect_to = NULL WHERE id = 24").run();
+    expect(queryUrl(long, 24)!.redirectChain).toEqual([
+      { url: "https://example.com/queued", status: null }, { url: "https://far.example/", status: null },
+    ]);
+  });
+});
+
+describe("queryLinks", () => {
+  it("lists outgoing links by position, per kind", () => {
+    const out = queryLinks(db, { urlId: 1, dir: "out", kind: "link", ...L });
+    expect(out.total).toBe(5);
+    expect(out.rows.map((r) => [r.urlId, r.type, r.pos])).toEqual([[2, "a", 0], [3, "a", 1], [5, "a", 2], [21, "a", 5], [1, "canonical", 6]]);
+    expect(out.rows[1]).toMatchObject({ anchor: "Copy", nofollow: true, internal: true, status: 200, url: "https://example.com/about-copy" });
+    expect(out.rows[3]).toMatchObject({ internal: false, status: 200 });
+    expect(queryLinks(db, { urlId: 1, dir: "out", kind: "image", ...L }).rows.map((r) => [r.urlId, r.alt])).toEqual([[12, null]]);
+    expect(queryLinks(db, { urlId: 1, dir: "out", kind: "resource", ...L }).rows.map((r) => [r.urlId, r.type])).toEqual([[11, "css"]]);
+  });
+
+  it("lists incoming links by source address", () => {
+    const into = queryLinks(db, { urlId: 2, dir: "in", kind: "link", ...L });
+    expect(into.rows.map((r) => r.url)).toEqual(["https://example.com/", "https://example.com/about-copy"]);
+    const imgs = queryLinks(db, { urlId: 12, dir: "in", kind: "image", ...L });
+    expect(imgs.rows.map((r) => [r.urlId, r.alt])).toEqual([[1, null], [2, "A picture"]]);
+    expect(queryLinks(db, { urlId: 12, dir: "in", kind: "resource", ...L })).toEqual({ total: 0, rows: [] });
+  });
+
+  it("pages, caps the limit at 500 and refuses bad kinds", () => {
+    const page = queryLinks(db, { urlId: 1, dir: "out", kind: "link", offset: 3, limit: 1 });
+    expect(page.total).toBe(5);
+    expect(page.rows.map((r) => r.urlId)).toEqual([21]);
+    expect(queryLinks(db, { urlId: 1, dir: "out", kind: "link", offset: 0, limit: 99999 }).rows).toHaveLength(5);
+    expect(() => queryLinks(db, { urlId: 1, dir: "out", kind: "x" as "link", ...L })).toThrow();
+    expect(() => queryLinks(db, { urlId: 1, dir: "up" as "in", kind: "link", ...L })).toThrow();
+  });
+});
