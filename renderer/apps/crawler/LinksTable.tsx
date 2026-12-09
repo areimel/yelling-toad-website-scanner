@@ -1,0 +1,38 @@
+import { useCallback } from "react";
+import { DataGrid } from "../../components/common/DataGrid";
+import { usePagedRows } from "../../hooks/usePagedRows";
+import type { Cell } from "../../../shared/crawl/types";
+import { cx } from "../../utils/cx";
+import { LINKS_EMPTY, LINKS_QUERY, linkCells, linkColumns, statusCell, statusTone, type LinksUse } from "./detailModel";
+
+interface Props { crawlId: string; urlId: number; epoch: number; use: LinksUse }
+
+const NO_SORT = null;
+const noop = (): void => {};
+
+/** Inlinks, Outlinks and Images: one grid over `crawl:links`, paged as it scrolls. */
+export function LinksTable({ crawlId, urlId, epoch, use }: Props) {
+  const { dir, kind } = LINKS_QUERY[use];
+  const fetchPage = useCallback(async (offset: number, limit: number) => {
+    const page = await window.app.invoke("crawl:links", { crawlId, urlId, dir, kind, offset, limit });
+    return { total: page.total, offset, ids: page.rows.map((r) => r.urlId), rows: page.rows.map(linkCells) };
+  }, [crawlId, urlId, dir, kind]);
+  const rows = usePagedRows({ queryKey: `${crawlId}:${urlId}:${dir}:${kind}`, epoch, fetchPage });
+
+  const renderCell = (column: string, value: Cell) => {
+    if (column === "status") return <span className={cx("crawler-detail-status", `is-${statusTone(value)}`)}>{statusCell(value)}</span>;
+    if (value === null || value === "") return "–";
+    return String(value);
+  };
+
+  if (rows.status === "error") return <p className="crawler-detail-error" role="alert">{`Could not load these links: ${rows.error ?? "unknown error"}`}</p>;
+  return (
+    <DataGrid
+      className="crawler-detail-grid"
+      ariaLabel={use === "inlinks" ? "Inlinks" : use === "outlinks" ? "Outlinks" : "Images"}
+      columns={linkColumns(use)} rowCount={rows.total} rowAt={rows.rowAt} onRange={rows.onRange}
+      selectedIndex={null} onSelect={noop} sort={NO_SORT} onSort={noop} renderCell={renderCell}
+      empty={rows.status === "loading" ? undefined : <p className="crawler-detail-quiet is-center">{LINKS_EMPTY[use]}</p>}
+    />
+  );
+}
