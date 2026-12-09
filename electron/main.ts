@@ -5,6 +5,9 @@ import { deliverDeepLink, markRendererGone, registerDeepLinks } from "./features
 import { argvLink } from "./features/deepLinkParse";
 import { hasActiveCrawl, shutdownCrawls } from "./features/crawl/crawlManager";
 import { reconcileCrawls } from "./features/crawl/crawlReconcile";
+import { setRenderer } from "./features/crawl/crawlRender";
+import { destroyRenderPool, renderWithPool } from "./features/crawl/renderPool";
+import { isRenderContents, lockDownRenderContents } from "./features/crawl/renderSession";
 import { log } from "./features/logger";
 import { APP_SCHEME_ENTRY, applyDevCsp, registerAppProtocol } from "./features/appProtocol";
 import { createTray, hasTray } from "./features/tray";
@@ -15,7 +18,7 @@ import { applySettingsToNative } from "./store/settings";
 import { createWindow, getWindow, handleBeforeQuit, lockDownContents, lockDownSession, showWindow } from "./window";
 
 function shutdown(): void {
-  // Nothing to stop yet; the crawl engine's shutdown goes here.
+  destroyRenderPool();   // hidden render windows would otherwise keep the app alive
 }
 
 /** Last of all, once the windows are gone (will-quit) or on a signal: a page still open could save into it. */
@@ -24,7 +27,7 @@ function closeStore(): void {
 }
 
 function openMainWindow(): void {
-  createWindow({ canHideToTray: hasTray, onClosed: () => { markRendererGone(); void shutdownCrawls(); } });
+  createWindow({ canHideToTray: hasTray, onClosed: () => { markRendererGone(); destroyRenderPool(); void shutdownCrawls(); } });
 }
 
 
@@ -42,7 +45,14 @@ if (!app.requestSingleInstanceLock()) {
     const link = argvLink(argv);
     if (link) deliverDeepLink(link);
   });
-  app.on("web-contents-created", (_e, contents) => lockDownContents(contents));
+  // Render windows (rendered crawls) must follow redirects and links, so they get their own lockdown.
+  app.on("web-contents-created", (_e, contents) => {
+    if (isRenderContents(contents)) lockDownRenderContents(contents); else lockDownContents(contents);
+  });
+  // The default picks the first client certificate: a crawled page never gets one.
+  app.on("select-client-certificate", (e, contents, _url, _list, cb) => {
+    if (contents !== null && isRenderContents(contents)) { e.preventDefault(); cb(); }
+  });
   app.on("activate", () => { if (!getWindow()) openMainWindow(); });                // macOS dock click
   app.on("before-quit", (e) => {
     handleBeforeQuit(e);
@@ -58,7 +68,7 @@ if (!app.requestSingleInstanceLock()) {
   // The app stays alive without a window on macOS only. With close-to-tray the window is hidden, not closed.
   app.on("window-all-closed", () => { if (process.platform !== "darwin") app.quit(); });
   for (const sig of ["SIGINT", "SIGTERM"] as const) {
-    process.on(sig, () => { void shutdownCrawls().finally(() => { shutdown(); closeStore(); app.exit(0); }); });
+    process.on(sig, () => { destroyRenderPool(); void shutdownCrawls().finally(() => { shutdown(); closeStore(); app.exit(0); }); });
   }
   registerDeepLinks(deliverDeepLink);
 
@@ -78,6 +88,7 @@ if (!app.requestSingleInstanceLock()) {
       return;
     }
     reconcileCrawls();
+    setRenderer(renderWithPool);
     openMainWindow();
     applySettingsToNative();
     const win = getWindow();

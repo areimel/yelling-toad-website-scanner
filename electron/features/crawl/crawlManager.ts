@@ -23,6 +23,8 @@ import {
 } from "./crawlManagerCore";
 import { closeAllReaders, closeReader } from "./crawlReader";
 import { renderPage } from "./crawlRender";
+import { destroyRenderPool, prepareRenderPool } from "./renderPool";
+import { STOPPED } from "./renderCore";
 
 const READY_TIMEOUT_MS = 15_000;
 const DRAIN_TIMEOUT_MS = 20_000;
@@ -111,7 +113,7 @@ function onRender(run: Run, req: RenderRequest): void {
     (r) => ({ ok: r.ok, finalUrl: r.finalUrl, status: r.status, html: r.html, truncated: r.truncated, error: r.error }),
     (e: unknown) => ({ ok: false, finalUrl: null, status: null, html: null, truncated: false, error: startError(e).message }),
   ).then((r) => {
-    if (current !== run) return;      // the crawl ended while the page rendered
+    if (current !== run || r.error === STOPPED) return;   // the crawl ended, or the pool was shut: the worker requeues it
     post(run, { t: "rendered", reqId: req.reqId, ...r });
   });
 }
@@ -139,7 +141,7 @@ function onMessage(run: Run, raw: unknown): void {
 }
 
 function cleanup(run: Run): void {
-  if (current === run) current = null;
+  if (current === run) { current = null; destroyRenderPool(); }
   if (run.timer !== null) clearTimeout(run.timer);
   run.timer = null;
   run.throttle.cancel();
@@ -158,8 +160,9 @@ function onExit(run: Run): void {
     run.readyWait = null;
     return;
   }
-  const status = statusOnExit(run.settled);
-  if (run.settled === null) applyStatus(run, status, "The crawl stopped unexpectedly");
+  // Killed on quit before it could drain (a render can take longer than SHUTDOWN_MS): resumable, not failed.
+  if (run.settled === null && run.closing !== null) applyStatus(run, "interrupted");
+  else if (run.settled === null) applyStatus(run, statusOnExit(null), "The crawl stopped unexpectedly");
   cleanup(run);
 }
 
@@ -169,6 +172,7 @@ function launch(crawlId: string, rec: { name: string; startUrl: string; mode: Cr
     t: "start", crawlId, dbPath: crawlPath(crawlId), startUrl: rec.startUrl, mode: rec.mode,
     config: toCrawlConfig(getSettings()), resume,
   };
+  if (rec.mode === "rendered") prepareRenderPool({ concurrency: msg.config.concurrency, userAgent: msg.config.userAgent });
   const worker = new Worker(workerBundlePath(__dirname), { workerData: msg, resourceLimits: { maxOldGenerationSizeMb: 2048 } });
   const run = newRun(crawlId, rec.name, worker, (p) => emit("crawl:progress", p));
   current = run;
