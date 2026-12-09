@@ -7,10 +7,11 @@ import { appUrl } from "./features/appProtocol";
 import { emit } from "./ipc/handle";
 import { log } from "./features/logger";
 import { getSettings, onSettingsChanged } from "./store/settings";
+import { MIN_HEIGHT, MIN_WIDTH } from "./store/windowStateShape";
 import { fitToDisplays, loadWindowState, trackWindowState, type WindowState } from "./store/windowState";
 
-const MIN = { width: 720, height: 480 };
-const DEFAULT_SIZE = { width: 1100, height: 720 };
+const MIN = { width: MIN_WIDTH, height: MIN_HEIGHT };
+const DEFAULT_SIZE = { width: 1280, height: 800 };
 
 let win: BrowserWindow | null = null;
 let guard: string | null = null;      // set by the renderer while there is unsaved work

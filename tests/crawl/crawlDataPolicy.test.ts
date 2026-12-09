@@ -1,0 +1,20 @@
+import { describe, expect, it } from "vitest";
+import { BUNDLE_EXCLUDED, checkDataWrite } from "../../electron/features/crawl/crawlDataPolicy";
+
+describe("checkDataWrite", () => {
+  it("leaves other collections alone", () => {
+    for (const op of ["create", "update", "remove", "restore", "reorder"] as const) expect(checkDataWrite("notes", op, { title: "x" })).toBeNull();
+  });
+  it("lets a crawl be renamed", () => {
+    expect(checkDataWrite("crawls", "update", { name: "My site" })).toBeNull();
+  });
+  it("refuses every other change to a crawl", () => {
+    for (const op of ["create", "remove", "restore", "reorder"] as const) expect(checkDataWrite("crawls", op, { name: "x" })).not.toBeNull();
+    for (const patch of [{}, { status: "done" }, { name: "x", status: "done" }, { urlCount: 9 }, { name: 5 }, null, "name", ["name"], undefined]) {
+      expect(checkDataWrite("crawls", "update", patch), JSON.stringify(patch)).not.toBeNull();
+    }
+  });
+  it("keeps crawls out of exports and imports", () => {
+    expect(BUNDLE_EXCLUDED).toContain("crawls");
+  });
+});

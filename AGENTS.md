@@ -1,21 +1,20 @@
 # Repository guidelines
 
-`CLAUDE.md` is the full guide: layout, how the pieces fit together, the rules, the security model and the gates. Read it first; this file only lists the basics and does not repeat it.
+`CLAUDE.md` is the full guide: layout, how a crawl works, the rules, the security model and the gates. Read it first; this file only lists the basics and does not repeat it.
 
 ## Setup and checks
 
-Node 24 and the pnpm version pinned in `package.json`. `pnpm install`, then `pnpm dev`.
+Node 24 (CI uses 24; there is no `engines` field or `.nvmrc`) and the pnpm version pinned in `package.json`. `pnpm install`, then `pnpm dev`.
 
-Before every commit: `pnpm typecheck && pnpm test`, and check the exit status itself (do not pipe it through `tail` or `grep`). Target one test file with `pnpm test tests/store/collection.test.ts`. `pnpm build` runs the type check and both bundles. `pnpm test:e2e` runs the Playwright suite on the built app, for both store backends; it needs a display (Xephyr or Xvfb, see `CLAUDE.md`, "Verifying without a person"). The `website/` folder has its own checks (`pnpm --dir website check`, `build`, `test:browser`).
+Before every commit: `pnpm typecheck && pnpm test`, and check the exit status itself (do not pipe it through `tail` or `grep`). Target one test file with `pnpm test tests/engine/engine.test.ts`. `pnpm build` runs the type check and the three bundles (renderer, main and preload, crawl worker). `pnpm test:e2e` runs the Playwright suite on the built app; it crawls a local fixture site and needs a display (Xephyr or Xvfb, see `CLAUDE.md`, "Verifying without a person"). The `website/` folder is still the template's site and has its own checks (`pnpm --dir website check`, `build`, `test:browser`).
 
 ## Where things go
 
-- Main process code in `electron/`; the page in `renderer/`; code both sides import in `shared/`. Main never imports from `renderer/`; `shared/` never imports `electron` or React.
-- A demo app is `renderer/apps/<id>/` plus one line in `BASE_APPS` in `renderer/apps/registry.ts`. Guides for each common change are in `docs/guides/`.
+- Main process code in `electron/`; the crawl engine in `electron/engine/` (a worker thread, never imports `electron`; the build fails if it does); the page in `renderer/`; code both sides import in `shared/`. Main never imports from `renderer/`; `shared/` never imports `electron` or React.
+- Crawl contracts live in `shared/crawl/`: views, columns, issues, labels, the worker protocol and the crawl settings. Add a check, a column or a view there first; the compiler then points at every other file to touch (`CLAUDE.md`, "Adding a crawl check, column or view").
+- A sheet is `renderer/apps/<id>/` plus one line in `BASE_APPS` in `renderer/apps/registry.ts`. Guides for the template's common changes are in `docs/guides/`.
 - Brand, IPC channels, commands, collections and colour tokens are each declared in one place; edit that place instead of copying values.
-- Saved data is JSON by default. The SQLite backend is one constant in `electron/store/config.ts`; a new collection under it needs a `TableDef`, a migration and an import order entry (`docs/guides/choose-a-data-source.md`).
-- Themes: five, each in soft and hard. A new one follows `docs/guides/add-a-theme.md`; `pnpm theme:check` checks the contrast.
-- New IPC channels: declare in `shared/ipc/`, handle and validate every argument in `electron/ipc/`.
+- New IPC channels: declare in `shared/ipc/`, handle and validate every argument in `electron/ipc/`. No channel takes a path or a URL from the page, except `crawl:start`.
 - Pure logic goes in a tested module under `tests/`; keep files under about 300 lines; reuse `renderer/components/common/*` (each has a sheet in the styleguide) and extract a shared piece at the third use.
 
 ## Style
@@ -24,4 +23,4 @@ Two-space indentation, double quotes, semicolons; PascalCase components, camelCa
 
 ## Commits and pull requests
 
-Concise imperative subjects, optionally prefixed with the area (`Main:`, `Store:`, `Shell:`, `Notes:`, `Site:`, `Docs:`); one workstream per commit, each passing the gates. A pull request says the problem, the behaviour now and how it was checked, and includes screenshots for visual changes. The capture harness in `CLAUDE.md` ("Verifying without a person", `scripts/capture.mjs`) makes them.
+Concise imperative subjects, optionally prefixed with the area (`Engine:`, `Crawl:`, `Crawler:`, `Crawls:`, `Main:`, `Store:`, `Shell:`, `Settings:`, `Docs:`); one workstream per commit, each passing the gates. A pull request says the problem, the behaviour now and how it was checked, and includes screenshots for visual changes. The capture harness in `CLAUDE.md` ("Verifying without a person", `scripts/capture.mjs`) makes them, including a crawl of the fixture site.

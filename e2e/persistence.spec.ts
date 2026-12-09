@@ -1,46 +1,53 @@
-import { countOf, expect, expectText, invokeIn, openApp, test, type Backend } from "./app";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { crawlRow, crawlThroughIpc, crawlsDir, expect, gridRow, invokeIn, test, waitStatus, type Backend } from "./app";
 
-const NOTE_TITLE = "E2E persisted note";
-const NOTE_BODY = "Written by the end-to-end test.";
-const TASK = "E2E persisted task";
+interface CrawlRecord { id: string; name: string; status: string; urlCount: number }
 
-// What the owner changes survives a relaunch, on both storage backends.
+// A crawl, its name and its deletion survive relaunches, on both storage backends.
 for (const backend of ["json", "sqlite"] as Backend[]) {
   test.describe(`${backend} backend`, () => {
     test.use({ backend });
 
-    test("notes, tasks and settings survive a relaunch", async ({ launch, relaunch }) => {
-      let { page } = await launch("app-template://open/notes");
-      await expectText(page, "Shopping list");
+    test("a crawl is listed after a relaunch, opens, renames and deletes", async ({ launch, relaunch, profile, site }) => {
+      test.setTimeout(120_000);
+      let { page } = await launch("yelling-toad://open/crawls");
+      const id = await crawlThroughIpc(page, `${site.url}/`);
+      const before = (await invokeIn<CrawlRecord[]>(page, "data:list", "crawls")).find((c) => c.id === id);
+      expect(before).toMatchObject({ status: "done" });
+      expect(before!.urlCount).toBeGreaterThan(30);
+      const dbFile = join(crawlsDir(profile), `${id}.db`);
+      expect(existsSync(dbFile)).toBe(true);
 
-      // A note, through the editor.
-      await page.locator(".notes-new").getByRole("button", { name: "New note" }).click();
-      await page.getByLabel("Title", { exact: true }).fill(NOTE_TITLE);
-      await page.getByLabel("Note", { exact: true }).fill(NOTE_BODY);
-      await expect.poll(async () => (await invokeIn<{ title: string; body: string }[]>(page, "data:list", "notes"))
-        .some((n) => n.title === NOTE_TITLE && n.body === NOTE_BODY)).toBe(true);
+      // Relaunch: listed as Done with its count.
+      ({ page } = await relaunch("yelling-toad://open/crawls"));
+      let row = crawlRow(page, "127.0.0.1");
+      await expect(row).toHaveCount(1);
+      await expect(row).toContainText("Done");
+      await expect(row).toContainText(before!.urlCount.toLocaleString());
 
-      // A task, finished.
-      await openApp(page, "tasks");
-      await page.getByLabel("New task").fill(TASK);
-      await page.getByRole("button", { name: "Add task" }).click();
-      const done = page.getByRole("checkbox", { name: `Done: ${TASK}` });
-      await expect(done).toBeVisible();
-      await done.check({ force: true });
-      await expect(done).toBeChecked();
+      // Open it: the rows load.
+      await row.getByRole("button", { name: /^127\.0\.0\.1/ }).click();
+      await waitStatus(page, "Done");
+      await expect(gridRow(page, "/about")).toBeVisible();
 
-      // A setting, through the same IPC the Settings sheet uses.
-      await invokeIn(page, "settings:set", { mode: "light", accent: "#aa3300" });
-      await expect(page.locator("html")).toHaveAttribute("data-mode", "light");
+      // Rename it; the name survives another relaunch.
+      ({ page } = await relaunch("yelling-toad://open/crawls"));
+      row = crawlRow(page, "127.0.0.1");
+      await row.getByRole("button", { name: "Rename" }).click();
+      const dialog = page.getByRole("dialog", { name: "Rename crawl" });
+      await dialog.getByRole("textbox", { name: "Name" }).fill("Fixture audit");
+      await dialog.getByRole("button", { name: "Save name" }).click();
+      await expect(crawlRow(page, "Fixture audit")).toHaveCount(1);
+      ({ page } = await relaunch("yelling-toad://open/crawls"));
+      await expect(crawlRow(page, "Fixture audit")).toHaveCount(1);
 
-      ({ page } = await relaunch("app-template://open/notes"));
-      await expectText(page, NOTE_TITLE, "Shopping list");
-      expect(await countOf(page, "notes")).toBe(6);
-      await openApp(page, "tasks");
-      await expect(page.getByRole("checkbox", { name: `Done: ${TASK}` })).toBeChecked();
-      expect(await countOf(page, "tasks")).toBe(7);
-      await expect(page.locator("html")).toHaveAttribute("data-mode", "light");
-      expect(await invokeIn<{ mode: string; accent: string }>(page, "settings:get")).toMatchObject({ mode: "light", accent: "#aa3300" });
+      // Delete it (confirm dialog): the row and the crawl's database are gone.
+      await crawlRow(page, "Fixture audit").getByRole("button", { name: "Delete" }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Delete crawl" }).click();
+      await expect(page.getByText("Crawl a website", { exact: true })).toBeVisible();
+      await expect.poll(() => existsSync(dbFile)).toBe(false);
+      expect(await invokeIn<unknown[]>(page, "data:list", "crawls")).toHaveLength(0);
     });
   });
 }

@@ -1,8 +1,8 @@
 {
-  "name": "electron-app-template",
-  "productName": "App Template",
+  "name": "yelling-toad",
+  "productName": "Yelling Toad",
   "version": "0.1.0",
-  "description": "A starter for desktop apps, one sheet per skill",
+  "description": "A free website crawler for SEO audits",
   "main": "dist-electron/main.js",
   "license": "MIT",
   "private": true,
@@ -22,13 +22,12 @@
   "dependencies": {
     "@fontsource/barlow": "^5.3.0",
     "@fontsource/barlow-condensed": "^5.3.0",
-    "markdown-it": "^15.0.3",
+    "htmlparser2": "^12.0.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",
-    "@types/markdown-it": "^14.2.0",
     "@types/node": "^26.6.5",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
@@ -42,11 +41,11 @@
     "wait-on": "^9.5.1"
   },
   "author": "Alec Reimel",
-  "homepage": "https://example.com/",
+  "homepage": "https://github.com/areimel/yelling-toad-website-scanner",
   "repository": {
     "type": "git",
-    "url": "https://github.com/areimel/electron-app-template.git"
+    "url": "https://github.com/areimel/yelling-toad-website-scanner.git"
   },
   "packageManager": "pnpm@11.22.0",
-  "desktopName": "electron-app-template.desktop"
+  "desktopName": "yelling-toad.desktop"
 }

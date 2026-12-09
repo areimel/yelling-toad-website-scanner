@@ -6,6 +6,9 @@ export type RouterAction = { type: "home" } | { type: "settings" } | { type: "op
 
 const HOME: Route = { view: "home" };
 
+/** Where the app opens: the Crawls sheet. The reducer sends it home if the registry has no such app. */
+export const START_ROUTE: Route = { view: "app", appId: "crawls", recordId: null };
+
 function open(appId: string | undefined, recordId: string | undefined, appIds: readonly string[]): Route {
   if (!appId || !appIds.includes(appId)) return HOME;
   return { view: "app", appId, recordId: recordId ?? null };

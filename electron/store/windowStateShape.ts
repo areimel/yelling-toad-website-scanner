@@ -3,8 +3,8 @@ export interface Rect { x: number; y: number; width: number; height: number }
 export interface Bounds { x?: number; y?: number; width: number; height: number }
 export interface WindowState { bounds: Bounds | null; maximized: boolean }
 
-export const MIN_WIDTH = 720;
-export const MIN_HEIGHT = 480;
+export const MIN_WIDTH = 960;
+export const MIN_HEIGHT = 600;
 const MAX_SIZE = 20_000;
 const VISIBLE_W = 100;   // how much of the window must overlap a work area to count as visible
 const VISIBLE_H = 50;
@@ -29,7 +29,7 @@ export function healWindowState(raw: unknown): WindowState {
 
 const overlap = (a0: number, a1: number, b0: number, b1: number): number => Math.max(0, Math.min(a1, b1) - Math.max(a0, b0));
 
-/** Keeps the window on a visible work area; drops x/y when off every display; min 720x480. */
+/** Keeps the window on a visible work area; drops x/y when off every display; min 960x600. */
 export function fitToDisplays(s: WindowState, workAreas: Rect[]): WindowState {
   if (!s.bounds) return s;
   const { x, y } = s.bounds;

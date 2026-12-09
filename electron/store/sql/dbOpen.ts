@@ -2,6 +2,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { existsSync, renameSync } from "node:fs";
 import { MIGRATIONS } from "../migrations";
+import type { Migration } from "./dbCore";
 import { configure, migrate, userVersion } from "./dbCore";
 
 export interface OpenOptions { now(): number; warn(msg: string): void }
@@ -26,36 +27,63 @@ function isDamage(e: unknown): boolean {
   return code === 11 || code === 26;
 }
 
-function openChecked(path: string): { db: DatabaseSync; newer: boolean } {
+export interface OpenDatabaseOptions extends OpenOptions {
+  migrations: readonly Migration[];
+  quickCheck: boolean;
+  /** "quarantine" moves a damaged file aside and starts empty; "throw" rethrows "This crawl's data is damaged". */
+  onDamage: "quarantine" | "throw";
+  /** Open for reading only: no configure, no migration; query_only and a 2 s busy timeout. For a second connection. */
+  readOnly?: boolean;
+}
+
+const latestOf = (ms: readonly Migration[]): number => (ms.length > 0 ? ms[ms.length - 1].version : 0);
+
+function openChecked(path: string, o: OpenDatabaseOptions): { db: DatabaseSync; newer: boolean } {
+  if (o.readOnly === true) {
+    const ro = new DatabaseSync(path, { readOnly: true });
+    try {
+      ro.exec("PRAGMA query_only = ON; PRAGMA busy_timeout = 2000");
+      return { db: ro, newer: userVersion(ro) > latestOf(o.migrations) };
+    } catch (e) {
+      try { ro.close(); } catch { /* already closed */ }
+      throw e;
+    }
+  }
   let db = new DatabaseSync(path);
   try {
     // user_version first: reading it touches nothing, so a newer file is never configured or migrated.
-    if (userVersion(db) > migrationsLatest()) {
+    if (userVersion(db) > latestOf(o.migrations)) {
       db.close();
       db = new DatabaseSync(path, { readOnly: true });
       db.exec("PRAGMA foreign_keys = ON");
       return { db, newer: true };
     }
     configure(db);
-    const check = db.prepare("PRAGMA quick_check").all() as { quick_check: string }[];
-    if (check.length !== 1 || check[0].quick_check !== "ok") throw Object.assign(new Error("quick_check failed"), { errcode: 11 });
-    return { db, newer: migrate(db).newer };
+    if (o.quickCheck) {
+      const check = db.prepare("PRAGMA quick_check").all() as { quick_check: string }[];
+      if (check.length !== 1 || check[0].quick_check !== "ok") throw Object.assign(new Error("quick_check failed"), { errcode: 11 });
+    }
+    return { db, newer: migrate(db, o.migrations).newer };
   } catch (e) {
     try { db.close(); } catch { /* already closed */ }
     throw e;
   }
 }
 
-const migrationsLatest = (): number => (MIGRATIONS.length > 0 ? MIGRATIONS[MIGRATIONS.length - 1].version : 0);
-
-export function openStore(path: string, opts: OpenOptions): { db: DatabaseSync; newer: boolean } {
+/** Opens a SQLite file with the given migrations. See OpenDatabaseOptions for damage and read-only handling. */
+export function openDatabase(path: string, o: OpenDatabaseOptions): { db: DatabaseSync; newer: boolean } {
   try {
-    return openChecked(path);
+    return openChecked(path, o);
   } catch (e) {
     if (!isDamage(e)) throw e;
-    const now = opts.now();
-    moveAside(path, "unreadable", now);
-    opts.warn(`The database was unreadable and was moved aside (${(e as Error).message}); starting empty.`);
-    return openChecked(path);
+    if (o.onDamage === "throw") throw new Error("This crawl's data is damaged");
+    moveAside(path, "unreadable", o.now());
+    o.warn(`The database was unreadable and was moved aside (${(e as Error).message}); starting empty.`);
+    return openChecked(path, o);
   }
+}
+
+/** The app database: the global migrations, a quick check, a damaged file moved aside. */
+export function openStore(path: string, opts: OpenOptions): { db: DatabaseSync; newer: boolean } {
+  return openDatabase(path, { ...opts, migrations: MIGRATIONS, quickCheck: true, onDamage: "quarantine" });
 }

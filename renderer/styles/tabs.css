@@ -1,0 +1,23 @@
+/* Tabs: a quiet strip with an accent bar under the selected tab. */
+.tabs {
+  display: flex; align-items: stretch; gap: var(--sp-1); min-width: 0;
+  overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
+  border-bottom: var(--line-w) solid var(--line);
+}
+.tabs::-webkit-scrollbar { display: none; }
+.tabs-tab {
+  position: relative; display: inline-flex; flex: none; gap: var(--sp-2);
+  height: 36px; padding: 0 var(--sp-3); border: 0; border-radius: var(--r); background: none;
+  font-family: var(--font-display); font-size: var(--fs-lg); font-weight: var(--fw-medium);
+  color: var(--text-muted); white-space: nowrap; align-items: center;
+  transition: color var(--dur-fast) var(--ease);
+}
+.tabs-tab:hover { color: var(--text); }
+.tabs-tab.is-selected { color: var(--text); }
+.tabs-tab.is-selected::after {
+  content: ""; position: absolute; left: var(--sp-2); right: var(--sp-2); bottom: 0; height: 2px; background: var(--accent);
+}
+.tabs-tab:focus-visible { outline-offset: -2px; }
+.tabs-count { font-family: var(--font-text); font-size: var(--fs-xs); font-weight: var(--fw-regular); font-variant-numeric: tabular-nums; color: var(--text-muted); }
+.tabs.is-sm .tabs-tab { height: 28px; padding: 0 var(--sp-2); font-size: var(--fs-md); gap: var(--sp-1); }
+.tabs.is-sm .tabs-tab.is-selected::after { left: var(--sp-1); right: var(--sp-1); }

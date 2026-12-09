@@ -1,5 +1,7 @@
 # Add a stored collection
 
+> Inherited from the app template. The steps still apply, but the sample collections it copies (`notes`, `tasks`, `snippets`) are gone from the app: the only collection is `crawls` (`shared/collections/crawls.ts`, `electron/store/sql/tables/crawls.ts`, migration `002_crawls.ts`). The notes, tasks and snippets specs survive only as test fixtures in `tests/store/fixtures/`. Crawl results do not go in a collection: each crawl is its own database (see `CLAUDE.md`, "Stored data").
+
 A collection is a list of records kept in the app's data folder: as `<name>.json` with the JSON backend, or as a table in the SQLite database with the SQLite backend (`docs/guides/choose-a-data-source.md`). Notes, Tasks and Clipboard snippets use one. You declare the shape once in `shared/collections/`; the main process store, the IPC channels, export/import/reset and the `useCollection` hook already handle any collection in that list.
 
 Example name: `habits`. Names are lowercase letters, digits and hyphens (the file name must match `^[a-z0-9-]+\.json$`).
@@ -77,5 +79,5 @@ Existing JSON data for the collection is imported on first open of the database,
 - [ ] create a record, quit, start again: it is still there (`pnpm dev`)
 - [ ] hand-edit the data file to invalid JSON: the app starts empty and the broken file is kept as `.unreadable-<timestamp>`
 - [ ] Settings > Data: export, reset, import round-trip includes your records
-- [ ] SQLite: `APP_STORE_BACKEND=sqlite pnpm dev`, create a record, quit, start again: it is there, and `electron-app-template.db` holds the table
+- [ ] SQLite: `APP_STORE_BACKEND=sqlite pnpm dev`, create a record, quit, start again: it is there, and `yelling-toad.db` holds the table
 - [ ] `pnpm test:e2e` exit 0 (both backends)

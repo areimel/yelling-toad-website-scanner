@@ -1,7 +1,6 @@
 // Seeds an Electron user-data profile for the screenshot harness (CLAUDE.md, "Verifying without a person").
 //   node scripts/capture-seed.mjs <dir> [--light]
-// Writes notes.json, tasks.json and snippets.json (fixed ids and times, so runs match) and, with --light,
-// a settings.json that sets mode light. The data lives in scripts/lib/seed.mjs.
+// Writes a settings.json: dark mode (light with --light) and the default crawl settings. See scripts/lib/seed.mjs.
 import { resolve } from "node:path";
 import { seedProfile } from "./lib/seed.mjs";
 

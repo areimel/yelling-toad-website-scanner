@@ -19,3 +19,8 @@ export function formatBytes(n: number): string {
 export function clamp(v: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, v));
 }
+
+/** A whole number with thousands separators, the same in every locale: 1,204. */
+export function formatCount(n: number): string {
+  return Math.round(n).toLocaleString("en-US");
+}

@@ -1,5 +1,7 @@
 # Add an IPC channel
 
+> Inherited from the app template. The mechanism is unchanged; the examples (`news:list`, `timer:set-label`) name removed demos. For a live example see `shared/ipc/crawl.ts`, `electron/ipc/crawl.ts` and `electron/ipc/crawlArgs.ts` (validators kept apart so tests can run them). `crawl:start` is the one documented exception to the rule below about URLs.
+
 **IPC** (inter-process communication) is how the sandboxed page asks the main process to do something it cannot do itself (read a file, call the network, show a notification) or how main pushes news to the page. Every channel is declared once, and both sides are typed from that declaration.
 
 Flow: `shared/ipc/<part>.ts` (declaration) -> `electron/preload.ts` (the bridge, already generic) -> `electron/ipc/<part>.ts` (handler, validates every argument). The page calls `window.app.invoke("part:verb", ...args)`.

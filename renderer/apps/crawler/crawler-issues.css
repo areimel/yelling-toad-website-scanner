@@ -1,0 +1,50 @@
+/* The Issues panel, "the yell": three stepped level meters, then the issues under each. Tokens only. */
+.crawler-issues {
+  display: flex; flex-direction: column; min-width: 220px; width: 300px; height: 100%; min-height: 0;
+  background: var(--surface); border-left: var(--line-w) solid var(--line);
+}
+.crawler-issues-head {
+  display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4); border-bottom: var(--line-w) solid var(--line);
+}
+.crawler-issues-title { margin: 0; font-family: var(--font-display); font-size: var(--fs-xl); font-weight: var(--fw-bold); line-height: var(--lh-tight); }
+.crawler-issues-total { font-family: var(--font-display); font-size: var(--fs-xl); font-weight: var(--fw-bold); font-variant-numeric: tabular-nums; }
+.crawler-issues-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.crawler-issues-center {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-3);
+  height: 100%; padding: var(--sp-4); color: var(--text-muted); font-size: var(--fs-sm);
+}
+.crawler-issues-quiet { margin: 0; padding: var(--sp-4); color: var(--text-muted); font-size: var(--fs-sm); }
+.crawler-issues-help {
+  margin: 0; padding: var(--sp-3) var(--sp-4); border-top: var(--line-w) solid var(--line);
+  color: var(--text-muted); font-size: var(--fs-sm); line-height: var(--lh-body);
+}
+
+/* A severity section: the colour is set once, as --sev (fills) and --sev-text (type). */
+.crawler-issues-section { --sev: var(--text-muted); --sev-text: var(--text-muted); padding: var(--sp-3) 0 var(--sp-2); border-bottom: var(--line-w) solid var(--line); }
+.crawler-issues-section.is-error { --sev: var(--danger); --sev-text: var(--danger-text); }
+.crawler-issues-section.is-warning { --sev: var(--accent); --sev-text: var(--accent-text); }
+.crawler-issues-section:last-child { border-bottom: 0; }
+.crawler-issues-sechead { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-3); padding: 0 var(--sp-4); }
+.crawler-issues-secname { margin: 0; font-family: var(--font-display); font-size: var(--fs-lg); font-weight: var(--fw-bold); line-height: var(--lh-tight); color: var(--sev-text); }
+.crawler-issues-seccount { font-family: var(--font-display); font-size: var(--fs-lg); font-weight: var(--fw-bold); font-variant-numeric: tabular-nums; color: var(--sev-text); }
+
+/* The level meter: fixed stepped segments, lit from the left up to the severity's share of all issues. */
+.crawler-issues-meter { display: flex; gap: 2px; height: 14px; margin: var(--sp-2) var(--sp-4) var(--sp-2); }
+.crawler-issues-seg { flex: 1 1 0; min-width: 0; background: var(--line); border-radius: var(--r); }
+.crawler-issues-seg.is-lit { background: var(--sev); }
+
+.crawler-issues-rows { margin: 0; padding: 0; list-style: none; }
+.crawler-issues-row {
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--sp-3); row-gap: 3px; align-items: baseline;
+  width: 100%; padding: var(--sp-2) var(--sp-4); border: 0; border-radius: 0; background: none; color: inherit; text-align: left; cursor: pointer;
+}
+.crawler-issues-row:hover { background: var(--hover); }
+.crawler-issues-row:focus-visible { outline-offset: -2px; }
+.crawler-issues-row.is-selected { background: var(--selected); }
+.crawler-issues-row.is-selected::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: var(--select-bar); background: var(--accent); }
+.crawler-issues-label { font-size: var(--fs-sm); line-height: var(--lh-tight); overflow-wrap: anywhere; }
+.crawler-issues-count { font-size: var(--fs-sm); font-variant-numeric: tabular-nums; text-align: right; color: var(--text-muted); }
+.crawler-issues-row.is-selected .crawler-issues-count { color: var(--text); }
+.crawler-issues-track { grid-column: 1 / -1; display: block; height: 3px; background: var(--line); }
+.crawler-issues-fill { display: block; height: 100%; background: var(--sev); }

@@ -1,0 +1,105 @@
+// The crawl settings: scalar keys meant to sit beside the app settings (shared/settings.ts wires them in later).
+// A crawl snapshots them into its meta.config as a CrawlConfig when it starts.
+import type { CrawlConfig } from "./types";
+
+export interface CrawlSettings {
+  crawlConcurrency: number;
+  crawlDelayMs: number;
+  crawlRespectRobots: boolean;
+  crawlUserAgent: string;
+  crawlMaxUrls: number;        // 0 = no limit
+  crawlMaxDepth: number;       // 0 = no limit
+  crawlCheckExternal: boolean;
+  crawlFollowNofollow: boolean;
+  crawlSubdomains: boolean;
+  crawlTimeoutMs: number;
+  crawlRenderWaitMs: number;
+}
+
+export const CRAWL_SETTING_KEYS = [
+  "crawlConcurrency", "crawlDelayMs", "crawlRespectRobots", "crawlUserAgent", "crawlMaxUrls", "crawlMaxDepth",
+  "crawlCheckExternal", "crawlFollowNofollow", "crawlSubdomains", "crawlTimeoutMs", "crawlRenderWaitMs",
+] as const satisfies readonly (keyof CrawlSettings)[];
+
+type NumericKey = { [K in keyof CrawlSettings]: CrawlSettings[K] extends number ? K : never }[keyof CrawlSettings];
+type BooleanKey = { [K in keyof CrawlSettings]: CrawlSettings[K] extends boolean ? K : never }[keyof CrawlSettings];
+
+/** Inclusive integer range per numeric key, for the heal and the settings form. */
+export const CRAWL_LIMITS: Record<NumericKey, { min: number; max: number }> = {
+  crawlConcurrency: { min: 1, max: 20 },
+  crawlDelayMs: { min: 0, max: 10_000 },
+  crawlMaxUrls: { min: 0, max: 10_000_000 },
+  crawlMaxDepth: { min: 0, max: 1000 },
+  crawlTimeoutMs: { min: 1000, max: 120_000 },
+  crawlRenderWaitMs: { min: 0, max: 30_000 },
+};
+
+export const CRAWL_USER_AGENT_MAX = 200;
+export const DEFAULT_USER_AGENT =
+  "Mozilla/5.0 (compatible; YellingToad/1.0; +https://github.com/areimel/yelling-toad-website-scanner)";
+
+const NUMERIC_KEYS = Object.keys(CRAWL_LIMITS) as NumericKey[];
+const BOOLEAN_KEYS: readonly BooleanKey[] = [
+  "crawlRespectRobots", "crawlCheckExternal", "crawlFollowNofollow", "crawlSubdomains",
+];
+
+export function defaultCrawlSettings(): CrawlSettings {
+  return {
+    crawlConcurrency: 5,
+    crawlDelayMs: 0,
+    crawlRespectRobots: true,
+    crawlUserAgent: DEFAULT_USER_AGENT,
+    crawlMaxUrls: 0,
+    crawlMaxDepth: 0,
+    crawlCheckExternal: true,
+    crawlFollowNofollow: false,
+    crawlSubdomains: false,
+    crawlTimeoutMs: 20_000,
+    crawlRenderWaitMs: 2000,
+  };
+}
+
+/** Control characters (C0, DEL, C1) and the Unicode line and paragraph separators. */
+const CONTROL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g;
+
+/**
+ * Keeps only valid keys. Numbers must be finite: they are rounded and clamped into CRAWL_LIMITS. Booleans must be
+ * booleans. The user agent has control characters removed, is trimmed and cut to 200; empty after that is dropped.
+ * Any other key or type is omitted.
+ */
+export function healCrawlSettingsPatch(raw: Record<string, unknown>): Partial<CrawlSettings> {
+  const out: Partial<CrawlSettings> = {};
+  if (typeof raw !== "object" || raw === null) return out;
+  for (const key of NUMERIC_KEYS) {
+    const x = raw[key];
+    if (typeof x !== "number" || !Number.isFinite(x)) continue;
+    const { min, max } = CRAWL_LIMITS[key];
+    out[key] = Math.min(max, Math.max(min, Math.round(x)));
+  }
+  for (const key of BOOLEAN_KEYS) {
+    const x = raw[key];
+    if (typeof x === "boolean") out[key] = x;
+  }
+  const ua = raw.crawlUserAgent;
+  if (typeof ua === "string") {
+    const clean = ua.replace(CONTROL, "").trim().slice(0, CRAWL_USER_AGENT_MAX).trim();
+    if (clean !== "") out.crawlUserAgent = clean;
+  }
+  return out;
+}
+
+export function toCrawlConfig(s: CrawlSettings): CrawlConfig {
+  return {
+    concurrency: s.crawlConcurrency,
+    delayMs: s.crawlDelayMs,
+    respectRobots: s.crawlRespectRobots,
+    userAgent: s.crawlUserAgent,
+    maxUrls: s.crawlMaxUrls,
+    maxDepth: s.crawlMaxDepth,
+    checkExternal: s.crawlCheckExternal,
+    followNofollow: s.crawlFollowNofollow,
+    subdomains: s.crawlSubdomains,
+    timeoutMs: s.crawlTimeoutMs,
+    renderWaitMs: s.crawlRenderWaitMs,
+  };
+}

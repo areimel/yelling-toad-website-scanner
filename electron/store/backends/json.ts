@@ -1,4 +1,4 @@
-// The JSON backend: one atomic file per collection (`notes.json` = { version, items }) and `settings.json`
+// The JSON backend: one atomic file per collection (`crawls.json` = { version, items }) and `settings.json`
 // ({ version, values }) in userData. A damaged file is moved aside before the first write; a newer one is never touched.
 import { COLLECTIONS } from "../../../shared/collections";
 import { isObject } from "../../../shared/collections/heal";

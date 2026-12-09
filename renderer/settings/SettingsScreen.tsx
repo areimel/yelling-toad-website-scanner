@@ -3,6 +3,7 @@ import { Switch } from "../components/common/Switch";
 import { useSetting } from "../hooks/useSettings";
 import { AboutSection } from "./AboutSection";
 import { AppearanceSection } from "./AppearanceSection";
+import { CrawlSection } from "./CrawlSection";
 import { DataSection } from "./DataSection";
 import "./settings.css";
 
@@ -15,7 +16,7 @@ function BehaviourSection() {
       <Field label="Close to tray" hint="Closing the window keeps the app running in the tray. Needs a visible tray icon.">
         <Switch label="Close to tray" checked={closeToTray} onChange={setCloseToTray} />
       </Field>
-      <Field label="Notifications" hint="Show a system notification when something finishes, such as a timer.">
+      <Field label="Notifications" hint="Show a notification when a crawl finishes.">
         <Switch label="Notifications" checked={notifications} onChange={setNotifications} />
       </Field>
     </section>
@@ -29,6 +30,7 @@ export function SettingsScreen() {
       <div className="settings-sheet">
         <h1>Settings</h1>
         <AppearanceSection />
+        <CrawlSection />
         <BehaviourSection />
         <DataSection />
         <AboutSection />

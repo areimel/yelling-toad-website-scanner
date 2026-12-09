@@ -1,11 +1,13 @@
 # Choose a data source
 
+> Inherited from the app template. The backend switch works as described. Where it names Notes, Tasks and Clipboard snippets, read `crawls`, the only collection now; `recents.json` and `news-cache.json` no longer exist. The tables `notes`, `tasks` and `snippets` are still created by migration 001 because a shipped migration is never edited. Per-crawl databases (`crawls/<id>.db`) are separate and are not affected by `STORE_BACKEND`.
+
 Collections (Notes, Tasks, Clipboard snippets, and any you add) and settings are kept by one of two store backends. The page never knows which one is in use: `useCollection`, the `data:*` channels and export/import look the same either way.
 
 | Backend | Where it lives | Good for |
 | --- | --- | --- |
 | `json` (default) | one file per collection in the data folder: `notes.json`, `tasks.json`, `snippets.json`, `settings.json` | learning, hand-editing, small data, a copy you can read in any editor |
-| `sqlite` | one database, `electron-app-template.db` in the data folder (`<packageName>.db`), real tables | real columns and constraints, transactions, more records, learning SQL |
+| `sqlite` | one database, `yelling-toad.db` in the data folder (`<packageName>.db`), real tables | real columns and constraints, transactions, more records, learning SQL |
 
 Both are in the template so a new project can choose. Neither is better in general; pick by what the app will store.
 
@@ -50,9 +52,9 @@ The backend is chosen once, on first use (`getBackend()` in `electron/store/back
 
 **Switching back (SQLite to JSON).** Nothing does this for you. The JSON files you migrated are renamed, and the database is not written back. The route that works is the export bundle: Settings > Data > Export while on SQLite, switch the constant to `json`, then Settings > Data > Import. The e2e suite covers the JSON-to-SQLite import; the export and import round trip is covered for each backend on its own, not as a switch between them, so run it by hand before relying on it.
 
-**Copying the database by hand.** Quit the app first. In WAL mode the `-wal` and `-shm` files next to `electron-app-template.db` hold recent writes, so copy all three, or use Export.
+**Copying the database by hand.** Quit the app first. In WAL mode the `-wal` and `-shm` files next to `yelling-toad.db` hold recent writes, so copy all three, or use Export.
 
-**Damaged database.** A file SQLite cannot read (corrupt, or not a database) is moved aside with its `-wal` and `-shm` files as `electron-app-template.db.unreadable-<timestamp>`, and the app starts empty. The quick check runs on every open.
+**Damaged database.** A file SQLite cannot read (corrupt, or not a database) is moved aside with its `-wal` and `-shm` files as `yelling-toad.db.unreadable-<timestamp>`, and the app starts empty. The quick check runs on every open.
 
 **Newer database.** A database whose `user_version` is above what this code knows is opened read-only. Reads work, writes are refused with the newer-version message, and the file is not touched. Reset moves it aside as `.newer-<timestamp>`.
 

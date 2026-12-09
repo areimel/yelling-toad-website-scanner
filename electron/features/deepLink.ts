@@ -3,7 +3,7 @@ import { brand } from "../../shared/brand";
 import type { DeepLink } from "../../shared/ipc/app";
 import { emit } from "../ipc/handle";
 import { getWindow, showWindow } from "../window";
-import { argvTargets, parseDeepLink } from "./deepLinkParse";
+import { argvLink, parseDeepLink } from "./deepLinkParse";
 
 export { parseDeepLink } from "./deepLinkParse";
 
@@ -38,6 +38,6 @@ export function registerDeepLinks(onLink: (l: DeepLink) => void): void {
     const link = parseDeepLink(url);
     if (link) onLink(link);
   });
-  const { link } = argvTargets(process.argv, process.cwd());
+  const link = argvLink(process.argv);
   if (link) onLink(link);
 }

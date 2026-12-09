@@ -36,7 +36,7 @@ export const entry = {
       label: "Long value truncates", width: 240,
       render: () => (
         <KeyValueList>
-          <KeyValue label="Folder">~/code_projects/desktop-app-projects/app-template/renderer</KeyValue>
+          <KeyValue label="Folder">~/code_projects/desktop-app-projects/yelling-toad/renderer</KeyValue>
           <KeyValue label="Platform" title="Linux, with a custom theme">Linux, with a custom theme</KeyValue>
         </KeyValueList>
       ),
@@ -46,7 +46,7 @@ export const entry = {
       render: () => (
         <KeyValueList>
           <KeyValue label="Status"><Badge>Dirty</Badge></KeyValue>
-          <KeyValue label="Remote"><a href="https://example.com/app-template">example.com/app-template</a></KeyValue>
+          <KeyValue label="Remote"><a href="https://example.com/yelling-toad">example.com/yelling-toad</a></KeyValue>
         </KeyValueList>
       ),
     },

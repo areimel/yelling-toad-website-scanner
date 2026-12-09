@@ -36,6 +36,21 @@
 .split-pane { display: grid; height: 100%; min-height: 0; transition: grid-template-columns var(--dur) var(--ease); }
 .split-pane-start { min-width: 0; min-height: 0; overflow: auto; border-right: var(--line-w) solid var(--line); }
 .split-pane-end { min-width: 0; min-height: 0; overflow: auto; }
+.split-pane.is-column { transition: none; }
+.split-pane.is-column > .split-pane-start { border-right: 0; border-bottom: var(--line-w) solid var(--line); }
+.split-pane.is-fixed-end:not(.has-divider) > .split-pane-start { border-right: 0; }
+.split-pane.is-fixed-end:not(.has-divider) > .split-pane-end { border-left: var(--line-w) solid var(--line); }
+.split-pane.is-fixed-end.is-column:not(.has-divider) > .split-pane-end { border-left: 0; border-top: var(--line-w) solid var(--line); }
+.split-pane.has-divider > .split-pane-start { border: 0; }
+.split-pane.is-dragging { transition: none; user-select: none; }
+.split-divider { position: relative; z-index: 1; background: var(--line); touch-action: none; cursor: col-resize; }
+.split-pane.is-column > .split-divider { cursor: row-resize; }
+.split-divider::before { content: ""; position: absolute; inset: 0 -4px; }
+.split-pane.is-column > .split-divider::before { inset: -4px 0; }
+.split-divider:hover, .split-divider:focus-visible, .split-divider.is-dragging { background: var(--accent); }
+.split-divider:focus-visible { outline: none; }
+.split-divider:focus-visible::after { content: ""; position: absolute; inset: 0 -1px; background: var(--accent); }
+.split-pane.is-column > .split-divider:focus-visible::after { inset: -1px 0; }
 
 .empty-state {
   display: grid; justify-items: center; gap: var(--sp-3); max-width: 400px;

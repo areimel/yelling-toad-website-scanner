@@ -1,0 +1,51 @@
+/* Crawls: the register of saved crawls. Columns are shared by the header and every row. */
+.crawls { display: flex; flex-direction: column; min-height: 0; container-type: inline-size; }
+.crawls-center { align-items: center; justify-content: center; }
+.crawls-center .empty-state { max-width: 520px; }
+.crawls-center .empty-state-title { font-family: var(--font-display); font-size: var(--fs-3xl); font-weight: var(--fw-bold); line-height: var(--lh-tight); }
+.crawls-center .empty-state-body { line-height: var(--lh-body); }
+.crawls-center .empty-state-body + * { margin-top: var(--sp-4); }
+
+.crawls-bar { flex: none; }
+.crawls-count { margin: 0; font-family: var(--font-display); font-size: var(--fs-2xl); font-weight: var(--fw-bold); line-height: var(--lh-tight); font-variant-numeric: tabular-nums; }
+.crawls-search { width: 260px; }
+
+.crawls-scroll { flex: 1; min-height: 0; overflow: auto; }
+.crawls-list { margin: 0; padding: 0; list-style: none; }
+
+.crawls-head, .crawls-row {
+  display: grid; align-items: center; column-gap: var(--sp-3); padding: 0 var(--sp-5);
+  grid-template-columns: 112px minmax(180px, 1fr) 64px 64px 76px 104px 100px 172px;
+}
+.crawls-head {
+  position: sticky; top: 0; z-index: var(--z-base); min-height: 30px; background: var(--bg);
+  border-bottom: var(--line-w) solid var(--line);
+  font-family: var(--font-display); font-size: var(--fs-sm); color: var(--text-muted);
+}
+.crawls-row { min-height: 52px; border-bottom: var(--line-w) solid var(--line); }
+.crawls-row:hover { background: var(--hover); }
+
+.crawls-main { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
+.crawls-name {
+  max-width: 100%; padding: 0; border: 0; background: none; color: var(--text); text-align: left; cursor: pointer;
+  font: inherit; font-weight: var(--fw-medium); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.crawls-name:hover { text-decoration: underline; }
+.crawls-url { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--text-muted); }
+
+.crawls-fig { text-align: right; font-variant-numeric: tabular-nums; }
+.crawls-mode, .crawls-when, .crawls-took { white-space: nowrap; color: var(--text-muted); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.crawls-row .crawls-fig { font-size: var(--fs-md); }
+.crawls-head .crawls-took, .crawls-head .crawls-when, .crawls-head .crawls-mode { font-size: inherit; }
+.crawls-status { font-size: var(--fs-sm); }
+.crawls-actions { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-3); }
+.crawls-actions .btn-link { color: var(--text); text-decoration-color: var(--text-muted); }
+.crawls-actions .crawls-delete:not(:disabled) { color: var(--danger-text); }
+.crawls-none { margin: 0; padding: var(--sp-5); color: var(--text-muted); }
+
+/* A narrower window drops the mode column so the name keeps its room. */
+@container (max-width: 1040px) {
+  .crawls-head, .crawls-row { grid-template-columns: 112px minmax(160px, 1fr) 60px 60px 104px 96px 164px; column-gap: var(--sp-2); }
+  .crawls-mode { display: none; }
+}
+.crawls-when, .crawls-mode { padding-left: var(--sp-2); }

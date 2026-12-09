@@ -2,6 +2,7 @@ import { useEffect, useRef, type KeyboardEvent } from "react";
 import { brand } from "../../shared/brand";
 import { goCommands } from "../../shared/commands";
 import type { AppDefinition } from "../apps/types";
+import { EmptyState } from "../components/common/EmptyState";
 import { Kbd } from "../components/common/Kbd";
 import { nextSheetIndex, sheetNumber } from "./shellModel";
 
@@ -30,6 +31,7 @@ export function Home({ apps, onOpen }: { apps: readonly AppDefinition[]; onOpen(
           <h1 className="home-title">{brand.name}</h1>
           <p className="home-tagline">{brand.tagline}</p>
         </div>
+        {apps.length === 0 && <EmptyState title="No sheets yet" body="Nothing has been added to the index." />}
         <ol className="sheet-index" ref={list} aria-label="Sheet index">
           {apps.map((a, i) => (
             <li key={a.id}>

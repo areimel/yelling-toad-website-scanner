@@ -118,17 +118,17 @@ The rail and the sheet numbers (`SG-01`, ...) follow `FAMILIES` in `styleguideMo
 ## Limits
 
 - Hover, focus and pressed states are live only: hover or tab to a specimen to see them. The styleguide has no way to freeze them, and they are not in captures.
-- There is no deep link to one sheet. `deepLinkParse.ts` accepts only a 16-hex record id after `open/<appId>/`, so `app-template://open/styleguide/palettes` is refused. Use the index rail, or the capture recipe below.
+- There is no deep link to one sheet. `deepLinkParse.ts` accepts only a 16-hex record id after `open/<appId>/`, so `yelling-toad://open/styleguide/palettes` is refused. Use the index rail, or the capture recipe below.
 - A pre-opened menu closes on an outside click; "Reset specimens" on the sheet reopens it.
 - A real dialog caps at the window height and scrolls its body; an `inline` one sizes by content, so a long body is cropped in the sheet instead.
 
 ## Capture a sheet
 
-All captures go through `scripts/capture.mjs` (its header lists the options and env vars; it needs Xephyr). Build first, then open the styleguide with `--link app-template://open/styleguide` and scroll to the sheet by its anchor, `styleguide-<id>`. The eval's promise is awaited before the screenshot, so the scroll can wait for the screen to mount.
+All captures go through `scripts/capture.mjs` (its header lists the options and env vars; it needs Xephyr). Build first, then open the styleguide with `--link yelling-toad://open/styleguide` and scroll to the sheet by its anchor, `styleguide-<id>`. The eval's promise is awaited before the screenshot, so the scroll can wait for the screen to mount.
 
 ```bash
 pnpm exec vite build --configLoader runner && pnpm build:electron
-node scripts/capture.mjs --out /tmp/sheet.png --link app-template://open/styleguide --delay 5000 --eval "new Promise((done) => {
+node scripts/capture.mjs --out /tmp/sheet.png --link yelling-toad://open/styleguide --delay 5000 --eval "new Promise((done) => {
   document.getElementById('styleguide-toolbar').scrollIntoView({ block: 'start' });
   setTimeout(() => done('ok'), 600);
 })"

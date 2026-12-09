@@ -2,7 +2,7 @@ import { useCallback, useMemo, useReducer, useRef } from "react";
 import { APPS } from "../apps/registry";
 import { useLatest } from "../hooks/useLatest";
 import { fire } from "./ipcSafe";
-import { leavesSheet, routerReducer, type Route, type RouterAction } from "./router";
+import { START_ROUTE, leavesSheet, routerReducer, type Route, type RouterAction } from "./router";
 import type { ConfirmOptions } from "./ShellContext";
 
 const APP_IDS = APPS.map((a) => a.id);
@@ -13,7 +13,7 @@ const reducer = (route: Route, action: RouterAction): Route => routerReducer(rou
  * and the move would leave that sheet; the router itself stays pure.
  */
 export function useShellNav(confirm: (o: ConfirmOptions) => Promise<boolean>) {
-  const [route, dispatch] = useReducer(reducer, { view: "home" } as Route);
+  const [route, dispatch] = useReducer(reducer, START_ROUTE, (r) => (r.view === "app" ? reducer(r, { type: "open", appId: r.appId }) : r));
   const routeRef = useLatest(route);
   const guard = useRef<string | null>(null);
 

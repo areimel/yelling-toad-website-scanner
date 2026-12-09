@@ -1,19 +1,18 @@
 export const brand = {
-  name: "App Template",                 // window title, About, tray tooltip, home heading
-  tagline: "A starter for desktop apps, one sheet per skill",
-  packageName: "electron-app-template", // package.json "name", .deb name, executable
-  appId: "com.example.apptemplate",     // electron-builder appId, Windows AppUserModelId
-  scheme: "app-template",               // deep links: app-template://open/notes
-  mediaScheme: "app-template-media",    // Player's file protocol (privileged scheme)
+  name: "Yelling Toad",                 // window title, About, tray tooltip, home heading
+  tagline: "A free website crawler for SEO audits",
+  packageName: "yelling-toad",          // package.json "name", .deb name, executable
+  appId: "com.areimel.yellingtoad",     // electron-builder appId, Windows AppUserModelId
+  scheme: "yelling-toad",               // deep links: yelling-toad://open/<appId>
   envPrefix: "APP",                     // APP_CAPTURE, APP_LOG_LEVEL, APP_WINDOW_BOUNDS
   author: "Alec Reimel",
   copyright: "Copyright © Alec Reimel. MIT licence.",
   links: {
-    website: "https://example.com/",
-    issues: "https://github.com/areimel/electron-app-template/issues",
-    source: "https://github.com/areimel/electron-app-template",
+    website: "https://github.com/areimel/yelling-toad-website-scanner",
+    issues: "https://github.com/areimel/yelling-toad-website-scanner/issues",
+    source: "https://github.com/areimel/yelling-toad-website-scanner",
   },
-  defaultTheme: "blueprint",
+  defaultTheme: "toad",
   defaultMode: "system",
 } as const;
 

@@ -22,14 +22,14 @@ Electron is MIT licensed, Copyright (c) Electron contributors and Copyright (c) 
 
 `react` and `react-dom` are MIT licensed, Copyright (c) Meta Platforms, Inc. and affiliates.
 
-## markdown-it
+## htmlparser2
 
-The Editor's Markdown preview uses `markdown-it`, MIT licensed, Copyright (c) 2014 Vitaly Puzrin, Alex Kocharin. Its browser build imports these packages, which are part of the renderer bundle:
+The crawler's HTML parsing uses `htmlparser2`, MIT licensed, Copyright 2010, 2011, Chris Winberry. It brings these packages, which are part of the main process bundle:
 
-- `mdurl`, MIT, Copyright (c) 2015 Vitaly Puzrin, Alex Kocharin
-- `linkify-it`, MIT, Copyright (c) 2015 Vitaly Puzrin
-- `uc.micro`, MIT, Copyright Mathias Bynens
-- `punycode.js`, MIT, Copyright Mathias Bynens
+- `domhandler`, BSD-2-Clause, Copyright (c) Felix Böhm
+- `domutils`, BSD-2-Clause, Copyright (c) Felix Böhm
+- `domelementtype`, BSD-2-Clause, Copyright (c) Felix Böhm
+- `dom-serializer`, MIT, Copyright (c) 2022 The Cheerio contributors
 - `entities`, BSD-2-Clause, Copyright (c) Felix Böhm
 
 ## Gruvbox colour palette

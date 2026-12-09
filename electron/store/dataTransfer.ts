@@ -2,9 +2,9 @@
 import { readFile, stat, writeFile } from "node:fs/promises";
 import { brand } from "../../shared/brand";
 import { COLLECTIONS, type CollectionName } from "../../shared/collections";
+import { BUNDLE_EXCLUDED } from "../features/crawl/crawlDataPolicy";
+import { resetCrawls } from "../features/crawl/crawlManager";
 import { pickOpenFile, pickSaveFile } from "../features/files";
-import { clearNewsCache } from "../features/news";
-import { clearRecents } from "../features/recents";
 import { getWindow } from "../window";
 import { getBackend } from "./backend";
 import { collection } from "./collection";
@@ -13,6 +13,8 @@ import { getSettings, resetSettings, updateSettings } from "./settings";
 
 const MAX_IMPORT_BYTES = 50 * 1024 * 1024;
 const names = Object.keys(COLLECTIONS) as CollectionName[];
+/** Export and import skip the collections whose records are backed by files the bundle cannot carry (the crawls). */
+const bundled = names.filter((n) => !BUNDLE_EXCLUDED.includes(n));
 const FILTERS = [{ name: "JSON", extensions: ["json"] }];
 
 export async function exportData(): Promise<{ saved: boolean }> {
@@ -21,7 +23,7 @@ export async function exportData(): Promise<{ saved: boolean }> {
     defaultName: `${brand.packageName}-data-${new Date().toISOString().slice(0, 10)}.json`,
   });
   if (!filePath || !getWindow()) return { saved: false };
-  const collections = Object.fromEntries(names.map((n) => [n, collection(n).list()])) as Record<CollectionName, unknown[]>;
+  const collections = Object.fromEntries(bundled.map((n) => [n, collection(n).list()])) as Record<CollectionName, unknown[]>;
   await writeFile(filePath, JSON.stringify(buildBundle(getSettings(), collections), null, 2));
   return { saved: true };
 }
@@ -34,24 +36,23 @@ export async function importData(): Promise<{ imported: boolean; counts: Record<
   let raw: unknown;
   try { raw = JSON.parse(await readFile(path, "utf8")); } catch { raw = null; }
   if (!getWindow()) return { imported: false, counts: {} };
-  const bundle = healBundle(raw);
+  const bundle = healBundle(raw, bundled);
   if (!bundle) throw new Error(`That file is not an export from ${brand.name}.`);
   // All or nothing: a newer-version collection refuses before any write; a failed write (or settings update)
   // puts back the collections already replaced, then throws.
-  const targets = Object.fromEntries(names.map((n) => [n, collection(n)]));
-  const counts = applyCollections(bundle, targets, () => updateSettings(bundle.settings));
+  const targets = Object.fromEntries(bundled.map((n) => [n, collection(n)]));
+  const counts = applyCollections(bundle, targets, () => updateSettings(bundle.settings), bundled);
   return { imported: true, counts };
 }
 
 /**
- * Data reset: every collection, the settings, the recent files and the cached news are deleted; each change is
+ * Data reset: every collection, and the settings are deleted; each change is
  * pushed to the renderer by the listeners. The window position and the log files are kept on purpose.
  */
-export function resetData(): void {
+export async function resetData(): Promise<void> {
+  await resetCrawls();                       // stop a running crawl and delete the crawl files before the records go
   const store = getBackend();
   if (store.isNewer()) store.resetNewer();   // data from a newer version is moved aside, not deleted
   for (const n of names) collection(n).clear();
   resetSettings();
-  clearRecents();
-  clearNewsCache();
 }

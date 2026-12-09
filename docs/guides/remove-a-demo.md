@@ -1,5 +1,7 @@
 # Remove a demo
 
+> Inherited from the app template. All eight demos it describes (Notes, Tasks, Editor, Clipboard, Timer, System info, News, Player) have already been removed from Yelling Toad, together with `electron/features/net*.ts`, `media*.ts`, `recents*.ts`, `home.ts` and the e2e `DEMOS` list, so the per-demo sections below no longer apply. The general rules still hold for removing one of Yelling Toad's own sheets. To add a crawl check, column or view, see `CLAUDE.md` ("Adding a crawl check, column or view").
+
 Each demo is a folder in `renderer/apps/` and one entry in the registry. Demos that need the main process also have IPC channels and feature files. Remove one demo at a time and run `pnpm typecheck && pnpm test` after each; the type checker finds most leftovers.
 
 The shell, Settings, themes, the collection store, `useCollection`, IPC, the common components and `shared/commands.ts` are not part of any demo. Keep them.

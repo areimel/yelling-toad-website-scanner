@@ -75,7 +75,7 @@ export const entry = {
       label: "Secondary line and leading icon", wide: true, notInUse: true,
       render: () => (
         <List label="Files">
-          <ListRow leading={<Icon name="folder" size={16} />} title="app-template" secondary="~/code_projects/desktop-app-projects" meta={<Badge>Active</Badge>} />
+          <ListRow leading={<Icon name="folder" size={16} />} title="yelling-toad" secondary="~/code_projects/desktop-app-projects" meta={<Badge>Active</Badge>} />
           <ListRow leading={<Icon name="folder" size={16} />} title="harbor-dental" secondary="~/notes/harbor-dental" />
         </List>
       ),

@@ -6,7 +6,7 @@ release
 .DS_Store
 release
 vendor
-fixtures
+/fixtures
 .claude/worktrees
 test-results/
 playwright-report/

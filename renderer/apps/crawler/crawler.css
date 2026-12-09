@@ -1,0 +1,47 @@
+/* The crawl workspace. Tokens only; hairlines separate the regions. Classes start with crawler-. */
+.crawler { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--bg); }
+
+/* Top bar: the form (or the running crawl) and the progress numbers; the numbers wrap under the form when narrow. */
+.crawler-topbar {
+  display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--sp-2) var(--sp-5); flex: none;
+  padding: var(--sp-2) var(--sp-3); background: var(--surface); border-bottom: var(--line-w) solid var(--line);
+}
+.crawler-form { display: flex; align-items: flex-start; gap: var(--sp-2); flex: 1 1 440px; min-width: 0; }
+.crawler-url { flex: 1 1 200px; min-width: 160px; }
+.crawler-form .segmented, .crawler-form .btn { flex: none; height: var(--control-h); }
+.crawler-running { display: flex; align-items: center; gap: var(--sp-3); flex: 1 1 440px; min-width: 0; min-height: var(--control-h); }
+.crawler-address { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--fw-medium); }
+.crawler-actions { display: flex; gap: var(--sp-2); flex: none; }
+.crawler-actions .btn { height: var(--control-h); }
+
+.crawler-progress { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-1) var(--sp-4); min-height: var(--control-h); min-width: 0; margin-left: auto; }
+.crawler-stats { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-4); margin: 0; padding: 0; }
+.crawler-stat { display: flex; align-items: baseline; gap: var(--sp-1); }
+.crawler-stat dd { margin: 0; font-size: var(--fs-md); font-weight: var(--fw-bold); font-variant-numeric: tabular-nums; }
+.crawler-stat dt { font-family: var(--font-display); font-size: var(--fs-md); color: var(--text-muted); }
+.crawler-stat.tone-danger dd { color: var(--tone-text); }
+
+/* Body */
+.crawler-body { flex: 1 1 0; min-height: 0; min-width: 0; position: relative; overflow: hidden; }
+.crawler-body > * { height: 100%; }
+.crawler-wait { display: grid; place-items: center; }
+.crawler-body > .empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.crawler-split .split-pane-start, .crawler-split .split-pane-end { overflow: hidden; }
+
+/* Table area */
+.crawler-table { display: flex; flex-direction: column; height: 100%; min-height: 0; min-width: 0; }
+.crawler-tabs { flex: none; border-bottom: var(--line-w) solid var(--line); }
+.crawler-gridbar { flex: none; min-height: 40px; padding: var(--sp-1) var(--sp-3); }
+.crawler-gridbar { flex-wrap: nowrap; }
+.crawler-gridbar .toolbar-end { flex: none; }
+.crawler-search { flex: 1 1 140px; min-width: 100px; max-width: 320px; }
+.crawler-search input { height: 30px; }
+.crawler-filter { flex: none; }
+.crawler-count { font-size: var(--fs-sm); color: var(--text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.crawler-panel { flex: 1 1 0; min-height: 0; min-width: 0; position: relative; }
+.crawler-grid.grid { height: 100%; border: 0; border-radius: 0; }
+.crawler-cell { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crawler-cell.is-ok { color: var(--text-muted); }
+.crawler-cell.is-redirect { color: var(--accent-text); }
+.crawler-cell.is-error { color: var(--danger-text); font-weight: var(--fw-medium); }
+.crawler-empty { margin: 0; padding: var(--sp-5) var(--sp-3); color: var(--text-muted); font-size: var(--fs-sm); }

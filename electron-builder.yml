@@ -1,6 +1,6 @@
 # Keeps its own copy of the identity values; tests/brand.test.ts fails when they drift from shared/brand.ts.
-appId: com.example.apptemplate
-productName: App Template
+appId: com.areimel.yellingtoad
+productName: Yelling Toad
 copyright: Copyright © Alec Reimel. MIT licence.
 directories:
   output: release
@@ -9,33 +9,29 @@ files:
   - dist-electron/**
   - dist-renderer/**
   - package.json
+# The crawl worker runs as a separate file, so it must sit outside the asar archive.
+asarUnpack:
+  - dist-electron/crawlWorker.js*
 extraResources:
   - from: THIRD_PARTY_NOTICES.md
     to: THIRD_PARTY_NOTICES.md
   - from: build/tray.png
     to: tray.png
-# Deep links: app-template://open/notes
+# Deep links: yelling-toad://open/crawler/<crawlId>
 protocols:
-  - name: App Template
+  - name: Yelling Toad
     schemes:
-      - app-template
-# File association for Markdown files, off by default: once installed it makes this app a candidate
-# for opening every .md file on the machine. To turn it on, uncomment this block and add text/markdown
-# to linux.mimeTypes below.
-# fileAssociations:
-#   - ext: md
-#     name: Markdown document
-#     role: Editor
+      - yelling-toad
 linux:
   target:
     - target: deb
       arch: x64
   category: Utility
-  executableName: electron-app-template
+  executableName: yelling-toad
   icon: build/icons
   maintainer: Alec Reimel <areimel@users.noreply.github.com>
   mimeTypes:
-    - x-scheme-handler/app-template
+    - x-scheme-handler/yelling-toad
 deb:
   depends:
     - libgtk-3-0
@@ -61,4 +57,4 @@ mac:
     - target: dmg
   category: public.app-category.developer-tools
   icon: build/icon.png
-artifactName: electron-app-template_${version}_${arch}.${ext}
+artifactName: yelling-toad_${version}_${arch}.${ext}

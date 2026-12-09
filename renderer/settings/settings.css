@@ -56,3 +56,6 @@
 .about-facts { display: grid; grid-template-columns: max-content 1fr; gap: var(--sp-1) var(--sp-4); font-size: var(--fs-md); }
 .about-facts dt { color: var(--text-muted); }
 .about-list { list-style: none; display: grid; gap: var(--sp-1); font-size: var(--fs-md); }
+
+.crawl-number { width: 9rem; }
+.crawl-ua { width: min(100%, 36rem); }

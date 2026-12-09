@@ -1,9 +1,10 @@
 import { brand } from "./brand";
 import { isObject } from "./collections/heal";
+import { defaultCrawlSettings, healCrawlSettingsPatch, type CrawlSettings } from "./crawl/crawlSettings";
 import { WINDOW_BG, isContrast, isThemeId, resolveVariant, type Contrast, type ThemeId } from "./theme";
 
 export type ModeSetting = "system" | "light" | "dark";
-export interface Settings {
+export interface Settings extends CrawlSettings {
   lightTheme: ThemeId;       // from shared/theme.ts; used while the mode in force is light
   darkTheme: ThemeId;        // used while the mode in force is dark
   mode: ModeSetting;
@@ -27,6 +28,7 @@ export function defaultSettings(): Settings {     // theme/mode from brand
     mode: brand.defaultMode,
     lightContrast: "hard", darkContrast: "hard",
     accent: null, closeToTray: false, notifications: true,
+    ...defaultCrawlSettings(),
   };
 }
 
@@ -46,7 +48,7 @@ export function healSettingsPatch(raw: unknown): Partial<Settings> {
   else if (typeof raw.accent === "string" && HEX.test(raw.accent)) out.accent = raw.accent.toLowerCase();
   if (typeof raw.closeToTray === "boolean") out.closeToTray = raw.closeToTray;
   if (typeof raw.notifications === "boolean") out.notifications = raw.notifications;
-  return out;
+  return { ...out, ...healCrawlSettingsPatch(raw) };
 }
 
 /**

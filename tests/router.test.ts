@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { leavesSheet, routerReducer, type Route } from "../renderer/shell/router";
+import { START_ROUTE, leavesSheet, routerReducer, type Route } from "../renderer/shell/router";
 
 const IDS = ["notes", "tasks"];
 const home: Route = { view: "home" };
@@ -23,6 +23,19 @@ describe("routerReducer", () => {
       .toEqual({ view: "app", appId: "notes", recordId: "r1" });
     expect(routerReducer(home, { type: "deep-link", link: { view: "app", appId: "nope" } }, IDS)).toEqual(home);
     expect(routerReducer(home, { type: "deep-link", link: { view: "app" } }, IDS)).toEqual(home);
+  });
+});
+
+describe("START_ROUTE", () => {
+  it("opens the Crawls sheet when the registry has it", () => {
+    expect(START_ROUTE).toEqual({ view: "app", appId: "crawls", recordId: null });
+    const open = (ids: string[]) => routerReducer(home, { type: "open", appId: "crawls" }, ids);
+    expect(open(["crawls", "crawler"])).toEqual(START_ROUTE);
+    expect(open(["notes"])).toEqual(home);
+  });
+  it("opens a crawl record in the crawler", () => {
+    expect(routerReducer(START_ROUTE, { type: "open", appId: "crawler", recordId: "0123456789abcdef" }, ["crawls", "crawler"]))
+      .toEqual({ view: "app", appId: "crawler", recordId: "0123456789abcdef" });
   });
 });
 

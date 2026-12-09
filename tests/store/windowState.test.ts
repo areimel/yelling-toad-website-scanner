@@ -52,15 +52,15 @@ describe("fitToDisplays", () => {
   it("shrinks a window larger than its display", () => {
     expect(fitToDisplays(at(0, 0, 4000, 3000), [screen1]).bounds).toEqual({ x: 0, y: 0, width: 1920, height: 1080 });
   });
-  it("enforces 720x480 minimum, even over a small display", () => {
-    expect(fitToDisplays(at(0, 0, 300, 200), [screen1]).bounds).toEqual({ x: 0, y: 0, width: 720, height: 480 });
-    expect(fitToDisplays(at(0, 0, 900, 900), [{ x: 0, y: 0, width: 600, height: 400 }]).bounds?.width).toBe(720);
+  it("enforces 960x600 minimum, even over a small display", () => {
+    expect(fitToDisplays(at(0, 0, 300, 200), [screen1]).bounds).toEqual({ x: 0, y: 0, width: 960, height: 600 });
+    expect(fitToDisplays(at(0, 0, 900, 900), [{ x: 0, y: 0, width: 600, height: 400 }]).bounds?.width).toBe(960);
   });
   it("size without position gets only the size fitted", () => {
     expect(fitToDisplays({ bounds: { width: 5000, height: 100 }, maximized: false }, [screen1]).bounds)
-      .toEqual({ width: 1920, height: 480 });
+      .toEqual({ width: 1920, height: 600 });
   });
   it("with no displays known, applies the minimum and nothing else", () => {
-    expect(fitToDisplays(at(10, 10, 300, 300), []).bounds).toEqual({ x: 10, y: 10, width: 720, height: 480 });
+    expect(fitToDisplays(at(10, 10, 300, 300), []).bounds).toEqual({ x: 10, y: 10, width: 960, height: 600 });
   });
 });

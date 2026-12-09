@@ -5,14 +5,18 @@
 const PATHS = {
   // Apps
   notes: "M6 3h9l4 4v14H6z M15 3v4h4 M9 12h7 M9 16h7",
-  tasks: "M3.5 6l1.7 1.7L8 4.5 M11 6h10 M3.5 12l1.7 1.7L8 10.5 M11 12h10 M4 16.5h3.5V20H4z M11 18h10",
   editor: "M8 7l-5 5 5 5 M16 7l5 5-5 5 M13.5 5l-3 14",
-  clipboard: "M8 5H5v16h14V5h-3 M8 3h8v4H8z M9 12h6 M9 16h4",
-  timer: "M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16z M10 2h4 M12 2v3 M12 9v4.5l2.5 2",
-  system: "M7 7h10v10H7z M10 10h4v4h-4z M9 3v4 M15 3v4 M9 17v4 M15 17v4 M3 9h4 M3 15h4 M17 9h4 M17 15h4",
-  news: "M4 4h13v16H6a2 2 0 0 1-2-2z M17 8h3v10a2 2 0 0 1-2 2 M7 8h7 M7 12h7 M7 16h4",
-  player: "M3 5h18v14H3z M10 9v6l5-3z",
   styleguide: "M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M16.5 13v7 M13 16.5h7",
+
+  // Crawl
+  crawl: "M14.5 12a2.5 2.5 0 1 0-5 0 2.5 2.5 0 1 0 5 0z M12 8V4 M12 4h.01 M8.54 14L5.07 16 M5.07 16h.01 M15.46 14l3.47 2 M18.93 16h.01",
+  history: "M3.5 12a8.5 8.5 0 1 0 2.5-6 M3.5 4v4.5H8 M12 7.5V12l3 2",
+  globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M3 12h18 M12 3c-2.5 2.6-3.5 5.6-3.5 9s1 6.4 3.5 9c2.5-2.6 3.5-5.6 3.5-9s-1-6.4-3.5-9z",
+  link: "M8.5 11.5L6 14a4 4 0 0 0 5 5l2.5-2.5 M15.5 12.5L18 10a4 4 0 0 0-5-5l-2.5 2.5 M10 14l4-4",
+  unlink: "M8.5 11.5L6 14a4 4 0 0 0 5 5l1.5-1.5 M15.5 12.5L18 10a4 4 0 0 0-5-5l-1.5 1.5 M3 21l2.5-2.5 M21 3l-2.5 2.5",
+  filter: "M3 4h18l-7 8.5V19l-4 2v-8.5z",
+  list: "M9 6h11 M9 12h11 M9 18h11 M4.5 6h.01 M4.5 12h.01 M4.5 18h.01",
+  image: "M3 4h18v16H3z M3 16l5-5 4 4 3-3 6 6 M15 8h.01",
 
   // Shell
   home: "M3 11l9-8 9 8 M5 9.5V21h5v-6h4v6h5V9.5",
@@ -39,10 +43,14 @@ const PATHS = {
   chevronDown: "M5 9l7 7 7-7",
   warning: "M12 3L2.5 20h19z M12 10v5 M12 17.5h.01",
   info: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M12 11v6 M12 7.5h.01",
+  sortAsc: "M5 15l7-7 7 7",
+  sortDesc: "M5 9l7 7 7-7",
+  download: "M12 4v11 M7 10.5l5 5 5-5 M4 20h16",
 
-  // Player
+  // Player and runs
   play: "M7 4.5v15l12-7.5z",
   pause: "M6 5h4v14H6z M14 5h4v14h-4z",
+  stop: "M6 6h12v12H6z",
   fullscreen: "M4 9V4h5 M15 4h5v5 M20 15v5h-5 M9 20H4v-5",
   exitFullscreen: "M9 4v5H4 M20 9h-5V4 M15 20v-5h5 M4 15h5v5",
   volume: "M4 9.5h4l5-4.5v14l-5-4.5H4z M16.5 9a4 4 0 0 1 0 6 M19 6.5a8 8 0 0 1 0 11",

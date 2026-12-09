@@ -29,6 +29,7 @@ export const entry = {
     { label: "Static", width: 360, render: () => <BarList ariaLabel="Notes by format" items={STACKS} /> },
     { label: "Selectable, an empty id is not", width: 360, render: () => <BarList ariaLabel="Filter by format" items={STACKS} onSelect={() => {}} /> },
     { label: "Quiet, fixed max", width: 360, render: () => <BarList ariaLabel="Open issues" tone="quiet" max={20} items={STACKS.slice(0, 3)} /> },
+    { label: "Danger, fixed max", width: 360, render: () => <BarList ariaLabel="Broken links" tone="danger" max={20} items={STACKS.slice(0, 3)} /> },
   ],
   notes: [
     "The fill is a --bar variable (0 to 1) on each item, never a colour.",

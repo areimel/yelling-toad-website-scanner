@@ -1,0 +1,56 @@
+/* DataGrid: a dense, virtualized table. One scroller holds a sticky header and an absolutely positioned body. */
+.grid {
+  position: relative; overflow: auto; min-height: 0; min-width: 0; height: 100%;
+  background: var(--bg); color: var(--text);
+  font-family: var(--font-text); font-size: var(--fs-sm); font-variant-numeric: tabular-nums;
+  border: var(--line-w) solid var(--line); border-radius: 2px;
+}
+.grid:focus { outline: none; }
+.grid:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: -2px; }
+.grid-inner { position: relative; }
+
+.grid-header {
+  position: sticky; top: 0; z-index: 2; display: flex; box-sizing: border-box;
+  background: var(--surface); border-bottom: var(--line-w) solid var(--line);
+}
+.grid-head {
+  position: relative; display: flex; align-items: center; gap: 4px; flex: none; box-sizing: border-box;
+  padding: 0 10px; min-width: 0; color: var(--text-muted);
+  font-family: var(--font-display); font-weight: 500; font-size: var(--fs-md);
+  user-select: none;
+}
+.grid-head.is-end { justify-content: flex-end; }
+.grid-head.is-sortable { cursor: pointer; }
+.grid-head.is-sortable:hover, .grid-head.is-sorted { color: var(--text); }
+.grid-head > svg { flex: none; }
+.grid-head-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.grid-resize {
+  position: absolute; top: 0; right: 0; bottom: 0; width: 9px; cursor: col-resize; touch-action: none;
+}
+.grid-resize::after {
+  content: ""; position: absolute; top: 6px; bottom: 6px; right: 4px; width: 1px;
+  background: var(--line); opacity: 0;
+}
+.grid-header:hover .grid-resize::after, .grid:focus-visible .grid-resize::after, .grid-resize:hover::after { opacity: 1; }
+.grid-resize:hover::after { background: var(--text-muted); }
+
+.grid-body { position: relative; }
+.grid-row {
+  position: absolute; left: 0; display: flex; box-sizing: border-box; min-width: 100%;
+  border-bottom: var(--line-w) solid var(--line); cursor: default;
+}
+.grid-row:hover { background: var(--hover); }
+.grid-row.is-selected { background: var(--selected); box-shadow: inset var(--select-bar) 0 0 var(--accent); }
+.grid-cell {
+  flex: none; box-sizing: border-box; padding: 0 10px; min-width: 0; display: flex; align-items: center;
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 1;
+}
+.grid-cell.is-end { justify-content: flex-end; text-align: right; }
+.grid-row.is-loading { pointer-events: none; }
+.grid-skeleton { display: block; height: 8px; width: 60%; max-width: 160px; border-radius: 2px; background: var(--line); opacity: 0.6; }
+.grid-cell.is-end .grid-skeleton { width: 36px; }
+
+.grid-empty {
+  position: sticky; left: 0; display: flex; align-items: center; justify-content: center;
+  min-height: 160px; padding: 24px; color: var(--text-muted);
+}

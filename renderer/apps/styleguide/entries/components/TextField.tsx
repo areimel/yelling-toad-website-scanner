@@ -28,6 +28,7 @@ export const entry = {
     { label: "Search, hidden label", render: () => <TextField type="search" label="Search notes" hideLabel placeholder="Search notes" value="" onChange={noop} /> },
     { label: "Number", notInUse: true, render: () => <TextField type="number" label="Pages" value="12" onChange={noop} /> },
     { label: "Date", render: () => <TextField type="date" label="Due date" value="2026-12-01" onChange={noop} /> },
+    { label: "URL, no spell check", render: () => <TextField type="url" label="Site address" value="https://example.com/" onChange={noop} /> },
     { label: "Disabled", notInUse: true, render: () => <TextField label="Client" value="Harbour Street Cafe" disabled onChange={noop} /> },
     { label: "Invalid border only", notInUse: true, render: () => <TextField label="Name" value="" invalid onChange={noop} /> },
     { label: "With an error message", render: () => <TextField label="Address" value="http://example.com" error="Use an https address." onChange={noop} /> },

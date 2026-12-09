@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
+import { defaultCrawlSettings } from "../../shared/crawl/crawlSettings";
 import { SETTINGS_VERSION, classifySettingsFile, defaultSettings, healSettings, healSettingsPatch } from "../../shared/settings";
 
 describe("defaultSettings", () => {
   it("matches the contract defaults", () => {
     expect(defaultSettings()).toEqual({
-      lightTheme: "blueprint", darkTheme: "blueprint", mode: "system", lightContrast: "hard", darkContrast: "hard",
+      lightTheme: "toad", darkTheme: "toad", mode: "system", lightContrast: "hard", darkContrast: "hard",
       accent: null, closeToTray: false, notifications: true,
+      ...defaultCrawlSettings(),
     });
   });
 });
@@ -22,6 +24,7 @@ describe("healSettings", () => {
     expect(healSettings(raw)).toEqual({
       lightTheme: "kraft", darkTheme: "graphite", lightContrast: "soft", darkContrast: "hard",
       mode: "dark", accent: "#aabbcc", closeToTray: true, notifications: false,
+      ...defaultCrawlSettings(),
     });
   });
   it("heals each key on its own and fills the rest", () => {
@@ -49,6 +52,14 @@ describe("healSettings", () => {
   it("contrast keys default to hard and heal to a known value", () => {
     expect([defaultSettings().lightContrast, defaultSettings().darkContrast]).toEqual(["hard", "hard"]);
     expect(healSettings({ darkContrast: "soft", lightContrast: "x" })).toMatchObject({ darkContrast: "soft", lightContrast: "hard" });
+  });
+});
+
+describe("crawl settings", () => {
+  it("heal and clamp the crawl keys alongside the app keys", () => {
+    const s = healSettings({ version: 1, values: { crawlConcurrency: 99, crawlDelayMs: "x", crawlRespectRobots: false, mode: "dark" } });
+    expect(s).toMatchObject({ crawlConcurrency: 20, crawlDelayMs: 0, crawlRespectRobots: false, mode: "dark" });
+    expect(healSettingsPatch({ crawlTimeoutMs: 5, lightTheme: "kraft" })).toEqual({ crawlTimeoutMs: 1000, lightTheme: "kraft" });
   });
 });
 
