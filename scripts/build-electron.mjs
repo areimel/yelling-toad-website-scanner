@@ -1,35 +1,48 @@
+import { readFileSync } from "node:fs";
 import { build, context } from "esbuild";
 
-// crawlWorker runs in a worker thread: it must never import electron (it would load nothing useful there and
-// break the guarantee that the engine runs under plain Node). htmlparser2 is bundled into it like any dependency;
-// only electron and node:sqlite stay external.
-const WORKER_OUT = "dist-electron/crawlWorker.js";
+// Two builds sharing one set of options: the app (main, preload, crawlWorker) and the CLI (cli.js, which needs a
+// shebang banner, and esbuild's banner applies to every output of a build).
+//
+// crawlWorker runs in a worker thread and cli runs under plain Node: neither may ever import electron (it would load
+// nothing useful there and break the guarantee that the engine and the CLI run without it). htmlparser2 is bundled
+// like any dependency; only electron and node:sqlite stay external.
+const GUARDED = ["dist-electron/crawlWorker.js", "dist-electron/cli.js"];
 
-/** Names of the electron imports reached from the crawl worker's output, from the esbuild metafile. */
+const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+
+/** For each guarded output of this build, the electron imports reached from it, from the esbuild metafile. */
 function electronImports(metafile) {
-  const out = metafile.outputs[WORKER_OUT];
-  if (!out) return [`(no ${WORKER_OUT} in the build output)`];
-  return out.imports.filter((i) => i.path === "electron" || i.path.startsWith("electron/")).map((i) => i.path);
+  const found = [];
+  for (const out of GUARDED) {
+    const entry = metafile.outputs[out];
+    if (!entry) continue;                    // not an output of this build
+    for (const i of entry.imports) {
+      if (i.path === "electron" || i.path.startsWith("electron/")) found.push(`${out} imports ${i.path}`);
+    }
+  }
+  return found;
 }
 
-const workerGuard = {
-  name: "crawl-worker-guard",
+/** `expected`: the guarded outputs this build must produce, so a renamed entry cannot slip past the guard. */
+const electronGuard = (expected) => ({
+  name: "no-electron-guard",
   setup(b) {
     b.onEnd((result) => {
-      if (!result.metafile) return;
-      const bad = electronImports(result.metafile);
+      if (!result.metafile) return undefined;
+      const missing = expected.filter((o) => !result.metafile.outputs[o]).map((o) => `(no ${o} in the build output)`);
+      const bad = [...missing, ...electronImports(result.metafile)];
       if (bad.length > 0) {
-        const text = `${WORKER_OUT} imports ${bad.join(", ")}: the crawl engine must never import electron`;
+        const text = `${bad.join("; ")}: the crawl engine and the CLI must never import electron`;
         console.error(`build-electron: ${text}`);   // printed here so watch mode shows it too
         return { errors: [{ text }] };
       }
       return undefined;
     });
   },
-};
+});
 
-const options = {
-  entryPoints: { main: "electron/main.ts", preload: "electron/preload.ts", crawlWorker: "electron/engine/worker.ts" },
+const shared = {
   outdir: "dist-electron",
   bundle: true,
   platform: "node",
@@ -39,15 +52,28 @@ const options = {
   sourcemap: true,
   metafile: true,
   logLevel: "warning",
-  plugins: [workerGuard],
+};
+
+const appOptions = {
+  ...shared,
+  entryPoints: { main: "electron/main.ts", preload: "electron/preload.ts", crawlWorker: "electron/engine/worker.ts" },
+  plugins: [electronGuard(["dist-electron/crawlWorker.js"])],
+};
+
+const cliOptions = {
+  ...shared,
+  entryPoints: { cli: "cli/main.ts" },
+  banner: { js: "#!/usr/bin/env node" },
+  define: { __APP_VERSION__: JSON.stringify(pkg.version) },   // cli/version.ts, as vite.config.ts does for the page
+  plugins: [electronGuard(["dist-electron/cli.js"])],
 };
 
 if (process.argv.includes("--watch")) {
-  const ctx = await context(options);
-  await ctx.watch();
+  const contexts = await Promise.all([context(appOptions), context(cliOptions)]);
+  await Promise.all(contexts.map((c) => c.watch()));
 } else {
   try {
-    await build(options);
+    await Promise.all([build(appOptions), build(cliOptions)]);
   } catch {
     console.error("build-electron: failed");
     process.exit(1);

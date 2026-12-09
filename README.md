@@ -69,6 +69,10 @@ Everything is in the app's data folder (Settings > Data > Show data folder opens
 
 The only network traffic is the crawl itself: no updates, no telemetry, no fonts or scripts from a CDN.
 
+## Command line
+
+A `yelling-toad` command shares the crawl engine and the data folder with the app, so a script or an agent can crawl, list, read and export without a window. From a checkout, run `pnpm build:electron` once, then `pnpm cli crawl https://example.com --export site.csv`. Results go to stdout as JSON when stdout is not a terminal, and `yelling-toad schema` describes every command, flag, error code and exit code. The commands, the sharing rules with the app and the known gaps are in [docs/guides/cli.md](docs/guides/cli.md).
+
 ## Develop
 
 `CLAUDE.md` is the full guide to the code: layout, how a crawl runs end to end, the rules, the security model and how to check changes without a person (a screenshot harness and a local test site). `AGENTS.md` is the short version. Before every commit: `pnpm typecheck && pnpm test`. `pnpm test:e2e` runs the Playwright suite on the built app and needs Xephyr or Xvfb.

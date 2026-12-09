@@ -1,27 +1,17 @@
 // Read-only connections to crawl databases. The worker is the only writer; these never write.
 import type { DatabaseSync } from "node:sqlite";
-import { CRAWL_MIGRATIONS } from "../../engine/schema";
-import { openDatabase } from "../../store/sql/dbOpen";
 import { log } from "../logger";
-import { crawlFileExists, crawlPath } from "./crawlFiles";
+import { crawlPath } from "./crawlFiles";
+import { MISSING_MESSAGE, openCrawlReader } from "./crawlReaderCore";
 
-export const MISSING_MESSAGE = "This crawl's data is missing. Delete the crawl and run it again.";
+export { MISSING_MESSAGE };
 const MAX_READERS = 2;
 
 const readers = new Map<string, DatabaseSync>();   // insertion order = least recently used first
 
 /** A new read-only connection (the caller closes it). Throws the plain messages the page shows. */
 export function openReader(crawlId: string): DatabaseSync {
-  if (!crawlFileExists(crawlId)) throw new Error(MISSING_MESSAGE);
-  const { db, newer } = openDatabase(crawlPath(crawlId), {
-    readOnly: true, migrations: CRAWL_MIGRATIONS, quickCheck: false, onDamage: "throw",
-    now: Date.now, warn: (m) => log.warn("crawl", m),
-  });
-  if (newer) {
-    db.close();
-    throw new Error("This crawl was made by a newer version of the app and cannot be read.");
-  }
-  return db;
+  return openCrawlReader(crawlPath(crawlId), (m) => log.warn("crawl", m));
 }
 
 const quietClose = (db: DatabaseSync): void => {

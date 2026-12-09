@@ -9,14 +9,18 @@ files:
   - dist-electron/**
   - dist-renderer/**
   - package.json
-# The crawl worker runs as a separate file, so it must sit outside the asar archive.
+# The crawl worker and the command line tool run as separate files, so they must sit outside the asar archive.
 asarUnpack:
   - dist-electron/crawlWorker.js*
+  - dist-electron/cli.js*
 extraResources:
   - from: THIRD_PARTY_NOTICES.md
     to: THIRD_PARTY_NOTICES.md
   - from: build/tray.png
     to: tray.png
+  # The command line tool's wrapper (docs/guides/cli-packaging.md); the deb's postinst links it as /usr/bin/yelling-toad-cli.
+  - from: build/yelling-toad-cli.sh
+    to: yelling-toad-cli
 # Deep links: yelling-toad://open/crawler/<crawlId>
 protocols:
   - name: Yelling Toad
@@ -33,6 +37,8 @@ linux:
   mimeTypes:
     - x-scheme-handler/yelling-toad
 deb:
+  afterInstall: build/linux/after-install.tpl
+  afterRemove: build/linux/after-remove.tpl
   depends:
     - libgtk-3-0
     - libnotify4

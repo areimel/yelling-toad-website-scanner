@@ -1,5 +1,8 @@
 import type { Crawl } from "../../../shared/collections/crawls";
 import { RESUMABLE, type CrawlStatus } from "../../../shared/crawl/status";
+import { durationLabel } from "../../../shared/format";
+
+export { durationLabel };
 
 /** The list shows a search field only once it is long enough to need one. */
 export const SEARCH_FROM = 9;
@@ -21,18 +24,6 @@ export function filterCrawls<T extends Pick<Crawl, "name" | "startUrl">>(items: 
 }
 
 export const countLabel = (n: number): string => `${n} ${n === 1 ? "crawl" : "crawls"}`;
-
-/** "4 min 12 s", "1 h 05 min", "38 s"; an unknown or negative span is an em dash. */
-export function durationLabel(ms: number | null): string {
-  if (ms === null || !Number.isFinite(ms) || ms < 0) return "—";
-  const total = Math.round(ms / 1000);
-  if (total < 60) return `${total} s`;
-  const h = Math.floor(total / 3600);
-  const m = Math.floor((total % 3600) / 60);
-  const s = total % 60;
-  if (h > 0) return `${h} h ${String(m).padStart(2, "0")} min`;
-  return `${m} min ${String(s).padStart(2, "0")} s`;
-}
 
 /** How long a crawl took; null while it has not ended. */
 export const crawlDuration = (c: Pick<Crawl, "startedAt" | "finishedAt">): number | null =>

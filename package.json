@@ -4,6 +4,9 @@
   "version": "0.1.0",
   "description": "A free website crawler for SEO audits",
   "main": "dist-electron/main.js",
+  "bin": {
+    "yelling-toad": "dist-electron/cli.js"
+  },
   "license": "MIT",
   "private": true,
   "scripts": {
@@ -11,6 +14,7 @@
     "theme:check": "node scripts/theme-check.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.electron.json --noEmit",
     "build:electron": "node scripts/build-electron.mjs",
+    "cli": "node dist-electron/cli.js",
     "build": "pnpm typecheck && vite build --configLoader runner && pnpm build:electron",
     "test": "vitest run --configLoader runner",
     "build:release": "pnpm typecheck && vite build --configLoader runner --mode release && pnpm build:electron && node scripts/check-release.mjs",

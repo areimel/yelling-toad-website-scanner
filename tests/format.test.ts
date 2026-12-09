@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clamp, formatBytes, formatCount, formatTime } from "../renderer/utils/format";
+import { clamp, durationLabel, formatBytes, formatCount, formatTime } from "../shared/format";
 import { snapToStep, stepDecimals } from "../renderer/utils/step";
 
 describe("formatTime", () => {
@@ -24,6 +24,25 @@ describe("clamp", () => {
   it("limits to the range", () => {
     expect(clamp(5, 0, 3)).toBe(3);
     expect(clamp(-1, 0, 3)).toBe(0);
+  });
+  it("keeps values inside the range and at the bounds", () => {
+    expect(clamp(2, 0, 3)).toBe(2);
+    expect(clamp(0, 0, 3)).toBe(0);
+    expect(clamp(3, 0, 3)).toBe(3);
+  });
+});
+
+describe("durationLabel", () => {
+  it("shows zero as seconds and pads minutes after hours", () => {
+    expect(durationLabel(0)).toBe("0 s");
+    expect(durationLabel(3_660_000)).toBe("1 h 01 min");
+  });
+  it("handles large spans", () => {
+    expect(durationLabel(100 * 3_600_000)).toBe("100 h 00 min");
+  });
+  it("returns an em dash for an unknown or non-finite span", () => {
+    expect(durationLabel(Infinity)).toBe("—");
+    expect(durationLabel(NaN)).toBe("—");
   });
 });
 
@@ -62,5 +81,9 @@ describe("formatCount", () => {
     expect(formatCount(0)).toBe("0");
     expect(formatCount(1204)).toBe("1,204");
     expect(formatCount(1234567.4)).toBe("1,234,567");
+  });
+  it("rounds half up and keeps large values grouped", () => {
+    expect(formatCount(1234.5)).toBe("1,235");
+    expect(formatCount(9_876_543_210)).toBe("9,876,543,210");
   });
 });
