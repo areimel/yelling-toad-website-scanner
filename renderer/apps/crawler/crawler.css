@@ -6,9 +6,7 @@
   display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--sp-2) var(--sp-5); flex: none;
   padding: var(--sp-2) var(--sp-3); background: var(--surface); border-bottom: var(--line-w) solid var(--line);
 }
-.crawler-form { display: flex; align-items: flex-start; gap: var(--sp-2); flex: 1 1 440px; min-width: 0; }
-.crawler-url { flex: 1 1 200px; min-width: 160px; }
-.crawler-form .segmented, .crawler-form .btn { flex: none; height: var(--control-h); }
+.crawler-form { flex: 1 1 440px; }
 .crawler-running { display: flex; align-items: center; gap: var(--sp-3); flex: 1 1 440px; min-width: 0; min-height: var(--control-h); }
 .crawler-address { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--fw-medium); }
 .crawler-actions { display: flex; gap: var(--sp-2); flex: none; }

@@ -3,7 +3,8 @@ import { crawlStatusLabel, crawlStatusTone } from "../../../shared/crawl/labels"
 import { Button } from "../../components/common/Button";
 import { StatusDot } from "../../components/common/StatusDot";
 import { formatCount } from "../../utils/format";
-import { canDelete, canResume, crawlDuration, durationLabel, startedLabel } from "./crawlsModel";
+import { canDelete, canResume, crawlDuration, startedLabel } from "../../../shared/crawl/crawlRecord";
+import { durationLabel } from "../../../shared/format";
 
 interface Props {
   crawl: Crawl; now: number;

@@ -1,16 +1,19 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import type { Crawl } from "../../../shared/collections/crawls";
+import { sortCrawls } from "../../../shared/crawl/crawlRecord";
 import { Button } from "../../components/common/Button";
 import { EmptyState } from "../../components/common/EmptyState";
 import { Spinner } from "../../components/common/Spinner";
 import { TextField } from "../../components/common/TextField";
 import { Toolbar } from "../../components/common/Toolbar";
 import { useCollection } from "../../hooks/useCollection";
+import { useCrawlActions } from "../../hooks/useCrawlActions";
+import { useNow } from "../../hooks/useNow";
 import { useCommandHandlers, useShell, useTitleInfo } from "../../shell/ShellContext";
 import { errorMessage } from "../../utils/errorMessage";
 import { CrawlRow } from "./CrawlRow";
 import { RenameCrawlDialog } from "./RenameCrawlDialog";
-import { countLabel, filterCrawls, SEARCH_FROM, sortCrawls } from "./crawlsModel";
+import { countLabel, filterCrawls, SEARCH_FROM } from "./crawlsModel";
 import "./crawls.css";
 
 export default function CrawlsApp() {
@@ -18,9 +21,8 @@ export default function CrawlsApp() {
   const { navigate, toast, confirm } = useShell();
   const [query, setQuery] = useState("");
   const [renaming, setRenaming] = useState<Crawl | null>(null);
-  // The relative start times are re-read once a minute.
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 60_000); return () => clearInterval(t); }, []);
+  const now = useNow();
+  const { resume } = useCrawlActions();
 
   useTitleInfo({ count: countLabel(items.length) });
   const newCrawl = () => navigate({ type: "open", appId: "crawler" });
@@ -36,10 +38,6 @@ export default function CrawlsApp() {
     }
   }
   const open = (id: string) => navigate({ type: "open", appId: "crawler", recordId: id });
-
-  async function resume(c: Crawl) {
-    if (await attempt("resume the crawl", () => window.app.invoke("crawl:resume", c.id))) open(c.id);
-  }
 
   async function remove(c: Crawl) {
     const ok = await confirm({
@@ -97,7 +95,7 @@ export default function CrawlsApp() {
         ) : (
           <ul className="crawls-list" aria-label="Crawls">
             {shown.map((c) => (
-              <CrawlRow key={c.id} crawl={c} now={now} onOpen={() => open(c.id)} onResume={() => void resume(c)}
+              <CrawlRow key={c.id} crawl={c} now={now} onOpen={() => open(c.id)} onResume={() => void resume(c.id)}
                 onRename={() => setRenaming(c)} onDelete={() => void remove(c)} />
             ))}
           </ul>

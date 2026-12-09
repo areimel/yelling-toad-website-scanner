@@ -1,0 +1,4 @@
+/* The address field, the Raw or Rendered switch and the Start button. Tokens only. */
+.start-form { display: flex; align-items: flex-start; gap: var(--sp-2); min-width: 0; }
+.start-form-url { flex: 1 1 200px; min-width: 160px; }
+.start-form .segmented, .start-form .btn { flex: none; height: var(--control-h); }

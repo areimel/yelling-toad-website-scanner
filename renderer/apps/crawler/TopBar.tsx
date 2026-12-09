@@ -1,12 +1,12 @@
 import type { Ref } from "react";
 import { crawlStatusLabel, crawlStatusTone } from "../../../shared/crawl/labels";
 import type { CrawlMode } from "../../../shared/crawl/types";
+import { StartForm } from "../../components/crawl/StartForm";
 import { Button } from "../../components/common/Button";
 import { StatusDot } from "../../components/common/StatusDot";
 import {
   ACTION_LABEL, statsFor, type ActionPlan, type CrawlActionId, type CrawlSummary,
 } from "./crawlerModel";
-import { StartForm } from "./StartForm";
 
 const ICONS = { pause: "pause", resume: "play", stop: "stop" } as const;
 const TITLES: Record<CrawlActionId, string> = {
@@ -32,6 +32,7 @@ export function TopBar({ summary, plan, blocked, hint, urlRef, onStart, onAction
     <header className="crawler-topbar">
       {plan.form ? (
         <StartForm
+          className="crawler-form"
           key={summary?.id ?? "new"} initialUrl={summary?.startUrl ?? ""} initialMode={summary?.mode ?? "raw"} fromCrawl={summary !== null}
           blocked={blocked} hint={hint("crawler.start")} inputRef={urlRef} onStart={onStart}
         />

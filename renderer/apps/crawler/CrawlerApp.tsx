@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { VIEWS } from "../../../shared/crawl/views";
-import type { CrawlMode } from "../../../shared/crawl/types";
 import { isSuperseded } from "../../../shared/superseded";
 import { Button } from "../../components/common/Button";
 import { EmptyState } from "../../components/common/EmptyState";
 import { Spinner } from "../../components/common/Spinner";
 import { SplitPane } from "../../components/common/SplitPane";
 import { Tabs } from "../../components/common/Tabs";
+import { useCrawlActions } from "../../hooks/useCrawlActions";
 import { useCommandHandlers, useShell, useTitleInfo } from "../../shell/ShellContext";
 import { errorMessage } from "../../utils/errorMessage";
 import { formatCount } from "../../utils/format";
@@ -44,14 +44,7 @@ export default function CrawlerApp() {
     if (!crawlId && busy) navigate({ type: "open", appId: "crawler", recordId: busy.crawlId });
   }, [crawlId, busy, navigate]);
 
-  const start = useCallback(async (url: string, mode: CrawlMode) => {
-    try {
-      const { crawlId: id } = await window.app.invoke("crawl:start", { url, mode });
-      navigate({ type: "open", appId: "crawler", recordId: id });
-    } catch (e) {
-      toast("error", errorMessage(e));
-    }
-  }, [navigate, toast]);
+  const { start } = useCrawlActions();
 
   const act = useCallback(async (action: CrawlActionId) => {
     if (!crawlId) return;
