@@ -8,14 +8,14 @@ for (const backend of ["json", "sqlite"] as Backend[]) {
     test.use({ backend });
 
     test("a crawl record and settings survive a relaunch", async ({ launch, relaunch }) => {
-      let { page } = await launch("app-template://settings");
+      let { page } = await launch("yelling-toad://settings");
       await invokeIn(page, "data:create", "crawls", CRAWL);
 
       // A setting, through the same IPC the Settings sheet uses.
       await invokeIn(page, "settings:set", { mode: "light", accent: "#aa3300" });
       await expect(page.locator("html")).toHaveAttribute("data-mode", "light");
 
-      ({ page } = await relaunch("app-template://settings"));
+      ({ page } = await relaunch("yelling-toad://settings"));
       expect(await countOf(page, "crawls")).toBe(1);
       expect((await invokeIn<{ name: string }[]>(page, "data:list", "crawls"))[0].name).toBe(CRAWL.name);
       await expect(page.locator("html")).toHaveAttribute("data-mode", "light");

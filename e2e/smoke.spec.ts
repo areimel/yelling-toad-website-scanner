@@ -8,6 +8,6 @@ test("the app starts on the home sheet", async ({ launch }) => {
 });
 
 test("a deep link opens Settings", async ({ launch }) => {
-  const { page } = await launch("app-template://settings");
+  const { page } = await launch("yelling-toad://settings");
   await expectText(page, "Appearance");
 });

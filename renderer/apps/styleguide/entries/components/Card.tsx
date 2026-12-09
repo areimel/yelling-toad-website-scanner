@@ -27,9 +27,9 @@ export const entry = {
     {
       label: "Header, body and footer", width: 320,
       render: () => (
-        <Card aria-label="app-template">
+        <Card aria-label="yelling-toad">
           <CardHeader start="Desktop apps" end={<StatusDot tone="accent">Active</StatusDot>} />
-          <CardBody><h3>app-template</h3><p>A short summary of what this record is.</p></CardBody>
+          <CardBody><h3>yelling-toad</h3><p>A short summary of what this record is.</p></CardBody>
           <CardFooter><Button variant="quiet" icon="editor">Editor</Button><Button variant="quiet" icon="copy">Copy</Button></CardFooter>
         </Card>
       ),
@@ -51,7 +51,7 @@ export const entry = {
     {
       label: "Selected", width: 320,
       render: () => (
-        <Card selected aria-label="app-template">
+        <Card selected aria-label="yelling-toad">
           <CardHeader start="Desktop apps" end={<StatusDot tone="muted">Paused</StatusDot>} />
           {body}
         </Card>

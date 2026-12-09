@@ -3,7 +3,7 @@
 // open on the desktop itself: one Xephyr window holds them all and they cannot take keyboard focus.
 //
 //   node scripts/capture.mjs --out shot.png [--size 1280x800] [--seed | --seed-light | --empty | --profile <dir>]
-//                            [--link app-template://settings] [--eval '<js>'] [--delay 4000] [--keys /,Down]
+//                            [--link yelling-toad://settings] [--eval '<js>'] [--delay 4000] [--keys /,Down]
 //   node scripts/capture.mjs --stop        shut the nested display down
 //
 // Build first: pnpm exec vite build --configLoader runner && pnpm build:electron

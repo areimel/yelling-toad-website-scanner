@@ -11,7 +11,7 @@ for (const backend of ["json", "sqlite"] as Backend[]) {
     test.use({ backend });
 
     test("export, reset and import round-trip collections and settings", async ({ launch, profile }) => {
-      const { app, page } = await launch("app-template://settings");
+      const { app, page } = await launch("yelling-toad://settings");
       const file = join(profile, "export.json");
       await stubDialogs(app, { save: file, open: file });
       await invokeIn(page, "data:create", "crawls", CRAWL);
