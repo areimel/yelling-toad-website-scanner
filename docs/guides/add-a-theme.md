@@ -1,8 +1,10 @@
 # Add a theme
 
+> Inherited from the app template. It still applies to Yelling Toad as written; deep links use the `yelling-toad://` scheme.
+
 The runbook for a new app theme. Follow it in order: pick a palette, write the CSS, run `pnpm theme:check <id>` until it is clean, then look at it. The contrast rules are in code (`renderer/theme/contrastRules.ts`), so most mistakes show up in the report before anyone opens the app.
 
-Examples use the id `slate`. The three themes that exist are Blueprint (`renderer/theme/themes/blueprint.css`), Graphite (`graphite.css`) and Kraft (`kraft.css`); read the one closest to your palette before you start.
+Examples use the id `slate`. The six themes that exist are Toad (`renderer/theme/themes/toad.css`, the default), Blueprint (`blueprint.css`), Graphite (`graphite.css`), Kraft (`kraft.css`), Gruvbox (`gruvbox.css`) and Kojima (`kojima.css`); read the one closest to your palette before you start.
 
 ## What a theme is
 
@@ -141,7 +143,7 @@ pnpm exec vite build --configLoader runner && pnpm build:electron
 S=$(mktemp -d)
 echo '{"version":1,"values":{"mode":"light","lightTheme":"slate","lightContrast":"soft","darkTheme":"slate","darkContrast":"hard"}}' > $S/settings.json
 APP_CAPTURE=$S/out.png APP_CAPTURE_SIZE=1280x800 APP_CAPTURE_DELAY=4000 \
-  pnpm exec electron --no-sandbox --user-data-dir=$S . app-template://settings
+  pnpm exec electron --no-sandbox --user-data-dir=$S . yelling-toad://settings
 ```
 
 Change `mode` and the contrast values and capture again for the other variants. Use a nested display (Xephyr) when you do not want a window on your desktop.

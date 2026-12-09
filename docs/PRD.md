@@ -1,6 +1,6 @@
 # Yelling Toad Website Scanner: product requirements
 
-Date: 2026-12-09. Status: draft for the owner's review. Engineering design: `docs/superpowers/specs/2026-12-09-yelling-toad-design.md`.
+Date: 2026-12-09. Status: draft for the owner's review; phases P0 to P5 are built (see "Build status" below). Engineering design: `docs/superpowers/specs/2026-12-09-yelling-toad-design.md`.
 
 ## What it is
 
@@ -61,7 +61,7 @@ It is a desktop app, not a web service, because a crawl of a large site produces
 
 ## Feature inventory
 
-Phases P0 to P5 are built in the first session and make up the first demo. Later phases are described below the table and are not built.
+Phases P0 to P5 were built in the first session and make up the first demo (version 0.1.0). Later phases are described below the table and are not built.
 
 | Feature | What it does | Phase |
 | --- | --- | --- |
@@ -105,6 +105,19 @@ Phases P0 to P5 are built in the first session and make up the first demo. Later
 | Accessibility checks | Automated accessibility rules per page | Later |
 | Spelling and grammar | Spelling and grammar checks on page text | Later |
 
+## Build status
+
+| Phase | Status | What shipped |
+| --- | --- | --- |
+| P0 | Built | Name, ids, scheme and icons are Yelling Toad; the eight demos and their IPC, features and dependencies are gone; the Toad theme is the default |
+| P1 | Built | The worker-thread engine: SQLite frontier, robots.txt, raw fetch, htmlparser2 extraction, indexability, live checks, one file per crawl |
+| P2 | Built | The workspace: top bar, ten view tabs, virtualized paged grid with sort, filter and search, live progress, start, pause, resume and stop |
+| P3 | Built | The Issues panel (40 checks), end-of-crawl analysis, the detail pane with five tabs, external link checks, open and copy by id |
+| P4 | Built | The Crawls screen (open, rename, delete, resume), interrupted crawls at startup, CSV export with formula escaping |
+| P5 | Built | Rendered mode in up to two hidden, locked-down windows, the raw request still made first |
+
+None of it has been used by a person on a real site yet; the tests and screenshot runs use a local fixture site. `CLAUDE.md` ("Known gaps") lists what is untested and the known limits. Where the build departs from the design, the design document's "As built" section says so.
+
 ## Requirements for the built phases
 
 Each statement is meant to be testable, by vitest against the fixture site (a small local web server with known pages and faults), by the capture harness, or by the end-to-end suite.
@@ -131,7 +144,7 @@ Each statement is meant to be testable, by vitest against the fixture site (a sm
 10. Pages declared in a non-UTF-8 charset (for example ISO-8859-1) are decoded correctly. A `<base href>` is applied when resolving relative links.
 11. `mailto:`, `tel:` and `javascript:` links are ignored. A link repeated on one page is stored once.
 12. Each page gets an indexable flag and, when not indexable, a reason.
-13. The crawl stops queuing new URLs at the maximum URL count or maximum depth when either is set (0 means no limit).
+13. When a maximum URL count is set, the crawl fetches at most that many internal URLs (counted as they are fetched) and records the remaining internal URLs as skipped; external checks still run. When a maximum depth is set, anchor and canonical links beyond it are recorded but not fetched (images, stylesheets, scripts and frames of a crawled page are fetched whatever their depth). 0 means no limit.
 14. Concurrency (1 to 20, default 5) and delay between requests (0 to 10 seconds, default 0) are respected.
 15. Each crawl is one SQLite file in the app's data folder, written only by the engine. Crawl results survive an app quit or crash.
 16. The engine runs in a worker thread. The window stays responsive (scrolling and clicking without visible stalls) during a crawl of the fixture site at concurrency 20.
@@ -144,7 +157,7 @@ Each statement is meant to be testable, by vitest against the fixture site (a sm
 4. Sorting by any column, choosing a filter, or typing a search updates the grid within a second on a crawl of 250,000 URLs (the target to confirm in spike S4).
 5. Up, Down, Page Up, Page Down, Home and End move the selection; Enter opens the selected row's detail. The tab strip works with arrow keys.
 6. Column widths can be changed by dragging the header edge.
-7. Progress shows crawled, queued, discovered, errors, issues, elapsed time and URLs per second, updated at most four times a second.
+7. Progress shows crawled, queued, errors, issues, URLs per second and elapsed time, updated at most four times a second. (The discovered count is in the progress event but not shown.)
 8. Start is refused with a clear message when another crawl is running. Only one crawl runs at a time.
 9. Pause stops new requests, lets requests in flight finish, and saves the queue. Resume continues from where it stopped and ends with the same set of URLs as an uninterrupted crawl.
 10. Stop ends the crawl; the remaining queue is not fetched, and the post-crawl checks run on what was crawled.
@@ -156,7 +169,7 @@ Each statement is meant to be testable, by vitest against the fixture site (a sm
 3. Each issue has a one-line help text explaining what it means and why it matters.
 4. Issues checkable from one page are recorded while crawling; issues that need the whole crawl (duplicates, broken links, redirect chains and loops, canonicals pointing at broken pages, images without alt text) are computed after the crawl ends, during an "analysing" status.
 5. The detail pane for a selected URL has five tabs: Details (every recorded field, the indexability reason, the issues it has and the redirect chain), Inlinks, Outlinks, Images and Headers (the response headers).
-6. Inlinks and Outlinks list the other end's address, status, anchor text, nofollow and link type, and page through large lists.
+6. Inlinks and Outlinks list hyperlinks (anchor links) with the other end's address, status, anchor text, nofollow and link type, and page through large lists.
 7. External links found on internal pages are requested once each: HEAD, then GET when the server answers 405 or 501. Their status appears in the External view. They are never crawled further. The check can be turned off in settings.
 8. A broken external link is recorded as an issue on the internal page that links to it.
 9. A URL in the detail pane or grid can be opened in the default browser or copied; only http and https addresses are opened.
@@ -175,7 +188,7 @@ Each statement is meant to be testable, by vitest against the fixture site (a sm
 1. In rendered mode the crawler still makes the raw request for every URL and takes status, headers and redirects from it.
 2. Internal HTML pages that return 2xx are then loaded in a hidden browser window; after the page loads and a wait (default 2 seconds), the resulting HTML is read and goes through the same extractor as raw HTML.
 3. Links that exist only after scripts run (the fixture's `/js-only`) are found in rendered mode and not in raw mode.
-4. A page that fails to render is recorded with the issue "Render failed", and its raw data is kept.
+4. A page that fails to render is recorded with the issue "Rendering failed", and its raw data is kept.
 5. A hostile page (alerts, print dialogs, popups, `beforeunload`, permission requests, `file://` links) produces no visible window or dialog, cannot block the crawl, and does not stop the app from quitting.
 6. Rendering windows share no cookies, storage or cache with the app or with a later crawl.
 
@@ -185,7 +198,7 @@ Each statement is meant to be testable, by vitest against the fixture site (a sm
 | --- | --- |
 | Responsiveness | The window stays responsive during a crawl: parsing and database writes happen in the worker thread, and progress events are capped at four a second |
 | Scale | Target crawls of hundreds of thousands of URLs. Memory use must not grow with the number of rows shown; the queue lives in the crawl file, and the grid holds at most 20 pages of 100 rows |
-| Query speed | A page of grid rows, a filter count or a sort on 250,000 URLs returns fast enough to feel immediate (target under 200 ms, to be measured in spike S4) |
+| Query speed | A page of grid rows, a filter count or a sort on 250,000 URLs returns fast enough to feel immediate (target under 200 ms; spike S4 was not run as a benchmark, so this is unmeasured) |
 | Durability | A crash or quit mid-crawl loses at most the last unflushed batch; the crawl can be resumed |
 | Privacy | Nothing leaves the machine except the crawl requests themselves: no telemetry, no update checks, no font or script from a CDN |
 | Accessibility | Every action is reachable by keyboard; focus is visible; the grid and tabs expose ARIA roles; severity is never shown by colour alone; motion respects `prefers-reduced-motion` |
@@ -213,7 +226,7 @@ The user agent identifies the crawler honestly, with a link to the project, and 
 - Several crawls at once.
 - Search is a plain text scan (`LIKE`), which is slower than an index on very large crawls.
 - Rendered mode makes two requests per internal HTML page (the raw fetch and the render).
-- The app's data export and import does not include crawl files.
+- The app's data export and import does not include crawl files or the crawl list (settings only).
 - The `website/` folder is the template's product site and is left untouched in this session.
 - Windows and macOS builds, Electron fuses (hardening against debugging switches) and installing the `.deb` are not exercised.
 
@@ -311,5 +324,5 @@ Machine checks back this up: the vitest crawl of the fixture site asserts the UR
 4. **Name in the app.** The repo is "Yelling Toad Website Scanner"; the app window and menus say "Yelling Toad". Is the short name right everywhere a user sees it?
 5. **User agent.** The default user agent is `Mozilla/5.0 (compatible; YellingToad/1.0; +https://github.com/areimel/yelling-toad-website-scanner)`. Is that the right home page to name? Should there be a one-click "browser-like" preset?
 6. **Thresholds.** Title 30 to 60 characters, description 70 to 155, thin content under 200 words, slow over 1 second, large image over 100 KB, long URL over 115 characters. Keep these, or make them settings now?
-7. **Data export.** Should the app's export bundle include crawl files (they can be large), or stay settings and the crawl list only?
+7. **Data export.** Should the app's export bundle include crawl files (they can be large), or stay settings only, as it is now?
 8. **Roadmap order.** Is the order of the later phases above the one you want?

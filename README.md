@@ -1,140 +1,84 @@
-# App Template
+# Yelling Toad
 
-A starter for desktop apps. It is a working Electron app that opens on a menu of eight small demo apps, each showing one thing a desktop app needs to do: keep data in files, open and save files, use the clipboard, run in the background, call the network safely, play a local file. Around the demos is the shared plumbing every app needs: themes, settings, a native menu, a tray, notifications and a safe way for the page to talk to the rest of the computer.
+A free, open-source desktop website crawler for SEO audits. Give it a start address and it fetches the page, follows the links it finds on the same site, and records what it sees about every address: status, redirects, titles, meta descriptions, headings, canonicals, robots directives, images, response times and the links between pages. The result is a table of every URL plus a list of problems to fix.
 
-Clone it, rename it, delete the demos you do not need, and build your app on what is left. Read the code to learn how desktop apps fit together.
+It belongs to the same category as Screaming Frog SEO Spider. The difference is that nothing is held back: no URL cap, no locked features, no account, no licence key and no telemetry. Its limits are the machine it runs on and the politeness rules it follows. Crawl data stays on your machine, and a local app can crawl a staging site on a private network.
 
-Stack: Electron 45, React 19, TypeScript (strict), Vite 8, esbuild for the main process, vitest, Playwright, pnpm 11. License: MIT.
+Status: an early demo. It is built and tested on Linux only; Windows and macOS builds are configured but have never been run. It has been exercised by its test suites and by screenshot runs against a local test site, not yet by people on real sites at scale.
 
-## Live site
+## What works today
 
-**https://areimel.github.io/electron-app-template/** is the product site, hosted on GitHub Pages. It has a one-command installer for the latest Linux release, the docs and a contact form. Its source is in `website/` (see [Website](#website) below).
+- **Crawling.** Breadth-first from a start URL, internal links followed, external links checked once each (HEAD, then GET when HEAD is refused). robots.txt is respected by default (Allow, Disallow, `*` and `$` wildcards, Crawl-delay up to 10 s). Redirects are recorded hop by hop, never followed silently.
+- **Two modes.** Raw fetches the HTML the server sends. Rendered also loads each internal HTML page in a hidden, locked-down browser window, runs its scripts and reads the result, so links added by JavaScript are found.
+- **Ten views**, as tabs: Internal, External, Response codes, URL, Page titles, Meta description, Headings, Canonicals, Directives, Images. Each has its own columns, filters, sort and search.
+- **40 checks** in three severities (errors, warnings, notices), in an Issues panel with counts. Clicking a check filters the table to the URLs that have it. Some checks run per page while crawling; the rest (duplicates, broken links, redirect chains and loops, broken canonicals, images without alt text) run when the crawl ends.
+- **URL detail**: every recorded field with the indexability reason, the URL's issues and redirect chain, then its inlinks, outlinks, images and response headers.
+- **Saved crawls.** Each crawl is one SQLite file. Reopen a crawl days later without network access; pause and resume; a crawl cut off by a quit or crash can be resumed too.
+- **CSV export** of the current view with its filter, search and sort (all matching rows, not just the loaded ones).
+- **Settings** for concurrency (default 5), delay, robots.txt, user agent, maximum URLs and depth (0 means no limit), external checks, following nofollow links, subdomains, timeout and the render wait.
+- Light and dark themes (Toad by default, plus five more), each with a soft and a hard contrast.
 
-## Requirements
+## The workspace
 
-- Node 24 and pnpm 11 (the exact pnpm version is pinned in `package.json`; `corepack enable` provides it).
-- Linux is where it was developed and tested. Windows and macOS builds are configured but have never been run.
-- For `pnpm test:e2e` and the screenshot command (`scripts/capture.mjs`): Xephyr (a nested X display) or Xvfb. Xvfb is the fallback; CI uses it.
-- For rebuilding the placeholder icons only: ImageMagick (`convert`).
+```
++--------------------------------------------------------------------+
+| [ https://example.com          ] (Raw|Rendered)  Start  Pause  Stop |
+|  Crawled 412   Queued 88   Errors 12   Issues 57   6.1/s   1:12     |
++------------------------------------------------+-------------------+
+| Internal  External  Response codes  URL  ...   | Issues            |
+| [All v] [search            ]  412 rows  Export | Errors            |
+| Address          Status  Title          Words  |  Internal 4xx  12 |
+| /                200     Home           640    |  Title missing  3 |
+| /about           200     About us       210    | Warnings          |
+| /old             301     -              -      | Notices           |
++------------------------------------------------+-------------------+
+| Details  Inlinks  Outlinks  Images  Headers                        |
++--------------------------------------------------------------------+
+```
 
-## Quick start
+The app opens on the Crawls screen, the list of saved crawls. New crawl opens the workspace above.
+
+## Run it from source
+
+You need Linux, Node 24 and pnpm 11 (the exact pnpm version is pinned in `package.json`; `corepack enable` provides it).
 
 ```bash
 pnpm install
-pnpm dev
+pnpm dev          # Vite, the main-process build in watch mode, and Electron
 ```
 
-`pnpm dev` starts the Vite dev server on port 5173, or the next free port if another project holds it (`APP_DEV_PORT=5199 pnpm dev` starts the search elsewhere), bundles the main process in watch mode and opens the window. Page changes reload live; main process changes need a restart.
+`pnpm build` type-checks and builds everything; `pnpm dist` builds a `.deb` in `release/` (the `.deb` itself has not been installed and tried yet).
 
-Before a commit run `pnpm typecheck && pnpm test` and check that it exits 0.
+## Crawl a site
 
-## What is in the box
+1. Click New crawl (or press `n` on the Crawls screen).
+2. Type an address. `example.com` becomes `https://example.com/`. Only http and https work; local and private hosts (`localhost:8080`, `192.168.1.20`) are allowed on purpose, so staging sites can be crawled.
+3. Choose Raw or Rendered and press Start crawl. Rows appear as they are crawled; the top bar shows progress.
+4. Pause keeps the queue so you can resume later. Stop ends the crawl and runs the end-of-crawl checks on what was crawled.
+5. Pick a check in the Issues panel to filter the table, select a row to see its detail, and use Export CSV for a spreadsheet.
 
-| Sheet | What it shows | What it teaches |
-| --- | --- | --- |
-| Notes | List, search, edit | Saved records through `useCollection`, search, 500 ms debounced autosave |
-| Tasks | Checklist | Records, filters, reordering, undo from a toast |
-| Editor | Text and Markdown files | Open and save dialogs, recent files, drag and drop, unsaved-changes guard, Markdown preview |
-| Clipboard | System clipboard and snippets | Reading and writing the clipboard through the main process |
-| Timer | Countdown | State kept in the main process, native notification, tray status |
-| System info | CPU, memory, uptime | Live data pushed from main only while the sheet is open |
-| News | Hacker News front page | Network calls through main, cache, loading, offline and error states, opening links safely |
-| Player | One local video or audio file | A custom file protocol that serves a single chosen file, fullscreen |
+Only one crawl runs at a time. Crawl settings are in Settings > Crawling; each crawl keeps a copy of the settings it started with, and a resumed crawl uses that copy.
 
-Also built in: Settings (five themes, Blueprint, Graphite, Kraft, Gruvbox and Kojima, each in soft or hard contrast and in light or dark, an accent colour override, close to tray, notifications, export, import and reset of your data, About with the changelog and credits), saved data as JSON files or one SQLite database (one constant to switch), a command palette (`Ctrl/Cmd+K`), a shortcut help (`?`), a native menu, deep links (`app-template://open/notes`), a dev-only styleguide of every token and component, and a website template in `website/`.
+### Raw or rendered
 
-## Make it your own
+Raw is fast and is what most crawls need. Rendered does the raw request first (status, headers and redirects always come from it), then loads each internal HTML page that answered 2xx in a hidden browser window, waits for the render wait (2 s by default) and reads the page. It finds links that only exist after scripts run, but it is much slower: on the local test site it took about 18 times as long as a raw crawl. It uses at most two hidden windows, which have no access to the app, deny every permission and download nothing.
 
-Start with `docs/guides/start-a-new-app.md`. In short:
+## Where your data lives
 
-1. Edit `shared/brand.ts`: name, tagline, package name, app id, URL scheme, links, author.
-2. Make the copies match, or `pnpm test` fails (`tests/brand.test.ts` checks them): `package.json` (`name`, `productName`, `description`, `author`, `homepage`, `repository.url`, `desktopName`) and `electron-builder.yml` (`appId`, `productName`, `copyright`, the deep-link scheme, `executableName`, `artifactName`).
-3. Replace the icons in `build/` (`icons/<N>x<N>.png`, `icon.png`, `tray.png`) with your own, or regenerate the placeholders with `node scripts/make-icons.mjs`.
-4. Set the placeholders: `links.website` in `shared/brand.ts` is `https://example.com/`, and the repository URL (`github.com/areimel/electron-app-template`) is a guess.
-5. Replace `LICENSE`, this README, `CHANGELOG.md` and `THIRD_PARTY_NOTICES.md`.
-6. Choose where data lives (`docs/guides/choose-a-data-source.md`): JSON, the default, or SQLite.
-7. Remove demos with `docs/guides/remove-a-demo.md`.
+Everything is in the app's data folder (Settings > Data > Show data folder opens it; on Linux it is under `~/.config/`). The list of crawls is `crawls.json`; each crawl's results are `crawls/<id>.db`, an SQLite file you can open with any SQLite tool. Settings > Data can export and import your settings (crawl files are not part of that export) and can reset everything, which deletes the crawls too.
 
-## Scripts
+The only network traffic is the crawl itself: no updates, no telemetry, no fonts or scripts from a CDN.
 
-| Command | What it does |
-| --- | --- |
-| `pnpm dev` | Vite + main process watch + Electron |
-| `pnpm typecheck` | type-checks the page, shared code and tests, then the main process |
-| `pnpm test` | vitest, pure logic only (no Electron window) |
-| `pnpm test:e2e` | Playwright on the built app, both store backends, in a nested display |
-| `pnpm theme:check [id]` | contrast check of every theme variant, or one |
-| `pnpm build` | typecheck, then the page into `dist-renderer/` and the main process into `dist-electron/` |
-| `pnpm build:release` | as `build`, without the dev-only styleguide, then a check that none leaked in |
-| `pnpm dist` | `build:release`, then a Linux `.deb` in `release/` |
-| `pnpm dist:win`, `pnpm dist:mac` | build, then a Windows installer or a macOS dmg (configured, never run) |
-| `node scripts/capture.mjs --out shot.png` | screenshot of the built app in a nested display (`--stop` shuts it down) |
-| `node scripts/make-icons.mjs` | regenerate placeholder icons |
+## Develop
 
-## Project layout
+`CLAUDE.md` is the full guide to the code: layout, how a crawl runs end to end, the rules, the security model and how to check changes without a person (a screenshot harness and a local test site). `AGENTS.md` is the short version. Before every commit: `pnpm typecheck && pnpm test`. `pnpm test:e2e` runs the Playwright suite on the built app and needs Xephyr or Xvfb.
 
-```
-electron/     main process: window, menu, tray, IPC handlers, store (JSON and SQLite backends), features
-shared/       code both sides import: brand, IPC channel declarations, collections, commands, settings, themes
-renderer/     the page: shell, apps/ (the demos and the dev-only styleguide), settings, theme, components, hooks
-tests/        vitest tests
-e2e/          Playwright tests on the built app
-scripts/      dev, build, release check, theme check, screenshot and display helpers
-docs/guides/  task guides
-website/      Astro site template
-```
+## Roadmap
 
-Some terms. The **main process** (`electron/`) is the Node side: it can read files, use the network and the OS. The **renderer** (`renderer/`) is the web page: sandboxed, so it cannot, and it is treated as untrusted. The **preload** script (`electron/preload.ts`) is the only bridge; it gives the page `window.app`. **IPC** is the messages that cross that bridge. `CLAUDE.md` describes how it all fits together in detail.
+`docs/PRD.md` lists what is built and the later phases, roughly in order: a column chooser and saved filters, crawl configuration profiles (include and exclude patterns, cookies, authentication, proxy), Windows and macOS builds, list mode, XML sitemaps, custom search and extraction, crawl comparison, and more. `TODO.md` has the near-term work and the known gaps. The engineering design is in `docs/superpowers/specs/2026-12-09-yelling-toad-design.md`.
 
-## Security model in brief
+`website/` is the template's product site and has not been changed for Yelling Toad yet.
 
-- The page runs sandboxed with context isolation and no Node access. Main checks every message it receives (who sent it, the channel, each argument).
-- The page never supplies a file path or a URL. Files come from dialogs and real drops handled in main; the page gets opaque ids.
-- The packaged page is served from a private scheme, not `file://`, with one Content-Security-Policy (the browser rule for what a page may load) that forbids network access from the page. Network calls go through main to an allowlist of hosts, https only.
-- Stored data is read through validators, so a damaged or hand-edited file does not crash the app. A file it cannot read is moved aside, never overwritten.
-- No camera, microphone or other permissions are granted; navigation, popups and webviews are blocked.
+## Licence
 
-## Build and package
-
-```bash
-pnpm dist
-```
-
-Writes `release/electron-app-template_<version>_amd64.deb` (the name follows `artifactName` in `electron-builder.yml`). Installed builds register the `app-template://` link scheme. A `.md` file association exists in `electron-builder.yml` but is commented out: once installed it would make the app a candidate for every Markdown file on the machine; the comment there says how to turn it on. The `.deb` has not been installed and tried by a person.
-
-## Website
-
-`website/` is an Astro site for the app, with its own `package.json` and lockfile. Rebrand it through `website/src/config/`; `website/README.md` has the full guide.
-
-```bash
-pnpm --dir website install --frozen-lockfile
-pnpm --dir website dev --background    # http://localhost:4321/electron-app-template/
-pnpm --dir website check
-pnpm --dir website build
-pnpm --dir website test:browser
-```
-
-Deploy by running the manual **Deploy website** workflow: `gh workflow run website-pages.yml --ref main`. It publishes what is on `main` to GitHub Pages.
-
-## Guides
-
-- `docs/guides/start-a-new-app.md`: clone, rebrand, cut demos, first run
-- `docs/guides/add-an-app.md`: a new sheet
-- `docs/guides/remove-a-demo.md`: what to delete, per demo
-- `docs/guides/add-a-stored-collection.md`: saved records (JSON, or a table under SQLite)
-- `docs/guides/choose-a-data-source.md`: JSON or SQLite, how to switch, what happens to existing data, PostgreSQL (not built)
-- `docs/guides/add-an-ipc-channel.md`: page to main process
-- `docs/guides/add-a-theme.md`: a theme, its soft and hard variants, the contrast check
-- `docs/guides/add-a-command.md`: shortcut, menu item, palette entry
-- `docs/guides/styleguide.md`: the dev-only catalogue of tokens and components, and how to add a sheet
-- `docs/guides/not-built.md`: auto-update, multiple windows, translations, code signing (outlines only)
-- `CLAUDE.md`: architecture and rules (also the instructions coding agents read)
-- `docs/superpowers/specs/2026-11-17-app-template-design.md`: why it is built this way
-
-## Known gaps
-
-Checked by tests and screenshot runs, but never tried by a person: the tray icon and menu, notifications, close to tray, file dialogs, drag and drop from a file manager, quitting with unsaved Editor changes, deep links and the file association on an installed copy, the clipboard on Wayland, fullscreen in the Player, following a live system light/dark change, the installed `.deb`, the Windows and macOS builds, and real form delivery on the website. Not built: auto-update, multiple windows, translations, PostgreSQL, code signing. See `TODO.md`.
-
-## License
-
-MIT, see `LICENSE`. Third-party notices are in `THIRD_PARTY_NOTICES.md`.
+MIT; see `LICENSE`.

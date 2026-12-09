@@ -1,5 +1,7 @@
 # Not built
 
+> Inherited from the app template; the outlines still apply to Yelling Toad. Yelling Toad's own later phases are in `docs/PRD.md`.
+
 These are outlines of what each missing feature takes, written from reading this codebase and general knowledge of Electron. None of it has been built or tested here. Treat each as a starting point to check, not as instructions.
 
 ## Auto-update

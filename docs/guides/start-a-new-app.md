@@ -1,5 +1,7 @@
 # Start a new app from this template
 
+> Inherited from the app template and kept for reference. It describes starting a new app from the template (`electron-app-template`); Yelling Toad already went through these steps, so none of it is needed to work on this repository.
+
 Goal: a copy of this repository that is your app, with your name, your icons and only the demos you want, running on your machine.
 
 Terms used here: the **main process** (`electron/`) is the Node side that can use files, the network and the OS. The **renderer** (`renderer/`) is the sandboxed web page. A **sheet** is one screen in the app; each demo is one sheet.

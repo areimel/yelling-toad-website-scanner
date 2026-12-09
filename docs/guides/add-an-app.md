@@ -1,5 +1,7 @@
 # Add an app (a new sheet)
 
+> Inherited from the app template. The steps still apply, but the demos it points at are gone: Yelling Toad's sheets are `crawls` and `crawler` (copy `renderer/apps/crawls/index.ts` instead of `notes/index.ts`, and see `tests/apps/crawlsModel.test.ts` for a model test). There is no sheet index on start: the app opens on Crawls (`START_ROUTE` in `renderer/shell/router.ts`). The website step does not apply until `website/` is rebranded.
+
 An app is a folder in `renderer/apps/` plus one entry in the registry. The home menu, the side rail, the title block ("Sheet 3 of 8"), the command palette, the `Ctrl/Cmd+1..9` shortcuts and the native Go menu are all generated from that entry. The example below is called `habits`; use your own id.
 
 The id must match `^[a-z][a-z0-9-]{0,31}$`. It is also the prefix of the app's command ids (`habits.new`) and CSS classes (`.habits-`).
@@ -40,7 +42,7 @@ The id must match `^[a-z][a-z0-9-]{0,31}$`. It is also the prefix of the app's c
 2. **Icon.** Add `habits: "<svg path d string>"` to `PATHS` in `renderer/components/common/Icon.tsx`: one `d` string on a 24 by 24 grid, 3 px margin, stroke only (the set is line art drawn with `currentColor`).
 3. **Screen.** `HabitsApp.tsx` default-exports a component whose root is `<div className="app-root habits">`. Use `renderer/components/common/*` (Button, List, EmptyState, Spinner, SplitPane, Toolbar, TextField, ...) before writing your own markup. Import `./habits.css` and use only tokens (`var(--surface)`, `var(--sp-3)`, ...), never raw colours.
 4. **Shell hooks** from `renderer/shell/ShellContext`:
-   - `useShell()`: `toast(kind, message, action?)`, `confirm({...})`, `navigate`, `route` (`route.recordId` is set by a deep link `app-template://open/habits/<recordId>`).
+   - `useShell()`: `toast(kind, message, action?)`, `confirm({...})`, `navigate`, `route` (`route.recordId` is set by a deep link `yelling-toad://open/habits/<recordId>`).
    - `useTitleInfo({ count: "3 habits", saveState: "saved" })`: fills the title block.
    - `useCommandHandlers({ "habits.new": createHabit })`: handlers for the commands you declared. A command without a handler does nothing and is hidden from the palette.
    - `useNavigationGuard(message | null)`: while a message is set, leaving the sheet or closing the window asks first. Use it for unsaved work.

@@ -1,5 +1,7 @@
 # Add a command (shortcut, menu item, palette entry)
 
+> Inherited from the app template. The mechanism is unchanged; the examples name the removed Notes, Editor and Player demos. For a live example see the `crawls` and `crawler` commands in `renderer/apps/crawls/index.ts` and `renderer/apps/crawler/index.ts`.
+
 A command is declared once as a `CommandSpec`. From that one entry the app generates: the keyboard shortcut, the native menu item, the tooltip hint, the command palette entry and the `?` shortcut help.
 
 ```ts
