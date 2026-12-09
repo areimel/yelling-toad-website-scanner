@@ -15,7 +15,8 @@ export function filler(n, seed = 0) {
   return paras.join("\n");
 }
 
-const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+// Also escapes double quotes: descriptions go into a content="..." attribute.
+const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 
 /**
  * One HTML document. `title`, `desc` and `h1` accept null to leave the element out; `canonical` null leaves it out,

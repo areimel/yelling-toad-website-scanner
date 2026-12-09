@@ -18,6 +18,7 @@ export const SQL = {
     RETURNING id, url, depth, internal`,
   requeue: "UPDATE urls SET state = 0 WHERE id = ? AND state = 1",
   resetFetching: "UPDATE urls SET state = 0 WHERE state = 1",
+  revive: "UPDATE urls SET state = 0, crawled_at = NULL, indexable = NULL, index_reason = NULL WHERE id = ? AND state = 3 AND index_reason IS NULL",
   prev: "SELECT state, status, error FROM urls WHERE id = ?",
   save: `UPDATE urls SET ${SAVE_COLS.map((c) => `${c} = ?`).join(", ")} WHERE id = ?`,
   response: "INSERT OR REPLACE INTO responses(url_id, headers) VALUES (?, ?)",

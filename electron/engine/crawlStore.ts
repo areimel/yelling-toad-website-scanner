@@ -148,6 +148,15 @@ export function createCrawlStore(db: DatabaseSync, o: { now(): number; batchSize
       state.waiting += n;
       return n;
     },
+    /**
+     * Puts a URL skipped for "limit" back in the queue (a link that may be followed reached it later). Rows blocked by
+     * robots.txt are never revived. True when the row changed.
+     */
+    revive(id: number): boolean {
+      const n = Number(st(SQL.revive).run(id).changes);
+      if (n > 0) { state.c.crawled--; state.c.queued++; state.waiting++; pending++; }
+      return n > 0;
+    },
     /** URLs waiting (state queued, not fetching). Kept in memory. */
     queuedCount(): number { return state.waiting; },
 

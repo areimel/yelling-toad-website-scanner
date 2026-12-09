@@ -20,7 +20,7 @@
 // /multi-canon          two different canonicals                        200      canonical_multiple
 // /r301                 301 -> /about                                   301      redirect_3xx (+ link_to_redirect on /)
 // /chain1               302 -> /chain2 (301) -> /about                  302      redirect_3xx, redirect_chain
-// /loopA, /loopB        302s to each other                              302      redirect_3xx, redirect_loop
+// /loopA, /loopB        302s to each other                              302      redirect_3xx, redirect_loop, url_uppercase
 // /gone                 small HTML body                                 404      status_4xx, broken_internal_link on /
 // /err                  small HTML body                                 500      status_5xx, broken_internal_link on /
 // /slow                 waits slowMs (default 1500)                     200      slow_response when slowMs > 1000
@@ -58,10 +58,10 @@ const BIG_PNG_CHUNKS = 10;
 const BIG_PNG_GAP_MS = 25;
 
 /** A document of exactly `bytes` bytes (a little more when `bytes` is smaller than the markup). */
-function bigPage(bytes) {
+function bigPage(bytes, canonical) {
   const doc = (pad) => html({
     title: "Big page | Yelling Toad fixture", desc: "A very large fixture page used to test the HTML size cap of the crawler.",
-    h1: "Big page", canonical: null, words: 0, body: `${pad}`,
+    h1: "Big page", canonical, words: 0, body: `${pad}`,
   });
   const frame = Buffer.byteLength(doc(""));
   let pad = "";
@@ -101,7 +101,7 @@ export async function startFixtureSite(options = {}) {
       return undefined;
     }
     if (path === "/big") {
-      bigDoc ??= bigPage(bigBytes);
+      bigDoc ??= bigPage(bigBytes, url + "/big");
       return send(req, res, 200, "text/html; charset=utf-8", bigDoc);
     }
     if (path === "/small.png") return send(req, res, 200, "image/png", PNG_1X1);
@@ -123,11 +123,11 @@ export async function startFixtureSite(options = {}) {
       return tick();
     }
     if (path === "/latin1") {
-      const doc = html({ title: "Café déjà vu", desc: null, h1: "Latin one page", canonical: null }).replace(`<meta charset="utf-8">`, "");
+      const doc = html({ title: "Café déjà vu", desc: null, h1: "Latin one page", canonical: url + "/latin1" }).replace(`<meta charset="utf-8">`, "");
       return send(req, res, 200, "text/html; charset=iso-8859-1", Buffer.from(doc, "latin1"));
     }
     if (path === "/meta-charset") {
-      const doc = html({ title: "Naïve café déjà vu", desc: "A fixture page whose character set is declared only inside a meta tag.", h1: "Meta charset page", canonical: null })
+      const doc = html({ title: "Naïve café déjà vu", desc: "A fixture page whose character set is declared only inside a meta tag.", h1: "Meta charset page", canonical: url + "/meta-charset" })
         .replace(`<meta charset="utf-8">`, `<meta charset="windows-1252">`);
       return send(req, res, 200, "text/html", Buffer.from(doc, "latin1"));
     }
