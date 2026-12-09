@@ -120,7 +120,8 @@ export function usePagedRows(o: PagedRowsOptions): PagedRows {
       const cur = s.current!;
       cur.timer = null;
       cur.lastRun = Date.now();
-      if (!cur.alive || !cur.range) return;
+      if (!cur.alive) return;
+      if (!cur.range) cur.range = { first: 0, last: cur.cache.pageSize - 1 };
       const total = cur.cache.total > 0 ? cur.cache.total : Number.MAX_SAFE_INTEGER;
       const needed = pagesNeeded(cur.range.first, cur.range.last, cur.cache.pageSize, total, 0);
       cur.keep = needed;
@@ -130,6 +131,12 @@ export function usePagedRows(o: PagedRowsOptions): PagedRows {
     if (wait === 0) run();
     else st.timer = setTimeout(run, wait);
   }, [o.epoch, load]);
+
+  // An empty grid shows no rows and so reports no range: ask for the first page of every new query ourselves.
+  useEffect(() => {
+    const st = s.current!;
+    if (!st.range) onRange(0, st.cache.pageSize - 1);
+  }, [o.queryKey, pageSize, onRange]);
 
   useEffect(() => {
     const st = s.current!;
