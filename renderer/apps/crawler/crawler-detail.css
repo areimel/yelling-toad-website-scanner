@@ -1,5 +1,5 @@
 /* The URL detail pane: a small tab strip over one scrolling panel. Tokens only. */
-.crawler-detail { display: flex; flex-direction: column; height: 240px; min-height: 120px; min-width: 0; background: var(--surface); border-top: var(--line-w) solid var(--line); }
+.crawler-detail { display: flex; flex-direction: column; height: 100%; min-height: 0; min-width: 0; background: var(--surface); border-top: var(--line-w) solid var(--line); }
 .crawler-detail .tabs { flex: none; padding: 0 var(--sp-2); }
 .crawler-detail .tabs-label { font-family: var(--font-display); font-weight: var(--fw-medium); }
 .crawler-detail-panel { flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column; }

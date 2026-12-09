@@ -19,8 +19,8 @@ export interface SeverityGroup {
   label: string;
   /** Sum of the counts of this severity's issues. */
   total: number;
-  /** total / the panel's total, 0..1; 0 when there are no issues at all. */
-  share: number;
+  /** Lit segments of this severity's level meter (see litSegments). */
+  lit: number;
   rows: IssueRowModel[];
 }
 
@@ -43,7 +43,7 @@ export function groupIssues(overview: Overview): SeverityGroup[] {
         return { id: def.id, label: def.label, help: def.help, count: i.count, share: top > 0 ? i.count / top : 0, view: def.view };
       });
     const total = rows.reduce((n, r) => n + r.count, 0);
-    return { severity, label, total, share: grand > 0 ? total / grand : 0, rows };
+    return { severity, label, total, lit: litSegments(total, grand), rows };
   });
 }
 
@@ -51,10 +51,14 @@ export function totalIssues(groups: readonly SeverityGroup[]): number {
   return groups.reduce((n, g) => n + g.total, 0);
 }
 
-/** Lit segments of a meter: 0 for an empty share, otherwise at least 1 and at most `segments`. */
-export function litSegments(share: number, segments = METER_SEGMENTS): number {
-  if (!Number.isFinite(share) || share <= 0) return 0;
-  return Math.min(segments, Math.max(1, Math.round(share * segments)));
+/**
+ * Lit segments of a level meter, on a logarithmic scale like a real one: log(1 + count) against log(1 + total), so a
+ * small but serious count still reads as loud. 0 for no issues, at least 1 for any, at most `segments`.
+ */
+export function litSegments(count: number, total: number, segments = METER_SEGMENTS): number {
+  if (!Number.isFinite(count) || !Number.isFinite(total) || count <= 0 || total <= 0) return 0;
+  const lit = Math.round((segments * Math.log1p(count)) / Math.log1p(total));
+  return Math.min(segments, Math.max(1, lit));
 }
 
 /** The row ids in panel order (the order of the roving focus). */

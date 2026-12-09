@@ -9,9 +9,10 @@ import { SplitPane } from "../../components/common/SplitPane";
 import { Tabs } from "../../components/common/Tabs";
 import { useCommandHandlers, useShell, useTitleInfo } from "../../shell/ShellContext";
 import { errorMessage } from "../../utils/errorMessage";
+import { formatCount } from "../../utils/format";
 import { originOf } from "./cellFormat";
 import {
-  actionsFor, exportQuery, initialQuery, isLive, queryReducer, summarise, titleCount, type CrawlActionId, type CrawlSummary,
+  actionsFor, exportQuery, initialQuery, isLive, queryReducer, reconcileSelection, summarise, titleCount, type CrawlActionId, type CrawlSummary,
 } from "./crawlerModel";
 import { DetailPane } from "./DetailPane";
 import { GridToolbar } from "./GridToolbar";
@@ -86,13 +87,16 @@ export default function CrawlerApp() {
   );
 }
 
-const DETAIL_H = 240;
+/** About a third of the window, so a small window keeps rows in the table. */
+const initialDetailH = (): number => Math.min(300, Math.max(160, Math.round(window.innerHeight * 0.34)));
+/** With nothing selected the detail pane is a one-line prompt, so the table keeps the room. */
+const DETAIL_EMPTY_H = 52;
 const ISSUES_W = 300;
 
 function Workspace({ crawlId, summary, epoch }: { crawlId: string; summary: CrawlSummary; epoch: number }) {
   const { navigate, toast, confirm, hint } = useShell();
   const [query, dispatch] = useReducer(queryReducer, undefined, initialQuery);
-  const [detailH, setDetailH] = useState(DETAIL_H);
+  const [detailH, setDetailH] = useState(initialDetailH);
   const [issuesW, setIssuesW] = useState(ISSUES_W);
   const [exporting, setExporting] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -100,11 +104,17 @@ function Workspace({ crawlId, summary, epoch }: { crawlId: string; summary: Craw
   const rows = useResultRows(crawlId, query, epoch);
   const origin = originOf(summary.startUrl);
 
+  // Rows reorder while a crawl is live: the id is the truth, so the highlight follows it (see reconcileSelection).
+  useEffect(() => {
+    const next = reconcileSelection(query.selected, rows.idAt, rows.total);
+    if (next !== query.selected) dispatch({ type: "reconcile", selected: next });
+  });
+
   const doExport = useCallback(async () => {
     setExporting(true);
     try {
       const r = await window.app.invoke("crawl:export-csv", exportQuery(crawlId, query));
-      if (r.saved) toast("success", `Exported ${r.rows.toLocaleString("en-US")} ${r.rows === 1 ? "row" : "rows"}`);
+      if (r.saved) toast("success", `Exported ${formatCount(r.rows)} ${r.rows === 1 ? "row" : "rows"}`);
     } catch (e) {
       toast("error", errorMessage(e));
     } finally {
@@ -171,7 +181,7 @@ function Workspace({ crawlId, summary, epoch }: { crawlId: string; summary: Craw
 
   return (
     <SplitPane
-      className="crawler-split" orientation="column" fixed="end" size={detailH} onSizeChange={setDetailH} min={120}
+      className="crawler-split" orientation="column" fixed="end" size={query.selected ? detailH : DETAIL_EMPTY_H} onSizeChange={query.selected ? setDetailH : undefined} min={query.selected ? 120 : DETAIL_EMPTY_H}
       dividerLabel="Resize detail pane" label="Crawl workspace"
       start={(
         <SplitPane

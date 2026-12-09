@@ -32,7 +32,9 @@
 .crawler-table { display: flex; flex-direction: column; height: 100%; min-height: 0; min-width: 0; }
 .crawler-tabs { flex: none; border-bottom: var(--line-w) solid var(--line); }
 .crawler-gridbar { flex: none; min-height: 40px; padding: var(--sp-1) var(--sp-3); }
-.crawler-search { flex: 1 1 200px; max-width: 320px; }
+.crawler-gridbar { flex-wrap: nowrap; }
+.crawler-gridbar .toolbar-end { flex: none; }
+.crawler-search { flex: 1 1 140px; min-width: 100px; max-width: 320px; }
 .crawler-search input { height: 30px; }
 .crawler-filter { flex: none; }
 .crawler-count { font-size: var(--fs-sm); color: var(--text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }

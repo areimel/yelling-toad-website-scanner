@@ -14,7 +14,7 @@ export interface UrlDetailState {
 interface Held extends UrlDetailState { key: string }
 
 /** How often a changed epoch may refetch the open URL. */
-export const REFETCH_MS = 1000;
+const REFETCH_MS = 1000;
 
 const IDLE: UrlDetailState = { detail: null, status: "idle", error: null };
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));

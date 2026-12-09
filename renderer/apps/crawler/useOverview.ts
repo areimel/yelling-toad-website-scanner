@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { CrawlStatus, Overview } from "../../../shared/crawl/types";
 import { createThrottle, type Throttle } from "../../../shared/throttle";
 
-export const OVERVIEW_INTERVAL_MS = 1000;
+const OVERVIEW_INTERVAL_MS = 1000;
 
 /**
  * Counts for the tabs, the filter list and the Issues panel. Refetches when `epoch` rises, at most once a second,

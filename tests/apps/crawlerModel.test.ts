@@ -3,7 +3,7 @@ import type { Crawl } from "../../shared/collections/crawls";
 import type { CrawlProgress, Overview } from "../../shared/crawl/types";
 import { isFilterOfView, isColumnOfView, viewById, VIEW_IDS } from "../../shared/crawl/views";
 import {
-  actionsFor, countSummary, exportQuery, filterOptions, initialQuery, pickIssue, queryKey, queryReducer, rowsQuery, statsFor,
+  actionsFor, countSummary, exportQuery, filterOptions, initialQuery, pickIssue, queryKey, queryReducer, reconcileSelection, rowsQuery, statsFor,
   summarise, titleCount, viewState,
 } from "../../renderer/apps/crawler/crawlerModel";
 
@@ -138,5 +138,36 @@ describe("filters and counts", () => {
     expect(countSummary(5, null)).toBe("5");
     expect(titleCount(1)).toBe("1 URL");
     expect(titleCount(5310)).toBe("5,310 URLs");
+  });
+});
+
+describe("reconcileSelection", () => {
+  // Row ids by index: a live crawl reorders them between loads.
+  const ids = (list: (number | undefined)[]) => (i: number) => list[i];
+  it("keeps the same object while the id is still at its index", () => {
+    const sel = { index: 1, id: 20 };
+    expect(reconcileSelection(sel, ids([10, 20, 30]), 3)).toBe(sel);
+    expect(reconcileSelection(null, ids([10]), 1)).toBeNull();
+  });
+  it("moves the highlight to where the id went", () => {
+    expect(reconcileSelection({ index: 1, id: 20 }, ids([20, 10, 30]), 3)).toEqual({ index: 0, id: 20 });
+  });
+  it("drops the highlight but keeps the id when the row is gone", () => {
+    expect(reconcileSelection({ index: 1, id: 20 }, ids([10, 11, 30]), 3)).toEqual({ index: null, id: 20 });
+  });
+  it("brings the highlight back when a dropped row reappears", () => {
+    expect(reconcileSelection({ index: null, id: 20 }, ids([10, 20]), 2)).toEqual({ index: 1, id: 20 });
+    const gone = { index: null, id: 20 };
+    expect(reconcileSelection(gone, ids([10, 11]), 2)).toBe(gone);
+  });
+  it("does not judge a row that is not loaded yet", () => {
+    const sel = { index: 150, id: 20 };
+    expect(reconcileSelection(sel, ids([10, 11]), 400)).toBe(sel);
+    const loadedLater = { index: 1, id: 20 };
+    expect(reconcileSelection(loadedLater, ids([10, undefined]), 2)).toBe(loadedLater);
+  });
+  it("is applied by the reducer", () => {
+    const s = queryReducer(initialQuery(), { type: "select", index: 3, id: 9 });
+    expect(queryReducer(s, { type: "reconcile", selected: { index: null, id: 9 } }).selected).toEqual({ index: null, id: 9 });
   });
 });

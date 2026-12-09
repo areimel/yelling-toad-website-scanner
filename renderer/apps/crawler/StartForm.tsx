@@ -13,6 +13,8 @@ const MODES: SegmentOption<CrawlMode>[] = [
 interface Props {
   initialUrl: string;
   initialMode: CrawlMode;
+  /** A finished crawl is on screen and prefilled the form: starting is a new crawl, so the button stays quiet. */
+  fromCrawl?: boolean;
   /** Another crawl is running: only one can run at a time. */
   blocked: boolean;
   /** Tooltip for the button, with its shortcut. */
@@ -23,7 +25,7 @@ interface Props {
 }
 
 /** The address field, the Raw or Rendered switch and the Start button. The address is checked here before main sees it. */
-export function StartForm({ initialUrl, initialMode, blocked, hint, inputRef, onStart }: Props) {
+export function StartForm({ initialUrl, initialMode, fromCrawl = false, blocked, hint, inputRef, onStart }: Props) {
   const [url, setUrl] = useState(initialUrl);
   const [mode, setMode] = useState<CrawlMode>(initialMode);
   const [error, setError] = useState<string | undefined>();
@@ -46,7 +48,8 @@ export function StartForm({ initialUrl, initialMode, blocked, hint, inputRef, on
         error={error} ref={inputRef} maxLength={2048}
       />
       <Segmented options={MODES} value={mode} label="How pages are fetched" onChange={setMode} />
-      <Button type="submit" icon="play" disabled={starting || blocked} title={blocked ? "Another crawl is running. Pause or stop it first." : hint}>
+      <Button type="submit" icon="play" variant={fromCrawl ? "quiet" : "primary"} disabled={starting || blocked}
+        title={blocked ? "Another crawl is running. Pause or stop it first." : fromCrawl ? `A new crawl of this address; the saved crawl stays as it is. ${hint}` : hint}>
         Start crawl
       </Button>
     </form>

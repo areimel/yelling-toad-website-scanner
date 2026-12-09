@@ -44,7 +44,7 @@ export function useCrawlProgress(crawlId: string | null): CrawlProgressState {
 }
 
 /** How long a missing record may be missing before the screen says so: a new crawl's record arrives just after start. */
-export const MISSING_GRACE_MS = 800;
+const MISSING_GRACE_MS = 800;
 
 export interface CrawlRecordState {
   record: Crawl | null;

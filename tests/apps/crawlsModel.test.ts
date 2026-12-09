@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   canDelete, canResume, countLabel, crawlDuration, durationLabel, filterCrawls, sortCrawls, startedLabel,
-  statusLabel, statusTone, validName,
+  validName,
 } from "../../renderer/apps/crawls/crawlsModel";
 import { CRAWL_STATUSES } from "../../shared/crawl/status";
 
@@ -17,17 +17,6 @@ describe("crawls model", () => {
     expect(filterCrawls(list, "shop").map((c) => c.name)).toEqual(["Shop", "Blog"]);
     expect(filterCrawls(list, "  ")).toHaveLength(3);
     expect(filterCrawls(list, "zzz")).toEqual([]);
-  });
-
-  it("labels and tones every status", () => {
-    for (const s of CRAWL_STATUSES) expect(statusLabel(s)).toMatch(/^[A-Z][a-z]+$/);
-    expect(statusTone("running")).toBe("accent");
-    expect(statusTone("analysing")).toBe("accent");
-    expect(statusTone("done")).toBe("success");
-    expect(statusTone("failed")).toBe("danger");
-    expect(statusTone("paused")).toBe("muted");
-    expect(statusTone("interrupted")).toBe("muted");
-    expect(statusTone("stopped")).toBe("muted");
   });
 
   it("resumes paused and interrupted, and refuses to delete a live crawl", () => {

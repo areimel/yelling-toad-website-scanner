@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clamp, formatBytes, formatTime } from "../renderer/utils/format";
+import { clamp, formatBytes, formatCount, formatTime } from "../renderer/utils/format";
 import { snapToStep, stepDecimals } from "../renderer/utils/step";
 
 describe("formatTime", () => {
@@ -54,5 +54,13 @@ describe("snapToStep", () => {
   it("counts decimals of a step", () => {
     expect(stepDecimals(1)).toBe(0);
     expect(stepDecimals(0.005)).toBe(3);
+  });
+});
+
+describe("formatCount", () => {
+  it("groups thousands and rounds", () => {
+    expect(formatCount(0)).toBe("0");
+    expect(formatCount(1204)).toBe("1,204");
+    expect(formatCount(1234567.4)).toBe("1,234,567");
   });
 });

@@ -1,16 +1,14 @@
 // Pure model of the URL detail pane: the tabs, the wording of every fact, the summary sections, the links grid.
 // Strings come from crawled pages: they are only ever rendered as React text.
 import { ISSUE_BY_ID } from "../../../shared/crawl/issues";
-import type { FetchErrorKind, IndexReason, LinkTypeName } from "../../../shared/crawl/facts";
+import { EMPTY, FETCH_ERROR_TEXT, INDEX_REASON_TEXT, LINK_TYPE_TEXT, yesNo } from "../../../shared/crawl/labels";
 import type { Cell, LinkKind, LinkRow, Severity, UrlDetail } from "../../../shared/crawl/types";
 import type { GridColumn } from "../../components/common/DataGrid";
-import { formatBytes } from "../../utils/format";
-
-export const EMPTY = "–";
+import { formatBytes, formatCount } from "../../utils/format";
 
 // ---- Tabs ------------------------------------------------------------------------------------------------------
 
-export const DETAIL_TABS = ["details", "inlinks", "outlinks", "images", "headers"] as const;
+const DETAIL_TABS = ["details", "inlinks", "outlinks", "images", "headers"] as const;
 export type DetailTab = (typeof DETAIL_TABS)[number];
 
 /** The tab strip; the link tabs carry the counts of the loaded detail (nothing until it has loaded). */
@@ -26,39 +24,12 @@ export function detailTabs(detail: Pick<UrlDetail, "inlinks" | "outlinks"> | nul
 
 // ---- Wording ---------------------------------------------------------------------------------------------------
 
-export const INDEX_REASON_TEXT: Record<IndexReason, string> = {
-  ok: "Nothing stops search engines indexing it",
-  noindex: "A noindex directive tells search engines to skip it",
-  canonicalised: "Its canonical address points to a different page",
-  blocked_robots: "robots.txt blocks the crawler from it",
-  redirect: "It redirects to another address",
-  client_error: "It returns a client error (4xx)",
-  server_error: "It returns a server error (5xx)",
-  no_response: "The server gave no response",
-  non_html: "It is not an HTML page",
-};
-
-export const FETCH_ERROR_TEXT: Record<FetchErrorKind, string> = {
-  dns: "Address not found",
-  refused: "Connection refused",
-  tls: "Certificate or TLS error",
-  timeout: "Timed out",
-  "too-large": "Page too large",
-  other: "Request failed",
-};
-
-export const LINK_TYPE_TEXT: Record<LinkTypeName, string> = {
-  a: "Link", img: "Image", canonical: "Canonical", css: "Stylesheet", js: "Script", iframe: "Frame", redirect: "Redirect", refresh: "Refresh",
-};
-
-export const orDash = (v: string | number | null | undefined): string => (v === null || v === undefined || v === "" ? EMPTY : String(v));
-
-export const yesNo = (v: boolean | null): string => (v === null ? EMPTY : v ? "Yes" : "No");
+const orDash = (v: string | number | null | undefined): string => (v === null || v === undefined || v === "" ? EMPTY : String(v));
 
 /** "Some title (14 characters)"; the dash when there is no text. */
 export function withLength(text: string | null, len: number | null): string {
   if (!text) return EMPTY;
-  return len === null ? text : `${text} (${len.toLocaleString()} characters)`;
+  return len === null ? text : `${text} (${formatCount(len)} characters)`;
 }
 
 /** "Heading text" with " (3 on the page)" when there is more than one; the dash when absent. */
@@ -74,29 +45,15 @@ export function statusText(d: Pick<UrlDetail, "status" | "statusText" | "error" 
   return d.state === 3 ? "Not requested" : EMPTY;
 }
 
-export const sizeText = (n: number | null): string => (n === null ? EMPTY : formatBytes(n));
-export const msText = (n: number | null): string => (n === null ? EMPTY : `${n.toLocaleString()} ms`);
+const sizeText = (n: number | null): string => (n === null ? EMPTY : formatBytes(n));
+const msText = (n: number | null): string => (n === null ? EMPTY : `${formatCount(n)} ms`);
 
 export const indexableText = (d: Pick<UrlDetail, "indexable" | "indexReason">): string => {
   if (d.indexable === null && d.indexReason === null) return EMPTY;
   const reason = d.indexReason ? INDEX_REASON_TEXT[d.indexReason] ?? d.indexReason : null;
-  const head = d.indexable === null ? null : d.indexable ? "Yes" : "No";
+  const head = d.indexable === null ? null : yesNo(d.indexable);
   return [head, reason].filter(Boolean).join(": ");
 };
-
-// ---- Status tone (a copy of the main grid's rule: merge with cellFormat.ts) ------------------------------------
-
-export type StatusToneName = "ok" | "redirect" | "error" | "none";
-
-/** 2xx plain, 3xx accent, 4xx/5xx danger; no response at all is an error; no status yet is plain. */
-export function statusTone(status: Cell): StatusToneName {
-  if (typeof status !== "number") return "none";
-  if (status === 0) return "error";
-  if (status >= 400) return "error";
-  if (status >= 300) return "redirect";
-  if (status >= 200) return "ok";
-  return "none";
-}
 
 /** Status as the links grid shows it. */
 export const statusCell = (status: Cell): string => (typeof status === "number" && status > 0 ? String(status) : EMPTY);
@@ -133,7 +90,7 @@ export function summarySections(d: UrlDetail): SummarySection[] {
         { label: "Meta description", value: withCount(withLength(d.metaDesc, d.descLen), d.descCount) },
         { label: "H1", value: withCount(d.h1, d.h1Count) },
         { label: "H2", value: withCount(d.h2, d.h2Count) },
-        { label: "Word count", value: d.wordCount === null ? EMPTY : d.wordCount.toLocaleString() },
+        { label: "Word count", value: d.wordCount === null ? EMPTY : formatCount(d.wordCount) },
         { label: "Language", value: orDash(d.lang) },
       ],
     },
@@ -184,7 +141,7 @@ export function linkText(r: Pick<LinkRow, "type" | "anchor" | "alt">): string | 
   return r.anchor === "" ? null : r.anchor;
 }
 
-export const followText = (nofollow: boolean): string => (nofollow ? "No" : "Yes");
+const followText = (nofollow: boolean): string => yesNo(!nofollow);
 
 /** One grid row: cells in `linkColumns` order. */
 export function linkCells(r: LinkRow): Cell[] {

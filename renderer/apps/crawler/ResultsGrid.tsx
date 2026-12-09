@@ -40,7 +40,7 @@ export function ResultsGrid({ rows, view, sort, dir, selectedIndex, origin, empt
   const gridSort = useMemo(() => ({ column: sort, dir }), [sort, dir]);
   const renderCell = useCallback((columnId: string, value: Parameters<typeof formatCell>[1]) => {
     if (!isColumnId(columnId)) return null;
-    const f = formatCell(COLUMNS[columnId].type, value, origin);
+    const f = formatCell(COLUMNS[columnId].type, value, origin, columnId);
     return <span className={cx("crawler-cell", f.tone && `is-${f.tone}`)}>{f.text}</span>;
   }, [origin]);
   const sortBy = useCallback((column: string) => { if (isColumnOfView(view, column)) onSort(column); }, [view, onSort]);

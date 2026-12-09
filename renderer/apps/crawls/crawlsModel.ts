@@ -1,23 +1,8 @@
 import type { Crawl } from "../../../shared/collections/crawls";
 import { RESUMABLE, type CrawlStatus } from "../../../shared/crawl/status";
-import type { StatusTone } from "../../components/common/StatusDot";
 
 /** The list shows a search field only once it is long enough to need one. */
 export const SEARCH_FROM = 9;
-
-const LABELS: Record<CrawlStatus, string> = {
-  running: "Running", analysing: "Analysing", paused: "Paused", done: "Done",
-  stopped: "Stopped", failed: "Failed", interrupted: "Interrupted",
-};
-
-export const statusLabel = (s: CrawlStatus): string => LABELS[s];
-
-export function statusTone(s: CrawlStatus): StatusTone {
-  if (s === "running" || s === "analysing") return "accent";
-  if (s === "done") return "success";
-  if (s === "failed") return "danger";
-  return "muted";
-}
 
 export const canResume = (s: CrawlStatus): boolean => RESUMABLE.includes(s);
 /** The engine refuses to delete the crawl it is working on. */

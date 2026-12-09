@@ -26,10 +26,11 @@ describe("groupIssues", () => {
     expect(groups[0].rows.map((r) => r.id)).toEqual(["title_missing", "status_4xx"]);
     expect(groups[2].rows.map((r) => r.id)).toEqual(["title_long", "title_short"]);
   });
-  it("totals and shares add up", () => {
+  it("totals add up and every non-empty severity lights its meter", () => {
     expect(groups.map((g) => g.total)).toEqual([17, 8, 60]);
     expect(totalIssues(groups)).toBe(85);
-    expect(groups.reduce((n, g) => n + g.share, 0)).toBeCloseTo(1);
+    expect(groups.map((g) => g.lit)).toEqual([litSegments(17, 85), litSegments(8, 85), litSegments(60, 85)]);
+    expect(groups.every((g) => g.lit > 0)).toBe(true);
   });
   it("scales row shares to the largest count and carries view and help", () => {
     expect(groups[2].rows[0].share).toBe(1);
@@ -40,7 +41,7 @@ describe("groupIssues", () => {
   it("ignores unknown ids and non-positive counts", () => {
     const g = groupIssues(overview([{ id: "nope", count: 9 }, { id: "status_5xx", count: 0 }, { id: "status_4xx", count: -2 }]));
     expect(totalIssues(g)).toBe(0);
-    expect(g.every((x) => x.rows.length === 0 && x.share === 0)).toBe(true);
+    expect(g.every((x) => x.rows.length === 0 && x.lit === 0)).toBe(true);
   });
   it("handles an empty overview", () => {
     expect(groupIssues(overview([])).map((g) => g.total)).toEqual([0, 0, 0]);
@@ -48,16 +49,26 @@ describe("groupIssues", () => {
 });
 
 describe("litSegments", () => {
-  it("is 0 only for an empty share and at least 1 otherwise", () => {
-    expect(litSegments(0)).toBe(0);
-    expect(litSegments(-1)).toBe(0);
-    expect(litSegments(Number.NaN)).toBe(0);
-    expect(litSegments(0.001)).toBe(1);
+  it("is 0 only for no issues and at least 1 otherwise", () => {
+    expect(litSegments(0, 10)).toBe(0);
+    expect(litSegments(-1, 10)).toBe(0);
+    expect(litSegments(Number.NaN, 10)).toBe(0);
+    expect(litSegments(3, 0)).toBe(0);
+    expect(litSegments(1, 1_000_000)).toBeGreaterThanOrEqual(1);
   });
-  it("caps at the segment count", () => {
-    expect(litSegments(1)).toBe(METER_SEGMENTS);
-    expect(litSegments(5)).toBe(METER_SEGMENTS);
-    expect(litSegments(0.5)).toBe(METER_SEGMENTS / 2);
+  it("lights every segment when the severity is all the issues", () => {
+    expect(litSegments(41, 41)).toBe(METER_SEGMENTS);
+    expect(litSegments(9, 5)).toBe(METER_SEGMENTS);
+  });
+  it("is logarithmic: a few serious issues among many still read as loud", () => {
+    // 6 of 41 would light 3 segments on a linear scale.
+    expect(litSegments(6, 41)).toBe(Math.round((METER_SEGMENTS * Math.log(7)) / Math.log(42)));
+    expect(litSegments(6, 41)).toBeGreaterThanOrEqual(10);
+    expect(litSegments(6, 41)).toBeLessThan(litSegments(41, 41));
+  });
+  it("never lights fewer segments for a bigger count", () => {
+    let last = 0;
+    for (let n = 0; n <= 200; n++) { const l = litSegments(n, 200); expect(l).toBeGreaterThanOrEqual(last); last = l; }
   });
 });
 

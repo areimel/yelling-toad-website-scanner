@@ -4,8 +4,9 @@ import { Spinner } from "../../components/common/Spinner";
 import type { Overview } from "../../../shared/crawl/types";
 import type { FilterId, ViewId } from "../../../shared/crawl/views";
 import { cx } from "../../utils/cx";
+import { formatCount } from "../../utils/format";
 import {
-  METER_SEGMENTS, groupIssues, isSelectedIssue, litSegments, looksUnfinished, moveFocus, pickTarget, rowOrder, selectedHelp, totalIssues,
+  METER_SEGMENTS, groupIssues, isSelectedIssue, looksUnfinished, moveFocus, pickTarget, rowOrder, selectedHelp, totalIssues,
   type SeverityGroup,
 } from "./issuesModel";
 import "./crawler-issues.css";
@@ -23,8 +24,7 @@ export interface IssuesPanelProps {
 const SEGMENTS = Array.from({ length: METER_SEGMENTS }, (_, i) => i);
 
 /** A stepped level meter: lit segments from the left, the rest unlit. Decorative; the count is in the text. */
-function Meter({ share }: { share: number }) {
-  const lit = litSegments(share);
+function Meter({ lit }: { lit: number }) {
   return (
     <span className="crawler-issues-meter" aria-hidden="true">
       {SEGMENTS.map((i) => <span key={i} className={cx("crawler-issues-seg", i < lit && "is-lit")} />)}
@@ -62,7 +62,7 @@ export function IssuesPanel({ overview, view, filter, onPick }: IssuesPanelProps
     <aside className="crawler-issues" aria-label="Issues">
       <header className="crawler-issues-head">
         <h2 className="crawler-issues-title">Issues</h2>
-        <span className="crawler-issues-total">{total.toLocaleString()}</span>
+        <span className="crawler-issues-total">{formatCount(total)}</span>
       </header>
       <div className="crawler-issues-body" ref={body} onKeyDown={onKeyDown}>
         {total === 0 ? (
@@ -92,9 +92,9 @@ function Section({ group, view, filter, tabStop, onPick }: SectionProps) {
     <section className={cx("crawler-issues-section", `is-${group.severity}`)} aria-label={group.label}>
       <div className="crawler-issues-sechead">
         <h3 className="crawler-issues-secname">{group.label}</h3>
-        <span className="crawler-issues-seccount">{group.total.toLocaleString()}</span>
+        <span className="crawler-issues-seccount">{formatCount(group.total)}</span>
       </div>
-      <Meter share={group.share} />
+      <Meter lit={group.lit} />
       {group.rows.length > 0 && (
         <ul className="crawler-issues-rows">
           {group.rows.map((r) => {
@@ -104,7 +104,7 @@ function Section({ group, view, filter, tabStop, onPick }: SectionProps) {
                 <button type="button" data-issue={r.id} className={cx("crawler-issues-row", on && "is-selected")} aria-pressed={on}
                   tabIndex={r.id === tabStop ? 0 : -1} title={r.help} onClick={() => onPick(r)}>
                   <span className="crawler-issues-label">{r.label}</span>
-                  <span className="crawler-issues-count">{r.count.toLocaleString()}</span>
+                  <span className="crawler-issues-count">{formatCount(r.count)}</span>
                   <span className="crawler-issues-track" aria-hidden="true">
                     <span className="crawler-issues-fill" style={{ width: `${Math.max(r.share * 100, 1)}%` }} />
                   </span>

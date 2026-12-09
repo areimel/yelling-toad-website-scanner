@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { INDEX_REASONS } from "../../shared/crawl/facts";
 import type { LinkRow, UrlDetail } from "../../shared/crawl/types";
+import { EMPTY, INDEX_REASON_TEXT } from "../../shared/crawl/labels";
 import {
-  EMPTY, INDEX_REASON_TEXT, LINKS_QUERY, chainRows, detailTabs, headerRows, indexableText, issueBadges, linkCells, linkColumns, linkText,
-  statusCell, statusText, statusTone, summarySections, withCount, withLength,
+  LINKS_QUERY, chainRows, detailTabs, headerRows, indexableText, issueBadges, linkCells, linkColumns, linkText,
+  statusCell, statusText, summarySections, withCount, withLength,
 } from "../../renderer/apps/crawler/detailModel";
 
 function detail(over: Partial<UrlDetail> = {}): UrlDetail {
@@ -48,16 +49,7 @@ describe("wording", () => {
   });
 });
 
-describe("statusTone", () => {
-  it("maps ranges", () => {
-    expect(statusTone(200)).toBe("ok");
-    expect(statusTone(301)).toBe("redirect");
-    expect(statusTone(404)).toBe("error");
-    expect(statusTone(503)).toBe("error");
-    expect(statusTone(0)).toBe("error");
-    expect(statusTone(null)).toBe("none");
-    expect(statusTone("x")).toBe("none");
-  });
+describe("statusCell", () => {
   it("shows a dash for no status", () => {
     expect(statusCell(null)).toBe(EMPTY);
     expect(statusCell(0)).toBe(EMPTY);

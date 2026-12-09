@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { NO_VALUE, formatCell, formatClock, originOf, shortUrl, statusTone } from "../../renderer/apps/crawler/cellFormat";
+import { formatCell, formatClock, originOf, shortUrl } from "../../renderer/apps/crawler/cellFormat";
+import { EMPTY as NO_VALUE } from "../../shared/crawl/labels";
 
 const O = "https://example.com";
 
@@ -10,7 +11,8 @@ describe("cell format", () => {
     expect(formatCell("status", 404, O).tone).toBe("error");
     expect(formatCell("status", 503, O).tone).toBe("error");
     expect(formatCell("status", null, O)).toEqual({ text: NO_VALUE });
-    expect(statusTone(0)).toBeUndefined();
+    expect(formatCell("status", 0, O).tone).toBe("error");
+    expect(formatCell("status", 100, O).tone).toBeUndefined();
   });
   it("formats numbers by type", () => {
     expect(formatCell("int", 1204, O).text).toBe("1,204");
@@ -42,6 +44,9 @@ describe("cell format", () => {
     expect(originOf("ftp://x.com")).toBeNull();
   });
   it("prints enum tokens as words and a time as a local clock", () => {
+    expect(formatCell("enum", "blocked_robots", O, "indexReason").text).toBe("Blocked by robots");
+    expect(formatCell("enum", "client_error", O, "indexReason").text).toBe("Client error");
+    expect(formatCell("enum", "js", O, "kind").text).toBe("JavaScript");
     expect(formatCell("enum", "blocked_robots", O).text).toBe("blocked robots");
     expect(formatClock(Date.now())).toMatch(/^\d{2}:\d{2}:\d{2}$/);
     expect(formatCell("time", 0, O).text).toMatch(/^\d{2}:\d{2}:\d{2}$/);

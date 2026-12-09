@@ -8,7 +8,7 @@ import { TextField } from "../../components/common/TextField";
 import { Toolbar } from "../../components/common/Toolbar";
 import { SEARCH_MAX, countSummary, filterOptions } from "./crawlerModel";
 
-export const SEARCH_DEBOUNCE_MS = 250;
+const SEARCH_DEBOUNCE_MS = 250;
 
 interface Props {
   view: ViewId;

@@ -1,6 +1,7 @@
 import { Badge } from "../../components/common/Badge";
 import { IconButton } from "../../components/common/IconButton";
 import { KeyValue, KeyValueList } from "../../components/common/KeyValue";
+import { errorMessage } from "../../utils/errorMessage";
 import { useShell } from "../../shell/ShellContext";
 import type { UrlDetail } from "../../../shared/crawl/types";
 import { chainRows, issueBadges, summarySections } from "./detailModel";
@@ -14,12 +15,12 @@ export function DetailSummary({ crawlId, detail }: Props) {
   const chain = chainRows(detail.redirectChain);
 
   const open = () => {
-    window.app.invoke("crawl:open-url", crawlId, detail.id).catch((e: unknown) => shell.toast("error", e instanceof Error ? e.message : "Could not open the address"));
+    window.app.invoke("crawl:open-url", crawlId, detail.id).catch((e: unknown) => shell.toast("error", errorMessage(e)));
   };
   const copy = () => {
     window.app.invoke("crawl:copy-url", crawlId, detail.id).then(
       () => shell.toast("success", "Address copied"),
-      (e: unknown) => shell.toast("error", e instanceof Error ? e.message : "Could not copy the address"),
+      (e: unknown) => shell.toast("error", errorMessage(e)),
     );
   };
 

@@ -22,7 +22,7 @@ export const entry = {
   family: "patterns",
   source: "renderer/apps/crawler/IssuesPanel.tsx",
   exports: ["IssuesPanel"],
-  purpose: "The crawler's signature panel: three stepped level meters (errors, warnings, notices) sized by their share of all issues, with every issue under its severity as a button that filters the table.",
+  purpose: "The crawler's signature panel: three stepped level meters (errors, warnings, notices) lit on a logarithmic scale of their share of all issues, with every issue under its severity as a button that filters the table.",
   useFor: [
     "Showing a crawl's problems by loudness, and filtering the results table to one of them.",
   ],
@@ -45,7 +45,7 @@ export const entry = {
     { label: "Loading", width: 300, render: () => frame(<IssuesPanel overview={null} view="internal" filter="all" onPick={() => {}} />) },
   ],
   notes: [
-    "Meters light up to 20 segments by the severity's share of all issue rows; any non-empty severity lights at least one.",
+    "Meters light up to 20 segments on a log scale (log of the severity's count over log of all issues), like a real level meter, so a small but serious count is never silent. Any non-empty severity lights at least one.",
     "Rows are one tab stop; Up, Down, Home and End move between them. Clicking the selected row clears the filter.",
   ],
 } satisfies CatalogueEntry;

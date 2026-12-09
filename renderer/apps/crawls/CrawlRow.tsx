@@ -1,7 +1,9 @@
 import type { Crawl } from "../../../shared/collections/crawls";
+import { crawlStatusLabel, crawlStatusTone } from "../../../shared/crawl/labels";
 import { Button } from "../../components/common/Button";
 import { StatusDot } from "../../components/common/StatusDot";
-import { canDelete, canResume, crawlDuration, durationLabel, startedLabel, statusLabel, statusTone } from "./crawlsModel";
+import { formatCount } from "../../utils/format";
+import { canDelete, canResume, crawlDuration, durationLabel, startedLabel } from "./crawlsModel";
 
 interface Props {
   crawl: Crawl; now: number;
@@ -13,13 +15,13 @@ export function CrawlRow({ crawl: c, now, onOpen, onResume, onRename, onDelete }
   const deletable = canDelete(c.status);
   return (
     <li className="crawls-row">
-      <StatusDot tone={statusTone(c.status)} className="crawls-status">{statusLabel(c.status)}</StatusDot>
+      <StatusDot tone={crawlStatusTone(c.status)} className="crawls-status">{crawlStatusLabel(c.status)}</StatusDot>
       <span className="crawls-main">
         <button type="button" className="crawls-name" onClick={onOpen}>{c.name}</button>
         <span className="crawls-url" title={c.startUrl}>{c.startUrl}</span>
       </span>
-      <span className="crawls-fig">{c.urlCount.toLocaleString()}</span>
-      <span className="crawls-fig">{c.issueCount.toLocaleString()}</span>
+      <span className="crawls-fig">{formatCount(c.urlCount)}</span>
+      <span className="crawls-fig">{formatCount(c.issueCount)}</span>
       <span className="crawls-mode">{c.mode === "raw" ? "Raw" : "Rendered"}</span>
       <span className="crawls-when">{startedLabel(c.startedAt, now)}</span>
       <span className="crawls-took">{durationLabel(crawlDuration(c))}</span>

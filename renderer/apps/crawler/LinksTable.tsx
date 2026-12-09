@@ -2,8 +2,9 @@ import { useCallback } from "react";
 import { DataGrid } from "../../components/common/DataGrid";
 import { usePagedRows } from "../../hooks/usePagedRows";
 import type { Cell } from "../../../shared/crawl/types";
+import { EMPTY, httpTone } from "../../../shared/crawl/labels";
 import { cx } from "../../utils/cx";
-import { LINKS_EMPTY, LINKS_QUERY, linkCells, linkColumns, statusCell, statusTone, type LinksUse } from "./detailModel";
+import { LINKS_EMPTY, LINKS_QUERY, linkCells, linkColumns, statusCell, type LinksUse } from "./detailModel";
 
 interface Props { crawlId: string; urlId: number; epoch: number; use: LinksUse }
 
@@ -20,8 +21,8 @@ export function LinksTable({ crawlId, urlId, epoch, use }: Props) {
   const rows = usePagedRows({ queryKey: `${crawlId}:${urlId}:${dir}:${kind}`, epoch, fetchPage });
 
   const renderCell = (column: string, value: Cell) => {
-    if (column === "status") return <span className={cx("crawler-detail-status", `is-${statusTone(value)}`)}>{statusCell(value)}</span>;
-    if (value === null || value === "") return "–";
+    if (column === "status") return <span className={cx("crawler-detail-status", `is-${httpTone(value)}`)}>{statusCell(value)}</span>;
+    if (value === null || value === "") return EMPTY;
     return String(value);
   };
 

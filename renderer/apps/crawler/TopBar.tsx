@@ -1,9 +1,10 @@
 import type { Ref } from "react";
+import { crawlStatusLabel, crawlStatusTone } from "../../../shared/crawl/labels";
 import type { CrawlMode } from "../../../shared/crawl/types";
 import { Button } from "../../components/common/Button";
 import { StatusDot } from "../../components/common/StatusDot";
 import {
-  ACTION_LABEL, statsFor, statusLabel, statusTone, type ActionPlan, type CrawlActionId, type CrawlSummary,
+  ACTION_LABEL, statsFor, type ActionPlan, type CrawlActionId, type CrawlSummary,
 } from "./crawlerModel";
 import { StartForm } from "./StartForm";
 
@@ -31,7 +32,7 @@ export function TopBar({ summary, plan, blocked, hint, urlRef, onStart, onAction
     <header className="crawler-topbar">
       {plan.form ? (
         <StartForm
-          key={summary?.id ?? "new"} initialUrl={summary?.startUrl ?? ""} initialMode={summary?.mode ?? "raw"}
+          key={summary?.id ?? "new"} initialUrl={summary?.startUrl ?? ""} initialMode={summary?.mode ?? "raw"} fromCrawl={summary !== null}
           blocked={blocked} hint={hint("crawler.start")} inputRef={urlRef} onStart={onStart}
         />
       ) : (
@@ -50,7 +51,7 @@ export function TopBar({ summary, plan, blocked, hint, urlRef, onStart, onAction
       )}
       {summary && (
         <div className="crawler-progress" role="group" aria-label="Crawl progress">
-          <StatusDot tone={statusTone(summary.status)}>{statusLabel(summary.status)}</StatusDot>
+          <StatusDot tone={crawlStatusTone(summary.status)}>{crawlStatusLabel(summary.status)}</StatusDot>
           <dl className="crawler-stats">
             {statsFor(summary).map((s) => (
               <div key={s.key} className={s.tone ? `crawler-stat tone-${s.tone}` : "crawler-stat"}>

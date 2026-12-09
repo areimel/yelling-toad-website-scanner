@@ -3,19 +3,24 @@ import type { ColumnId } from "../../../shared/crawl/columns";
 import type { Crawl } from "../../../shared/collections/crawls";
 import type { CrawlCounters, CrawlProgress, CrawlStatus, ExportQuery, Overview, RowsQuery, SortDir } from "../../../shared/crawl/types";
 import { filterKey, filtersOfView, filterLabel, viewById, type FilterId, type ViewId } from "../../../shared/crawl/views";
-import type { StatusTone } from "../../components/common/StatusDot";
-import { formatTime } from "../../utils/format";
+import { formatCount, formatTime } from "../../utils/format";
 
 // ---- The table query ---------------------------------------------------------------------------------------------
 
-/** Where the table is looking. `selected` keeps the row index (for the highlight) and the url id (for the detail pane). */
+/**
+ * The selected row: the url id is the truth (it drives the detail pane); the index is only where the highlight sits,
+ * and is null when the row is no longer among the loaded rows.
+ */
+export interface Selection { index: number | null; id: number }
+
+/** Where the table is looking. */
 export interface QueryState {
   view: ViewId;
   filter: FilterId;
   search: string;
   sort: ColumnId;
   dir: SortDir;
-  selected: { index: number; id: number } | null;
+  selected: Selection | null;
 }
 
 export type QueryAction =
@@ -25,7 +30,8 @@ export type QueryAction =
   | { type: "sort"; column: ColumnId }
   | { type: "pick"; view: ViewId; filter: FilterId }
   | { type: "select"; index: number; id: number }
-  | { type: "deselect" };
+  | { type: "deselect" }
+  | { type: "reconcile"; selected: Selection | null };
 
 export const SEARCH_MAX = 200;
 
@@ -59,7 +65,25 @@ export function queryReducer(state: QueryState, action: QueryAction): QueryState
     case "pick": return pickIssue(state, action.view, action.filter);
     case "select": return { ...state, selected: { index: action.index, id: action.id } };
     case "deselect": return state.selected ? { ...state, selected: null } : state;
+    case "reconcile": return { ...state, selected: action.selected };
   }
+}
+
+/**
+ * Keeps the highlight on the selected url while rows reorder or arrive. If the row at the stored index is still that
+ * id, nothing changes (same object back). If it is another id, the id is looked for among the loaded rows and the
+ * highlight moves there; if it is not there the highlight is dropped but the selection (and so the detail) stays.
+ * A row that is not loaded yet is not judged.
+ */
+export function reconcileSelection(sel: Selection | null, idAt: (i: number) => number | undefined, total: number): Selection | null {
+  if (!sel) return sel;
+  if (sel.index !== null) {
+    const here = idAt(sel.index);
+    if (here === sel.id || (here === undefined && sel.index < total)) return sel;
+  }
+  for (let i = 0; i < total; i++) if (idAt(i) === sel.id) return i === sel.index ? sel : { index: i, id: sel.id };
+  // Not among the loaded rows: the detail stays, the highlight goes.
+  return sel.index === null ? sel : { index: null, id: sel.id };
 }
 
 /** The query minus the page: what the CSV export takes. */
@@ -82,30 +106,22 @@ export function queryKey(crawlId: string, s: QueryState): string {
 export function filterOptions(view: ViewId, overview: Overview | null): { value: FilterId; label: string }[] {
   return filtersOfView(view).map((f) => {
     const n = overview ? overview.filters[filterKey(view, f)] ?? 0 : null;
-    return { value: f, label: n === null ? filterLabel(f) : `${filterLabel(f)} (${n.toLocaleString("en-US")})` };
+    return { value: f, label: n === null ? filterLabel(f) : `${filterLabel(f)} (${formatCount(n)})` };
   });
 }
 
 /** "1,204 of 5,310" when the table is narrowed, else just "5,310". */
 export function countSummary(shown: number, base: number | null): string {
-  const a = shown.toLocaleString("en-US");
+  const a = formatCount(shown);
   if (base === null || base === shown || shown > base) return a;
-  return `${a} of ${base.toLocaleString("en-US")}`;
+  return `${a} of ${formatCount(base)}`;
 }
 
 /** The title block's count. */
-export const titleCount = (urls: number): string => `${urls.toLocaleString("en-US")} ${urls === 1 ? "URL" : "URLs"}`;
+export const titleCount = (urls: number): string => `${formatCount(urls)} ${urls === 1 ? "URL" : "URLs"}`;
 
 // ---- Status and the top bar --------------------------------------------------------------------------------------
 
-const LABELS: Record<CrawlStatus, string> = {
-  running: "Running", analysing: "Analysing", paused: "Paused", done: "Done", stopped: "Stopped", failed: "Failed", interrupted: "Interrupted",
-};
-const TONES: Record<CrawlStatus, StatusTone> = {
-  running: "accent", analysing: "accent", paused: "muted", done: "success", stopped: "muted", failed: "danger", interrupted: "muted",
-};
-export const statusLabel = (s: CrawlStatus): string => LABELS[s];
-export const statusTone = (s: CrawlStatus): StatusTone => TONES[s];
 export const isLive = (s: CrawlStatus): boolean => s === "running" || s === "analysing";
 
 export type CrawlActionId = "pause" | "resume" | "stop";
@@ -163,16 +179,14 @@ export function summarise(id: string | null, record: Crawl | null, progress: Cra
 
 export interface Stat { key: string; label: string; value: string; tone?: "danger" }
 
-const n0 = (n: number): string => n.toLocaleString("en-US");
-
 /** The progress numbers, in order. Numbers a crawl did not report are left out rather than shown as zero. */
 export function statsFor(s: CrawlSummary): Stat[] {
-  const out: Stat[] = [{ key: "crawled", label: "Crawled", value: n0(s.urls) }];
+  const out: Stat[] = [{ key: "crawled", label: "Crawled", value: formatCount(s.urls) }];
   if (s.counters) {
-    out.push({ key: "queued", label: "Queued", value: n0(s.counters.queued) });
-    out.push({ key: "errors", label: "Errors", value: n0(s.counters.errors), tone: s.counters.errors > 0 ? "danger" : undefined });
+    out.push({ key: "queued", label: "Queued", value: formatCount(s.counters.queued) });
+    out.push({ key: "errors", label: "Errors", value: formatCount(s.counters.errors), tone: s.counters.errors > 0 ? "danger" : undefined });
   }
-  out.push({ key: "issues", label: "Issues", value: n0(s.issues) });
+  out.push({ key: "issues", label: "Issues", value: formatCount(s.issues) });
   if (s.perSecond !== null) out.push({ key: "rate", label: "Per second", value: s.perSecond.toFixed(1) });
   if (s.elapsedMs !== null) out.push({ key: "elapsed", label: "Elapsed", value: formatTime(s.elapsedMs / 1000) });
   return out;

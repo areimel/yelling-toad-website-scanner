@@ -1,11 +1,10 @@
 // How one grid cell is drawn, by column type. Pure: the grid wraps the result in a span.
 import type { ColumnType } from "../../../shared/crawl/columns";
 import type { Cell } from "../../../shared/crawl/types";
-import { formatBytes } from "../../utils/format";
+import { EMPTY, enumLabel, httpTone, yesNo, type HttpTone } from "../../../shared/crawl/labels";
+import { formatBytes, formatCount } from "../../utils/format";
 
-export const NO_VALUE = "–";
-
-export type CellTone = "ok" | "redirect" | "error";
+export type CellTone = Exclude<HttpTone, "none">;
 export interface FormattedCell {
   text: string;
   /** Colour class suffix: only status codes carry one. */
@@ -36,38 +35,29 @@ export function shortUrl(value: string, origin: string | null): string {
   return value;
 }
 
-export function statusTone(code: number): CellTone | undefined {
-  if (code >= 200 && code < 300) return "ok";
-  if (code >= 300 && code < 400) return "redirect";
-  if (code >= 400) return "error";
-  return undefined;
-}
-
 /** A time of day in the local zone. */
 export function formatClock(ms: number): string {
   const d = new Date(ms);
   return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 }
 
-/** `origin`: the crawl's start origin, for shortening internal addresses. */
-export function formatCell(type: ColumnType, value: Cell, origin: string | null): FormattedCell {
-  if (value === null || value === "") return { text: type === "text" || type === "url" ? "" : NO_VALUE };
+/** `origin`: the crawl's start origin, for shortening internal addresses. `columnId` names an enum column's words. */
+export function formatCell(type: ColumnType, value: Cell, origin: string | null, columnId?: string): FormattedCell {
+  if (value === null || value === "") return { text: type === "text" || type === "url" ? "" : EMPTY };
   if (type === "url") {
     const text = shortUrl(String(value), origin);
     return text === value ? { text } : { text, title: String(value) };
   }
-  if (type === "text" || type === "enum") {
-    const text = type === "enum" ? String(value).replaceAll("_", " ") : String(value);
-    return { text };
-  }
+  if (type === "text") return { text: String(value) };
+  if (type === "enum") return { text: enumLabel(columnId, String(value)) };
   const num = typeof value === "number" ? value : Number(value);
   if (!Number.isFinite(num)) return { text: String(value) };
   switch (type) {
-    case "status": return { text: String(num), tone: statusTone(num) };
+    case "status": { const tone = httpTone(num); return { text: String(num), tone: tone === "none" ? undefined : tone }; }
     case "bytes": return { text: formatBytes(num) };
-    case "ms": return { text: `${Math.round(num).toLocaleString("en-US")} ms` };
-    case "bool": return { text: num ? "Yes" : "No" };
+    case "ms": return { text: `${formatCount(num)} ms` };
+    case "bool": return { text: yesNo(num) };
     case "time": return { text: formatClock(num) };
-    default: return { text: Math.round(num).toLocaleString("en-US") };
+    default: return { text: formatCount(num) };
   }
 }
