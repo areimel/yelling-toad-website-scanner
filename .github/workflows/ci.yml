@@ -1,13 +1,23 @@
 name: CI
 
+# The repo is public, so GitHub-hosted minutes are free. Even so: skip changes that touch only docs or the separate
+# website/ project, cancel a pull request's run when a newer push supersedes it (runs on main always finish), and cap
+# each job so a hang cannot run for the default six hours.
 on:
   push:
     branches: [main]
+    paths-ignore: ["docs/**", "website/**", "**/*.md"]
   pull_request:
+    paths-ignore: ["docs/**", "website/**", "**/*.md"]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -21,6 +31,7 @@ jobs:
 
   e2e:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
