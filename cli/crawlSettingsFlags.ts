@@ -68,7 +68,7 @@ export function clampWarnings(flags: Readonly<Record<string, unknown>>, given: R
       out.push(`--user-agent is longer than ${CRAWL_USER_AGENT_MAX} characters; using the first ${CRAWL_USER_AGENT_MAX}`);
     } else if (f.name === "extensions" && typeof v === "string") {
       const n = droppedExtensions(v);
-      if (n > 0) out.push(`--extensions: ${plural(n, "entry", "entries")} ${n === 1 ? "was" : "were"} not valid ${n === 1 ? "an extension" : "extensions"} and ${n === 1 ? "was" : "were"} dropped`);
+      if (n > 0) out.push(`--extensions: ${plural(n, "entry", "entries")} ${n === 1 ? "was not a valid extension and was" : "were not valid extensions and were"} dropped`);
     }
   }
   return out;

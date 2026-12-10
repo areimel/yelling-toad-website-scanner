@@ -114,7 +114,7 @@ Rows 1-1 of 1
 One real line of each, with the host replaced by `example.com`:
 
 ```json
-{"event":"started","crawlId":"3edc30513712a0b0","url":"https://example.com/","mode":"raw","file":"/home/you/.config/Yelling Toad/crawls/3edc30513712a0b0.db","config":{"concurrency":5,"delayMs":0,"respectRobots":true,"userAgent":"Mozilla/5.0 (compatible; YellingToad/1.0; +https://github.com/areimel/yelling-toad-website-scanner)","maxUrls":60,"maxDepth":0,"checkExternal":true,"followNofollow":false,"subdomains":false,"timeoutMs":20000,"renderWaitMs":2000}}
+{"event":"started","crawlId":"3edc30513712a0b0","url":"https://example.com/","mode":"raw","file":"/home/you/.config/Yelling Toad/crawls/3edc30513712a0b0.db","config":{"concurrency":5,"delayMs":0,"respectRobots":true,"userAgent":"Mozilla/5.0 (compatible; YellingToad/1.0; +https://github.com/areimel/yelling-toad-website-scanner)","maxUrls":60,"maxDepth":0,"checkExternal":true,"followNofollow":false,"subdomains":false,"timeoutMs":20000,"renderWaitMs":2000,"fetchTypes":{"pdf":false,"image":false,"css":false,"js":false,"video":false,"font":false,"extensions":[]}}}
 {"event":"status","status":"running"}
 {"event":"log","level":"warn","msg":"Could not read https://example.com/robots.txt after 3 tries; crawling it without robots rules"}
 {"event":"progress","crawlId":"3edc30513712a0b0","status":"running","crawled":41,"queued":1,"discovered":42,"percent":97,"perSecond":0,"etaSeconds":null,"errors":3,"issues":29,"elapsedMs":252}
@@ -126,7 +126,7 @@ The `log` line is shown with `--verbose`. Without it, the same warning goes to s
 
 A paused crawl ends with `"status":"paused"` in its `finished` event, and an interrupted one with `"status":"interrupted"`. The status values are listed under `statuses` in `schema`.
 
-`totals` counts findings, not distinct things: `errors` is the number of URL and error issue pairs, so a URL with two errors adds two. `crawled` counts every URL fetched, images, CSS and JavaScript included, while `internal` and `external` count pages.
+`totals` counts findings, not distinct things: `errors` is the number of URL and error issue pairs, so a URL with two errors adds two. `crawled` counts every URL found, including files that were recorded but not fetched (images, CSS, JavaScript and the like; see [What a crawl fetches](#what-a-crawl-fetches)), while `internal` and `external` count pages.
 
 ### Exit codes
 
@@ -230,6 +230,8 @@ Starts a crawl, saves it, and runs it to its end. The address is `<url>`, and `h
 | `--no-external` | off | Do not check external links. |
 | `--follow-nofollow` | off | Follow links marked nofollow. |
 | `--subdomains` | off | Treat subdomains of the start host as internal. |
+| `--pdfs`, `--images`, `--css`, `--js`, `--videos`, `--fonts` | off | Also fetch files of that type. Each can only switch a type on; one switched on in `settings.json` stays on. See [What a crawl fetches](#what-a-crawl-fetches). |
+| `--extensions <list>` | none | Also fetch files with these extensions, comma separated (`zip, docx`; at most 50 entries of 1 to 10 letters or digits). Invalid entries are dropped with a warning. `--extensions ""` clears a list set in `settings.json`. |
 | `--export <file>` | none | When the crawl ends, export a view to this file (`-` for stdout; that needs text output, so add `--no-json`, and cannot be combined with JSON events). |
 | `--view <id>` | `internal` | The view to export with `--export`. |
 | `--format <csv\|json\|jsonl>` | `csv` | The format of `--export`. |
@@ -420,12 +422,30 @@ Each setting takes its value from, in order: the flag on the command line, the a
 | check external links | `--no-external` | on |
 | follow nofollow links | `--follow-nofollow` | off |
 | subdomains as internal | `--subdomains` | off |
+| fetch PDFs, images, CSS, JS, videos, fonts | `--pdfs`, `--images`, `--css`, `--js`, `--videos`, `--fonts` | off |
+| fetch other extensions | `--extensions` | none |
 | request timeout | `--timeout` | 20000 ms |
 | render wait | `--render-wait` | 2000 ms |
 
 A value outside its range is clamped to the nearest allowed value, the same way the app does it: `--concurrency 99` runs with 20, `--concurrency 0` with 1, `--delay 99999` with 10000, and `--timeout 5` with 1000. `crawl` and `config` print one warning per clamped flag (`--concurrency 99 is above the limit; using 20`; in JSON mode the `{"warning":{...}}` line on stderr). `help crawl` and `schema` (the flag's `range`) show each range. A damaged or newer `settings.json` gives a warning and the defaults; the file is left alone.
 
 A crawl keeps the settings it started with. They are in the crawl file's `meta` table, and `show <id>` prints them. `resume` uses them and refuses config flags.
+
+## What a crawl fetches
+
+A crawl always fetches pages and the start address. Every other file is opt-in, and all of them are off by default: PDFs, images, CSS, JavaScript, videos and fonts (one flag each), plus any extensions you list with `--extensions`. The same choices are in the app, under the address field and in Settings > Crawling, and they are ordinary settings, so `settings.json` can hold them and `config` shows where each came from. `show` names what a crawl fetches in its Settings line, and the `started` event's `config` has them in `fetchTypes`.
+
+Each link target is classified before any request is made. Image, stylesheet and script links say what they are; links, iframes, canonicals, redirects and meta refresh go by the extension of the address. An address with no extension, or an unknown one, is a page. A file is fetched when its type is on or its extension was listed. Known files with no flag of their own (zip, docx, mp3 and the like) are fetched only when listed. This applies to internal and external targets, on top of the depth, nofollow and external-link settings.
+
+A file that is not fetched is still recorded: it counts in `crawled` and `discovered`, shows in the Response codes view with a blank status, and unfetched images are listed in the Images view with a blank status and size. The "image missing alt text" check still runs for them.
+
+Limits:
+
+- Videos and fonts cover only files reached by a link, an iframe or a redirect. The crawler does not read `<video>`, `<source>`, font preloads or CSS `url()`.
+- A file whose address has no telling extension is still fetched once.
+- With a type off there is no large-image check, and no broken, slow or redirect checks for those files. A broken link to an unfetched PDF is not reported.
+- The flags can only switch a type on. To turn off a type that `settings.json` switches on, change the settings.
+- A crawl saved before this option existed resumes as it began, fetching everything.
 
 ## Rendered mode
 
@@ -482,7 +502,7 @@ The CLI reads and writes `crawls.json` only. If the app's store is the SQLite ba
 
 - **Inlinks and post-crawl issues appear only after analysis.** Inlinks read 0, and duplicates, broken links, redirect chains and loops, broken canonicals and images without alt text are missing, while a crawl runs and while it is paused. `resume` runs the analysis at the end.
 - **The percentage is of the discovered URLs**, and the total grows during the crawl.
-- **Totals count every fetched URL**, images, CSS and JavaScript included, in the result line and `crawled`. Use `internal` and `external` for pages.
+- **Totals count every URL found**, including files recorded but not fetched (images, CSS and JavaScript among them), in the result line and `crawled`. Use `internal` and `external` for pages.
 - **The CLI reads the JSON crawl list only.** The app's SQLite store keeps the list in `yelling-toad.db`, which the CLI does not read.
 - **A running CLI crawl is not shown in the app's crawler screen.** The app's Crawls list follows it, but its live progress is not shown there.
 - **Raw mode** has the same limits as the app: no proxy, no HTTP/2, no certificate overrides, no cookies, login or custom headers.
