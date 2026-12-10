@@ -51,7 +51,7 @@ export function HomeActions({ active, resumable, openHelp }: Props) {
           <StatusDot tone={crawlStatusTone(resumable.status)}>{crawlStatusLabel(resumable.status)}</StatusDot>
           <span className="home-strip-name">{resumable.name}</span>
           <span className="home-strip-meta">{formatCount(resumable.urlCount)} URLs</span>
-          <Button variant="quiet" icon="play" onClick={() => void actions.resume(resumable.id)}>Resume</Button>
+          <Button variant="quiet" icon="play" disabled={actions.pending} onClick={() => void actions.resume(resumable.id)}>Resume</Button>
         </p>
       )}
       <ul className="home-tiles" aria-label="Shortcuts">

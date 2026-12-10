@@ -1,4 +1,5 @@
 import type { Crawl } from "../collections/crawls";
+import { MONTHS } from "../format";
 import { RESUMABLE, type CrawlStatus } from "./status";
 
 /** A crawl whose worker is alive: it is fetching or analysing. */
@@ -16,8 +17,6 @@ export function sortCrawls<T extends Pick<Crawl, "id" | "startedAt">>(items: rea
 /** How long a crawl took; null while it has not ended. */
 export const crawlDuration = (c: Pick<Crawl, "startedAt" | "finishedAt">): number | null =>
   c.finishedAt === null ? null : c.finishedAt - c.startedAt;
-
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** "Just now", "5 min ago", "3 hours ago" for the last day, otherwise a short date ("9 Dec", with the year if not this one). */
 export function startedLabel(startedAt: number, now: number): string {

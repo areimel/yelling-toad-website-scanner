@@ -41,8 +41,8 @@ export function HomeRecents({ crawls, loading, failed, blocked }: Props) {
                 </>
               )}
               end={canResume(c.status)
-                ? <Button variant="quiet" icon="play" disabled={blocked} onClick={() => void actions.resume(c.id)}>Resume</Button>
-                : <Button variant="quiet" icon="refresh" disabled={blocked} onClick={() => void actions.start(c.startUrl, c.mode)}>Crawl again</Button>}
+                ? <Button variant="quiet" icon="play" disabled={blocked || actions.pending} onClick={() => void actions.resume(c.id)}>Resume</Button>
+                : <Button variant="quiet" icon="refresh" disabled={blocked || actions.pending} onClick={() => void actions.start(c.startUrl, c.mode)}>Crawl again</Button>}
             />
           ))}
         </Ledger>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { UpdateStatus } from "../../../shared/ipc/app";
+import { isoDateLabel } from "../../../shared/format";
 import { Button } from "../../components/common/Button";
 import { SectionHead } from "../../components/common/SectionHead";
 import { CHANGELOG } from "../../utils/changelog";
@@ -46,7 +47,7 @@ export function HomeNews() {
         <ol className="home-entries">
           {entries.map((e) => (
             <li key={e.version} className="home-entry">
-              <p className="home-entry-version">Version {e.version}<span className="home-entry-date">{e.date}</span></p>
+              <p className="home-entry-version">Version {e.version}<span className="home-entry-date">{isoDateLabel(e.date)}</span></p>
               <h3 className="home-entry-headline">{e.headline}</h3>
               {e.summary && <p className="home-entry-summary">{e.summary}</p>}
               <Button variant="link" onClick={() => openRelease(e.version)}>Release notes</Button>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clamp, durationLabel, formatBytes, formatCount, formatTime } from "../shared/format";
+import { clamp, durationLabel, formatBytes, formatCount, formatTime, isoDateLabel } from "../shared/format";
 import { snapToStep, stepDecimals } from "../renderer/utils/step";
 
 describe("formatTime", () => {
@@ -85,5 +85,17 @@ describe("formatCount", () => {
   it("rounds half up and keeps large values grouped", () => {
     expect(formatCount(1234.5)).toBe("1,235");
     expect(formatCount(9_876_543_210)).toBe("9,876,543,210");
+  });
+});
+
+describe("isoDateLabel", () => {
+  it("writes an ISO date as day, short month and year", () => {
+    expect(isoDateLabel("2026-12-09")).toBe("9 Dec 2026");
+    expect(isoDateLabel(" 2025-01-31 ")).toBe("31 Jan 2025");
+  });
+  it("returns anything else unchanged", () => {
+    expect(isoDateLabel("")).toBe("");
+    expect(isoDateLabel("2026-13-01")).toBe("2026-13-01");
+    expect(isoDateLabel("soon")).toBe("soon");
   });
 });
