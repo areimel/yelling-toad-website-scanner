@@ -4,23 +4,28 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
-import { ALL_FETCH_TYPES } from "../../shared/crawl/fetchTypes";
+import { DEFAULT_FETCH_TYPES } from "../../shared/crawl/fetchTypes";
 import type { CrawlConfig } from "../../shared/crawl/types";
 import { CRAWL_MIGRATIONS } from "../../electron/engine/schema";
 import { openDatabase } from "../../electron/store/sql/dbOpen";
 
 export const TEST_CONFIG: CrawlConfig = {
   concurrency: 4, delayMs: 0, respectRobots: true, userAgent: "YellingToad-test", maxUrls: 0, maxDepth: 0,
-  checkExternal: true, followNofollow: false, subdomains: false, timeoutMs: 5000, renderWaitMs: 0, fetchTypes: { ...ALL_FETCH_TYPES },
+  checkExternal: true, followNofollow: false, subdomains: false, timeoutMs: 5000, renderWaitMs: 0, fetchTypes: { ...DEFAULT_FETCH_TYPES, extensions: [] },
 };
 
 /** Internal URLs a default crawl fetches (state done). */
 export const DONE_INTERNAL = [
   "/", "/about", "/about-copy", "/no-title", "/long-title", "/no-desc", "/multi-h1", "/multi-title", "/no-h1", "/r301",
   "/chain1", "/chain2", "/loopA", "/loopB", "/gone", "/err", "/slow", "/big", "/noindex", "/xrobots", "/canon-other",
-  "/multi-canon", "/thin", "/nofollow", "/img-noalt", "/big.png", "/small.png", "/latin1", "/meta-charset", "/base-href",
+  "/multi-canon", "/thin", "/nofollow", "/img-noalt", "/assets", "/latin1", "/meta-charset", "/base-href",
   "/sub/page", "/links", "/UPPER", "/under_score", "/params?a=1&b=2", "/js-page", "/hostile",
 ].sort();
+/** Files a default crawl finds but never requests: recorded, state 3, with a kind hint. */
+export const UNFETCHED_FILES: Record<string, string> = {
+  "/big.png": "image", "/small.png": "image", "/style.css": "css", "/app.js": "js", "/doc.pdf": "pdf",
+  "/clip.mp4": "other", "/font.woff2": "other", "/files.zip": "other",
+};
 export const DONE_EXTERNAL = ["ext:/ext-404", "ext:/ext-ok", "ext:/head-405"];
 
 /** Every issue a default crawl (HTML cap below bigBytes, slowMs under 1 s) must record; any other URL has none. */
@@ -48,7 +53,7 @@ export const EXPECTED_ISSUES: Record<string, string[]> = {
   "/gone": ["status_4xx"],
   "/err": ["status_5xx"],
   "/big": ["page_too_large"],
-  "/big.png": ["img_large", "img_missing_alt"],
+  "/big.png": ["img_missing_alt"],
   "/latin1": ["desc_missing", "title_short"],
   "/meta-charset": ["title_short"],
   "/UPPER": ["url_uppercase"],

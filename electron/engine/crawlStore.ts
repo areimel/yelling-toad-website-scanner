@@ -2,6 +2,7 @@
 // All writes belong inside the caller's transaction: begin(), write a page or many, commit() every ~100 pages or 250 ms.
 import type { DatabaseSync, StatementSync } from "node:sqlite";
 import type { CrawlConfig, CrawlCounters, CrawlMode, CrawlStatus, LinkTypeValue, UrlFacts, UrlStateValue } from "../../shared/crawl/types";
+import type { ResourceKind } from "../../shared/crawl/facts";
 import { URL_STATE } from "../../shared/crawl/types";
 import type { LiveIssueId } from "../../shared/crawl/issues";
 import { META_KEYS } from "./schema";
@@ -193,9 +194,9 @@ export function createCrawlStore(db: DatabaseSync, o: { now(): number; batchSize
       st(SQL.outCounts).run(fromId);
     },
     /** A URL that was never fetched: state skipped, crawled_at set; "blocked_robots" also records that issue (internal URLs). */
-    markSkipped(id: number, reason: SkipReason): void {
+    markSkipped(id: number, reason: SkipReason, kind?: ResourceKind): void {
       const prev = prevOf(id);
-      st(SQL.skip).run(o.now(), reason === "blocked_robots" ? "blocked_robots" : null, id);
+      st(SQL.skip).run(o.now(), reason === "blocked_robots" ? "blocked_robots" : null, kind ?? null, id);
       if (reason === "blocked_robots") state.c.issues += Number(st(SQL.skipIssue).run(id).changes);
       transition(prev, URL_STATE.skipped, null, null);
       pending++;

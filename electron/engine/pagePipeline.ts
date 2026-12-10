@@ -9,13 +9,18 @@
 //   - img, css, js, iframe: internal, or external with checkExternal (no depth limit: they belong to a crawled page).
 //   - canonical: as an anchor without the nofollow test. Redirect and meta refresh targets: internal, or external with
 //     checkExternal, at the same depth as the URL (a redirect is not a click).
+//   - and, for every kind of target, its file type is fetched: wantsTarget(config.fetchTypes, link type, url) is true
+//     (pages always; PDFs, images, CSS, JS, videos, fonts and typed extensions only when switched on). The start URL
+//     is never a target and is always fetched.
 // - A target that is not wanted and is new is marked skipped ("limit") and remembered as held; when a later wanted
-//   link reaches a held URL it is revived (queued again), so "skipped" only sticks when no path allowed it.
+//   link reaches a held URL it is revived (queued again), so "skipped" only sticks when no path allowed it. A file
+//   skipped for its type gets a kind hint (kindHint) so it is listed (Images view) and img_missing_alt still fires.
 // - External URLs are checked (HEAD, GET on 405/501) and never followed further: an external redirect is recorded
 //   (redirect_url) but its target is not queued. Every internal URL is fetched the same way (GET, body read only
 //   for HTML), so an internal resource that turns out to be HTML is crawled like a page.
+import { kindHint, wantsTarget } from "../../shared/crawl/fetchTypes";
 import type { CrawlConfig, CrawlMode } from "../../shared/crawl/types";
-import { LINK_TYPE, URL_STATE, type FetchResult, type LinkTypeValue, type PageFacts, type RuleContext, type UrlFacts } from "../../shared/crawl/facts";
+import { LINK_TYPE, URL_STATE, type FetchResult, type LinkTypeName, type LinkTypeValue, type ResourceKind, type PageFacts, type RuleContext, type UrlFacts } from "../../shared/crawl/facts";
 import type { LiveIssueId } from "../../shared/crawl/issues";
 import type { RenderResult } from "../../shared/crawl/protocol";
 import type { CrawlStore, LinkInput, QueuedUrl } from "./crawlStore";
@@ -45,7 +50,7 @@ export interface PipelineDeps {
 }
 
 interface LinkSpec { type: LinkTypeValue; anchor: string | null; alt: string | null; nofollow: boolean }
-export interface Target { url: string; internal: boolean; want: boolean; depth: number; link: LinkSpec }
+export interface Target { url: string; internal: boolean; want: boolean; depth: number; link: LinkSpec; kind?: ResourceKind | null }
 
 export type Outcome =
   | { kind: "aborted" }
@@ -63,6 +68,11 @@ function linkOf(type: LinkTypeValue, anchor: string | null = null, alt: string |
   return { type, anchor, alt, nofollow };
 }
 
+/** A target: `want` is the link rules AND the file type switches; `kind` is the hint kept when it is not fetched. */
+function target(d: Pick<PipelineDeps, "config">, name: LinkTypeName, url: string, t: Omit<Target, "want" | "kind" | "url">, want: boolean): Target {
+  return { url, ...t, want: want && wantsTarget(d.config.fetchTypes, name, url), kind: kindHint(name, url) };
+}
+
 /** The link targets of one page, in document order, then canonicals, then the meta refresh. Pure. */
 export function pageTargets(item: QueuedUrl, page: PageFacts, headers: [string, string][], d: Pick<PipelineDeps, "config" | "scope">): Target[] {
   const { config, scope } = d;
@@ -76,19 +86,19 @@ export function pageTargets(item: QueuedUrl, page: PageFacts, headers: [string, 
       const nofollow = l.nofollow || pageNofollow;
       const follow = !pageNofollow && (config.followNofollow || !l.nofollow);
       const want = follow && (internal ? depthOk : config.checkExternal);
-      out.push({ url: l.href, internal, want, depth: next, link: linkOf(LINK_TYPE.a, l.text, null, nofollow) });
+      out.push(target(d, "a", l.href, { internal, depth: next, link: linkOf(LINK_TYPE.a, l.text, null, nofollow) }, want));
     } else {
-      out.push({ url: l.href, internal, want: internal || config.checkExternal, depth: next, link: linkOf(LINK_TYPE[l.type], null, l.alt) });
+      out.push(target(d, l.type, l.href, { internal, depth: next, link: linkOf(LINK_TYPE[l.type], null, l.alt) }, internal || config.checkExternal));
     }
   }
   for (const c of page.canonicals) {
     const internal = scope.isInternal(c);
-    out.push({ url: c, internal, want: internal ? depthOk : config.checkExternal, depth: next, link: linkOf(LINK_TYPE.canonical) });
+    out.push(target(d, "canonical", c, { internal, depth: next, link: linkOf(LINK_TYPE.canonical) }, internal ? depthOk : config.checkExternal));
   }
   const refresh = page.metaRefresh?.url ?? null;
   if (refresh !== null) {
     const internal = scope.isInternal(refresh);
-    out.push({ url: refresh, internal, want: internal || config.checkExternal, depth: item.depth, link: linkOf(LINK_TYPE.refresh) });
+    out.push(target(d, "refresh", refresh, { internal, depth: item.depth, link: linkOf(LINK_TYPE.refresh) }, internal || config.checkExternal));
   }
   return out;
 }
@@ -146,10 +156,8 @@ async function internalOutcome(item: QueuedUrl, fetch: FetchResult, d: PipelineD
   const { status } = fetch;
   if (status !== null && status >= 300 && status < 400 && fetch.redirectUrl !== null) {
     const internal = d.scope.isInternal(fetch.redirectUrl);
-    const target: Target = {
-      url: fetch.redirectUrl, internal, want: internal || d.config.checkExternal, depth: item.depth, link: linkOf(LINK_TYPE.redirect),
-    };
-    return saved(item, fetch, d, { targets: [target], redirectIndex: 0 });
+    const t = target(d, "redirect", fetch.redirectUrl, { internal, depth: item.depth, link: linkOf(LINK_TYPE.redirect) }, internal || d.config.checkExternal);
+    return saved(item, fetch, d, { targets: [t], redirectIndex: 0 });
   }
   if (fetch.kind !== "html" || fetch.body === null || status === null || status < 200 || status >= 300) return saved(item, fetch, d);
 
@@ -209,7 +217,7 @@ export function applyOutcome(store: CrawlStore, item: QueuedUrl, outcome: Outcom
     if (t.want) {
       if (held.delete(id)) store.revive(id);
     } else if (isNew) {
-      store.markSkipped(id, "limit");
+      store.markSkipped(id, "limit", t.kind ?? undefined);
       held.add(id);
     }
     if (i === outcome.redirectIndex) redirectTo = id;

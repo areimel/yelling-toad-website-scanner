@@ -31,7 +31,7 @@ export const SQL = {
   save: `UPDATE urls SET ${SAVE_COLS.map((c) => `${c} = ?`).join(", ")} WHERE id = ?`,
   response: "INSERT OR REPLACE INTO responses(url_id, headers) VALUES (?, ?)",
   issue: "INSERT OR IGNORE INTO issues(issue, url_id, detail) VALUES (?, ?, NULL)",
-  skip: "UPDATE urls SET state = 3, crawled_at = ?, indexable = 0, index_reason = ? WHERE id = ?",
+  skip: "UPDATE urls SET state = 3, crawled_at = ?, indexable = 0, index_reason = ?, kind = COALESCE(?, kind) WHERE id = ?",
   skipIssue: "INSERT OR IGNORE INTO issues(issue, url_id, detail) SELECT 'blocked_robots', id, NULL FROM urls WHERE id = ? AND internal = 1",
   delLinks: "DELETE FROM links WHERE from_id = ?",
   link: "INSERT INTO links(from_id, to_id, type, anchor, alt, nofollow, pos) VALUES (?, ?, ?, ?, ?, ?, ?)",
