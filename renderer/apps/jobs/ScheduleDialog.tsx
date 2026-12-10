@@ -1,3 +1,4 @@
+import { hostOfUrl, parseStartUrl } from "../../../shared/crawl/startUrl";
 import { useMemo, useState } from "react";
 import type { Schedule } from "../../../shared/collections/schedules";
 import { CRAWL_MODE_OPTIONS } from "../../../shared/crawl/labels";
@@ -99,6 +100,8 @@ export function ScheduleDialog({ schedule, onSave, onRemove, onClose }: Props) {
   );
 }
 
+/** The name a schedule gets when none is typed: the host of its address. */
 function hostOf(url: string): string {
-  try { return new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(url.trim()) ? url.trim() : `https://${url.trim()}`).host; } catch { return "The address's host"; }
+  const parsed = parseStartUrl(url);
+  return parsed.ok ? hostOfUrl(parsed.url) : "";
 }

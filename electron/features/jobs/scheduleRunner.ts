@@ -47,12 +47,28 @@ function check(): void {
   }
 }
 
-/** Recomputes every schedule's next run from its rule (startup, and after an import). */
+/** Recomputes every schedule's next run from its rule (startup, and when the computer wakes). */
 export function reconcileSchedules(): void {
   try {
     for (const fix of reconcilePlan(schedules().list(), Date.now())) schedules().update(fix.id, fix.patch, BOOKKEEPING);
   } catch (e) {
     log.error("jobs", "Schedules could not be reconciled", { error: (e as Error).message });
+  }
+}
+
+/**
+ * After a data import: every schedule is switched off. A file from somewhere else must not start crawls by itself; the
+ * person turns on the ones they want. One that cannot be switched off is removed instead.
+ */
+export function switchOffSchedules(): void {
+  for (const s of schedules().list()) {
+    if (!s.enabled && s.nextRunAt === null) continue;
+    try {
+      schedules().update(s.id, { enabled: false, nextRunAt: null }, BOOKKEEPING);
+    } catch (e) {
+      log.error("jobs", "An imported schedule could not be switched off and was removed", { id: s.id, error: (e as Error).message });
+      try { schedules().remove(s.id); } catch { /* the next check logs it */ }
+    }
   }
 }
 

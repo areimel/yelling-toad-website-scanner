@@ -45,7 +45,7 @@ export function SchedulesTab() {
 
   return (
     <div className="jobs-tab">
-      <div className="jobs-bar">
+      <div className="jobs-sched-bar">
         <p className="jobs-note">
           Schedules run while {brand.name} is open or in the tray. A run missed while it was closed is skipped.
         </p>

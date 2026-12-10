@@ -1,3 +1,4 @@
+import { hostOfUrl } from "../../../shared/crawl/startUrl";
 import type { Job } from "../../../shared/collections/jobs";
 import type { Crawl } from "../../../shared/collections/crawls";
 import { canResume, isActive, sortCrawls } from "../../../shared/crawl/crawlRecord";
@@ -20,9 +21,7 @@ export const newsEntries = (entries: readonly ChangelogEntry[], n: number): Chan
 export function upNext(jobs: readonly Job[]): { host: string; more: number } | null {
   const ok = jobs.filter((j) => j.lastError === "");
   if (ok.length === 0) return null;
-  let host = ok[0].startUrl;
-  try { host = new URL(ok[0].startUrl).host; } catch { /* keep the address */ }
-  return { host, more: ok.length - 1 };
+  return { host: hostOfUrl(ok[0].startUrl) || ok[0].startUrl, more: ok.length - 1 };
 }
 
 export type TileAction = "crawls" | "jobs" | "settings" | "data-folder" | "shortcuts";

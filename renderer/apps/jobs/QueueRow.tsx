@@ -10,15 +10,16 @@ interface Props {
 
 /** One waiting job: its place in the run order, where and how it crawls, then the actions. */
 export function QueueRow({ job, position, first, last, source, onUp, onDown, onRemove, onRetry }: Props) {
+  const host = jobHost(job.startUrl);
   return (
     <li className="jobs-row">
       <span className="jobs-num" aria-hidden="true">{position}</span>
       <span className="jobs-main">
-        <span className="jobs-host">{jobHost(job.startUrl)}</span>
+        <span className="jobs-host">{host}</span>
         <span className="jobs-url" title={job.startUrl}>{job.startUrl}</span>
         {job.lastError && (
           <span className="jobs-error" role="status">
-            {job.lastError} <Button variant="link" onClick={onRetry}>Retry</Button>
+            {job.lastError} <Button variant="link" aria-label={`Retry ${host}`} onClick={onRetry}>Retry</Button>
           </span>
         )}
       </span>
@@ -27,9 +28,9 @@ export function QueueRow({ job, position, first, last, source, onUp, onDown, onR
         {source && <span className="jobs-source">{source}</span>}
       </span>
       <span className="jobs-actions">
-        <Button variant="link" disabled={first} onClick={onUp}>Move up</Button>
-        <Button variant="link" disabled={last} onClick={onDown}>Move down</Button>
-        <Button variant="link" className="jobs-remove" onClick={onRemove}>Remove</Button>
+        <Button variant="link" disabled={first} aria-label={`Move ${host} up`} onClick={onUp}>Move up</Button>
+        <Button variant="link" disabled={last} aria-label={`Move ${host} down`} onClick={onDown}>Move down</Button>
+        <Button variant="link" className="jobs-remove" aria-label={`Remove ${host}`} onClick={onRemove}>Remove</Button>
       </span>
     </li>
   );

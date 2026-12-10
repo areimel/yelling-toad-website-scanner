@@ -14,9 +14,9 @@ interface Props {
 export function ScheduleRow({ schedule: s, now, onToggle, onRun, onEdit, onDelete }: Props) {
   const state = stateText(s, now);
   return (
-    <li className="jobs-row">
+    <li className="jobs-sched-row">
       <span className="jobs-main">
-        <span className="jobs-name" title={s.name}>{s.name}</span>
+        <span className="jobs-host" title={s.name}>{s.name}</span>
         <span className="jobs-url" title={s.startUrl}>{s.startUrl}</span>
       </span>
       <span className="jobs-rule">
@@ -27,11 +27,11 @@ export function ScheduleRow({ schedule: s, now, onToggle, onRun, onEdit, onDelet
         <span className={state.off ? "jobs-off" : ""}>{state.next}</span>
         {state.missed && <span className="jobs-missed">{state.missed}</span>}
       </span>
-      <Switch label={`${s.name} is ${s.enabled ? "on" : "off"}`} checked={s.enabled} onChange={onToggle} />
+      <Switch label={`Run ${s.name} on its schedule`} checked={s.enabled} onChange={onToggle} />
       <span className="jobs-actions">
-        <Button variant="link" onClick={onRun}>Run now</Button>
-        <Button variant="link" onClick={onEdit}>Edit</Button>
-        <Button variant="link" onClick={onDelete}>Delete</Button>
+        <Button variant="link" aria-label={`Run ${s.name} now`} onClick={onRun}>Run now</Button>
+        <Button variant="link" aria-label={`Edit ${s.name}`} onClick={onEdit}>Edit</Button>
+        <Button variant="link" className="jobs-remove" aria-label={`Delete ${s.name}`} onClick={onDelete}>Delete</Button>
       </span>
     </li>
   );

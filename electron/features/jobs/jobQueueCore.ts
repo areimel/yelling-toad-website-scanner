@@ -23,9 +23,13 @@ export function pickStartable(i: PickInput): Job | null {
   return i.jobs.find((j) => j.lastError === "") ?? null;
 }
 
-/** A run that ends paused (the owner pressed Pause) holds the queue; any other end lets it go on. */
+/**
+ * A run that ends paused (the owner pressed Pause) holds the queue, and so does one that ends interrupted: a pause or a
+ * stop sent during analysis cannot be read, so main kills the worker and the crawl reads interrupted. Any other end lets
+ * the queue go on.
+ */
 export function holdAfter(endStatus: CrawlStatus | null): HoldReason | null {
-  return endStatus === "paused" ? "paused" : null;
+  return endStatus === "paused" || endStatus === "interrupted" ? "paused" : null;
 }
 
 /** True when the manager refused because a crawl runs already or the command line tool holds the lock: not the job's fault. */

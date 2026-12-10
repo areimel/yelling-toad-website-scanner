@@ -39,3 +39,8 @@ export function parseStartUrl(raw: string): StartUrlResult {
   if (url.href.length > START_URL_MAX) return { ok: false, error: START_URL_ERRORS.long };
   return { ok: true, url: url.href };
 }
+
+/** The host (with its port) of an absolute address, or "" when it does not parse. */
+export function hostOfUrl(url: string): string {
+  try { return new URL(url).host; } catch { return ""; }
+}

@@ -1,3 +1,4 @@
+import { hostOfUrl } from "../../../shared/crawl/startUrl";
 import type { HoldReason } from "../../../shared/jobs/types";
 
 /** Moves `id` one place up or down in `ids`; the same array when it cannot move. */
@@ -25,9 +26,7 @@ export function sourceText(job: { source: string; scheduleId: string | null }, s
 }
 
 /** The host of an address, for the job's headline; the address itself when it does not parse. */
-export function jobHost(url: string): string {
-  try { return new URL(url).host || url; } catch { return url; }
-}
+export const jobHost = (url: string): string => hostOfUrl(url) || url;
 
 
 export const tabCounts = (jobs: readonly unknown[], schedules: readonly unknown[]): { queue: number; schedules: number } =>

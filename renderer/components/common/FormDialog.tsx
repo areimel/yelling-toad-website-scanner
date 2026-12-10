@@ -55,7 +55,7 @@ export function FormDialog<P>({
         <Button variant="quiet" onClick={onClose}>Cancel</Button>
         <Button variant="primary" disabled={invalid || saving} onClick={save}>{saveLabel}</Button>
       </>}>
-      <form className={formClassName} onSubmit={(e) => { e.preventDefault(); void save(); }}>
+      <form noValidate className={formClassName} onSubmit={(e) => { e.preventDefault(); void save(); }}>
         {children}
         <button type="submit" hidden />
       </form>

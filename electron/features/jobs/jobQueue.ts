@@ -110,7 +110,15 @@ export function resumeQueue(): void { suspended = false; pumpQueue(); }
 /** Startup: jobs left from the last run wait for a person; then listen for crawl ends. */
 export function startJobQueue(): void {
   suspended = false;
-  if (jobs().list().length > 0) { held = true; reason = "startup"; }
+  try {
+    if (jobs().list().length > 0) { held = true; reason = "startup"; }
+    // A hold over an empty queue is one nobody can see: it goes when the last job does (removed by hand, or a reset).
+    jobs().onChange((items) => {
+      if (held && items.length === 0) { held = false; reason = null; publish(); }
+    });
+  } catch (e) {
+    log.error("jobs", "The queue could not be read at startup", e);   // an unreadable jobs file must not stop the app
+  }
   publish();
   setCrawlEndListener(({ status }) => {
     // Only when jobs wait: a hold nobody can see (an empty queue) would silently stall a schedule that comes due later.

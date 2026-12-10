@@ -55,7 +55,9 @@ export function QueueTab() {
         </div>
       )}
 
-      {jobs.items.length === 0 ? (
+      {jobs.status === "error" ? (
+        <EmptyState icon="warning" title="The queue could not be read" body={jobs.error ?? undefined} />
+      ) : jobs.items.length === 0 ? (
         <EmptyState title="Nothing is waiting" body="Add a crawl here, or from the start form while another crawl is running." />
       ) : (
         <>

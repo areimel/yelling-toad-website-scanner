@@ -25,9 +25,10 @@ describe("pickStartable", () => {
 });
 
 describe("holdAfter", () => {
-  it("holds after a pause only", () => {
+  it("holds after a pause, and after an interruption (a pause during analysis ends that way)", () => {
     expect(holdAfter("paused")).toBe("paused");
-    for (const s of ["done", "stopped", "failed", "interrupted", "running"] as const) expect(holdAfter(s)).toBeNull();
+    expect(holdAfter("interrupted")).toBe("paused");
+    for (const s of ["done", "stopped", "failed", "running"] as const) expect(holdAfter(s)).toBeNull();
     expect(holdAfter(null)).toBeNull();
   });
 });

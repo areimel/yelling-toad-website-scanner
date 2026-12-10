@@ -6,7 +6,7 @@ import { BUNDLE_EXCLUDED } from "../features/crawl/crawlDataPolicy";
 import { resetCrawls } from "../features/crawl/crawlManager";
 import { pickOpenFile, pickSaveFile } from "../features/files";
 import { resumeQueue, suspendQueue } from "../features/jobs/jobQueue";
-import { reconcileSchedules } from "../features/jobs/scheduleRunner";
+import { switchOffSchedules } from "../features/jobs/scheduleRunner";
 import { getWindow } from "../window";
 import { getBackend } from "./backend";
 import { collection } from "./collection";
@@ -44,7 +44,7 @@ export async function importData(): Promise<{ imported: boolean; counts: Record<
   // puts back the collections already replaced, then throws.
   const targets = Object.fromEntries(bundled.map((n) => [n, collection(n)]));
   const counts = applyCollections(bundle, targets, () => updateSettings(bundle.settings), bundled);
-  reconcileSchedules();                      // imported schedules carry no trusted nextRunAt: main recomputes it
+  switchOffSchedules();                      // an imported file must not start crawls: the person turns schedules on
   return { imported: true, counts };
 }
 

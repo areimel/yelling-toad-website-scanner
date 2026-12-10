@@ -66,8 +66,9 @@ Contracts: `shared/jobs/types.ts`, `shared/collections/jobs.ts`, `shared/collect
 - Both `heal()`s pass the address through `parseStartUrl` and drop the record if it fails.
 - SQLite: a `TableDef` each, `IMPORT_ORDER`, one appended migration `003_jobs.ts`.
 - Page writes (`crawlDataPolicy.ts`): on `jobs` only `remove` and `reorder`; on `schedules` none. Main owns the rest.
-- Export and import carry `schedules` but not `jobs`. After an import or any other outside change to `schedules`, the
-  schedule runner recomputes every `nextRunAt` from the rule (never trusting the imported number). Reset clears both.
+- Export and import carry `schedules` but not `jobs`. Every schedule arrives from an import switched off
+  (`switchOffSchedules`), with no `nextRunAt`: a file from somewhere else must not start crawls by itself. Turning one
+  on computes its next run from the rule. Reset clears both.
 
 ## Behaviour
 
@@ -85,8 +86,9 @@ Contracts: `shared/jobs/types.ts`, `shared/collections/jobs.ts`, `shared/collect
   see would silently stall a schedule that comes due later). A run that ends `done`, `stopped` or `failed` never
   holds: the queue goes on. Also set with
   `startup` at launch when jobs are left over, and with `manual` from the Queue tab. Lifted by "Continue queue"
-  (`jobs:hold false`), and by starting or resuming any crawl by hand. A run that ends `interrupted` only happens on
-  shutdown, where the queue is suspended anyway.
+  (`jobs:hold false`), by starting or resuming any crawl by hand, and when the queue becomes empty. A run that ends
+  `interrupted` holds like a pause: a pause or stop sent during analysis ends that way (at shutdown the queue is
+  suspended anyway).
 - **Suspended.** Set by `resetCrawls`, `shutdownCrawls` and quit before they drain; nothing starts after it. Reset
   clears it again when it is done (the app lives on); shutdown never does.
 - A crawl started by hand while nothing runs starts at once, ahead of the queue. `jobs:add` while nothing runs and
