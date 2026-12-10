@@ -38,6 +38,16 @@ CREATE INDEX issues_url ON issues(url_id);
 export const CRAWL_MIGRATIONS: Migration[] = [{ version: 1, name: "crawl", sql: V1 }];
 
 /** Keys of the `meta` table. Values are text; numbers as decimal strings, config as JSON. */
+/**
+ * Pragmas for the crawl worker's own connection (the one writer), not for main's readers or the app store.
+ * A 32 MB page cache instead of SQLite's 2 MB: the random inserts into links_to and the url indexes miss a small cache
+ * all the time (a 30,000-URL crawl: 71 s with 2 MB, 57 s with 16 MB, 47 s with 64 MB). journal_size_limit keeps the
+ * -wal file from staying at its largest size after a checkpoint.
+ */
+export const WRITER_PRAGMAS = "PRAGMA cache_size = -32768; PRAGMA journal_size_limit = 67108864;";
+/** Run by the worker before it closes the file: empties the -wal even when main's reader still has the file open. */
+export const WRITER_CLOSE_CHECKPOINT = "PRAGMA wal_checkpoint(TRUNCATE)";
+
 export const META_KEYS = {
   startUrl: "start_url",       // normalised start URL (parseStartUrl)
   mode: "mode",                // CrawlMode

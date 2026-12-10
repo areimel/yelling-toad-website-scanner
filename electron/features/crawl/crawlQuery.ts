@@ -110,8 +110,8 @@ const n = (v: unknown): number => (typeof v === "bigint" ? Number(v) : typeof v 
 
 /**
  * Everything the Issues panel, the tab counts and the filter dropdowns need. Zero-count issues are omitted
- * (as the contract says) and so are zero-count filter keys. Runs 2 statements once (issue counts, url totals), then per view one
- * scan with SUM(predicate) for the total and every predicate, and one grouped join for that view's issue counts (at most 2 + 10 + 9 = 21 statements; the views without issues skip the join).
+ * (as the contract says) and so are zero-count filter keys. Runs 4 statements: issue counts, url totals, one scan of urls
+ * with a SUM per view and per predicate, and one grouped join of issues to urls with a SUM per view that has issues.
  */
 export function queryOverview(db: DatabaseSync): Overview {
   const counts = new Map<IssueId, number>();
@@ -133,21 +133,32 @@ export function queryOverview(db: DatabaseSync): Overview {
     errors: bySeverity.error, warnings: bySeverity.warning, notices: bySeverity.notice,
   };
 
+  // One pass over urls for every view's total and predicate counts, and one pass over issues for every view's issue
+  // counts: the same numbers as a statement per view, without scanning urls once per view (review H2).
   const views = {} as Record<ViewId, number>;
   const filters: Partial<Record<FilterKey, number>> = {};
-  for (const view of VIEWS) {
+  const when = (expr: string): string => `COALESCE(SUM(CASE WHEN ${expr} THEN 1 ELSE 0 END), 0)`;
+  const cols: string[] = [];
+  VIEWS.forEach((view, v) => {
     const base = baseWhere(view);
-    const preds = view.predicates.map((p, k) => `COALESCE(SUM(${PREDICATE_SQL[p]}), 0) AS p${k}`);
-    const row = db.prepare(`SELECT COUNT(*) AS total${preds.length ? ", " : ""}${preds.join(", ")} FROM urls u WHERE ${base}`).get() as Raw;
-    views[view.id] = n(row.total);
-    view.predicates.forEach((p, k) => { if (n(row[`p${k}`]) > 0) filters[filterKey(view.id, p)] = n(row[`p${k}`]); });
-    if (issuesOfView(view.id).length === 0) continue;
-    const found = db.prepare(
-      `SELECT i.issue AS issue, COUNT(*) AS n FROM issues i JOIN urls u ON u.id = i.url_id WHERE ${base} GROUP BY i.issue`,
-    ).all() as Raw[];
-    for (const f of found) {
-      if (isIssueId(f.issue) && (filtersOfView(view.id) as readonly string[]).includes(f.issue)) filters[filterKey(view.id, f.issue)] = n(f.n);
-    }
+    cols.push(`${when(`(${base})`)} AS v${v}`);
+    view.predicates.forEach((p, k) => cols.push(`${when(`(${base}) AND (${PREDICATE_SQL[p]})`)} AS v${v}p${k}`));
+  });
+  const row = db.prepare(`SELECT ${cols.join(", ")} FROM urls u`).get() as Raw;
+  VIEWS.forEach((view, v) => {
+    views[view.id] = n(row[`v${v}`]);
+    view.predicates.forEach((p, k) => { const c = n(row[`v${v}p${k}`]); if (c > 0) filters[filterKey(view.id, p)] = c; });
+  });
+
+  const withIssues = VIEWS.filter((view) => issuesOfView(view.id).length > 0);
+  const sums = withIssues.map((view, v) => `${when(`(${baseWhere(view)})`)} AS v${v}`);
+  const found = db.prepare(`SELECT i.issue AS issue, ${sums.join(", ")} FROM issues i JOIN urls u ON u.id = i.url_id GROUP BY i.issue`).all() as Raw[];
+  for (const f of found) {
+    if (!isIssueId(f.issue)) continue;
+    withIssues.forEach((view, v) => {
+      const c = n(f[`v${v}`]);
+      if (c > 0 && (filtersOfView(view.id) as readonly string[]).includes(f.issue as string)) filters[filterKey(view.id, f.issue as IssueId)] = c;
+    });
   }
   return { issues, views, filters, totals };
 }

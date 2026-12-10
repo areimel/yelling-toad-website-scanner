@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import type { ColumnId } from "../../../shared/crawl/columns";
 import { VIEWS } from "../../../shared/crawl/views";
 import { isSuperseded } from "../../../shared/superseded";
 import { Button } from "../../components/common/Button";
@@ -7,6 +8,7 @@ import { Spinner } from "../../components/common/Spinner";
 import { SplitPane } from "../../components/common/SplitPane";
 import { Tabs } from "../../components/common/Tabs";
 import { useCrawlActions } from "../../hooks/useCrawlActions";
+import { useLatest } from "../../hooks/useLatest";
 import { useCommandHandlers, useShell, useTitleInfo } from "../../shell/ShellContext";
 import { errorMessage } from "../../utils/errorMessage";
 import { formatCount } from "../../utils/format";
@@ -115,16 +117,19 @@ function Workspace({ crawlId, summary, epoch }: { crawlId: string; summary: Craw
     }
   }, [crawlId, query, toast]);
 
-  const openUrl = (index: number) => {
-    const id = rows.idAt(index);
+  // Stable callbacks (rows is a new object every render), so the grid's memoised rows skip a re-render per tick.
+  const rowsRef = useLatest(rows);
+  const openUrl = useCallback((index: number) => {
+    const id = rowsRef.current.idAt(index);
     if (id === undefined) return;
     window.app.invoke("crawl:open-url", crawlId, id).catch((e: unknown) => toast("error", errorMessage(e)));
-  };
+  }, [crawlId, toast, rowsRef]);
 
-  const select = (index: number) => {
-    const id = rows.idAt(index);
+  const select = useCallback((index: number) => {
+    const id = rowsRef.current.idAt(index);
     if (id !== undefined) dispatch({ type: "select", index, id });
-  };
+  }, [rowsRef]);
+  const sortBy = useCallback((column: ColumnId) => dispatch({ type: "sort", column }), []);
 
   const remove = async () => {
     const ok = await confirm({
@@ -166,7 +171,7 @@ function Workspace({ crawlId, summary, epoch }: { crawlId: string; summary: Craw
       <div className="crawler-panel" id="crawler-table-panel" role="tabpanel">
         <ResultsGrid
           rows={rows} view={query.view} sort={query.sort} dir={query.dir} selectedIndex={query.selected?.index ?? null}
-          origin={origin} empty={empty} onSelect={select} onActivate={openUrl} onSort={(column) => dispatch({ type: "sort", column })}
+          origin={origin} empty={empty} onSelect={select} onActivate={openUrl} onSort={sortBy}
         />
       </div>
     </div>

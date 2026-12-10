@@ -116,10 +116,13 @@ export function createCrawlStore(db: DatabaseSync, o: { now(): number; batchSize
     // ---- frontier -------------------------------------------------------------------------------------------
     /**
      * Adds a URL as queued, or finds it. An existing row keeps its first found_from and takes the smaller depth.
-     * One statement (upsert with RETURNING); isNew is id > the highest id seen.
+     * One statement (upsert with RETURNING); isNew is id > the highest id seen. `held` is true for a known row skipped
+     * as "limit" (state skipped, no index reason): one a later wanted link may revive. The database is the only record
+     * of it, so a rolled-back savepoint can never leave it out of step.
      */
-    enqueue(url: string, info: { internal: boolean; depth: number; foundFrom: number | null }): { id: number; isNew: boolean } {
-      const row = st(SQL.enqueue).get(url, hostOf(url), info.internal ? 1 : 0, info.depth, info.foundFrom) as { id: number };
+    enqueue(url: string, info: { internal: boolean; depth: number; foundFrom: number | null }): { id: number; isNew: boolean; held: boolean } {
+      const row = st(SQL.enqueue).get(url, hostOf(url), info.internal ? 1 : 0, info.depth, info.foundFrom) as
+        { id: number; state: number; index_reason: string | null };
       const isNew = row.id > state.maxId;
       if (isNew) {
         state.maxId = row.id;
@@ -127,7 +130,7 @@ export function createCrawlStore(db: DatabaseSync, o: { now(): number; batchSize
         state.c.queued++;
         state.waiting++;
       }
-      return { id: row.id, isNew };
+      return { id: row.id, isNew, held: !isNew && row.state === URL_STATE.skipped && row.index_reason === null };
     },
     /** The id of a known URL, or null. */
     idOf(url: string): number | null {
@@ -200,6 +203,18 @@ export function createCrawlStore(db: DatabaseSync, o: { now(): number; batchSize
       if (reason === "blocked_robots") state.c.issues += Number(st(SQL.skipIssue).run(id).changes);
       transition(prev, URL_STATE.skipped, null, null);
       pending++;
+    },
+    /**
+     * Every queued internal URL marked skipped ("limit") in one statement, for when maxUrls is reached. Returns how many.
+     * The counters move as markSkipped would move them one by one.
+     */
+    skipQueuedInternal(): number {
+      const n = Number(st(SQL.skipQueuedInternal).run(o.now()).changes);
+      state.waiting -= n;
+      state.c.crawled += n;
+      state.c.queued -= n;
+      pending += n;
+      return n;
     },
 
     // ---- counters -------------------------------------------------------------------------------------------

@@ -154,6 +154,16 @@ describe("overview", () => {
     });
   });
 
+  it("every view and filter count equals the total the grid reads for it (the one-pass sums match the rows query)", () => {
+    for (const v of VIEWS) {
+      expect([v.id, o.views[v.id]]).toEqual([v.id, queryRows(db, q(v.id), 0).total]);
+      for (const f of filtersOfView(v.id)) {
+        const total = queryRows(db, q(v.id, { filter: f }), 0).total;
+        expect([`${v.id}:${f}`, o.filters[`${v.id}:${f}` as keyof typeof o.filters] ?? 0]).toEqual([`${v.id}:${f}`, total]);
+      }
+    }
+  });
+
   it("filter counts, omitting zeros", () => {
     expect(o.filters["response:2xx"]).toBe(15);
     expect(o.filters["response:3xx"]).toBe(4);

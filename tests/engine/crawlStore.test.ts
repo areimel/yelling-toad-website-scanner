@@ -63,7 +63,7 @@ describe("frontier", () => {
     const b = s.enqueue("https://a.test/p", { internal: false, depth: 1, foundFrom: 9 });
     const c = s.enqueue("https://a.test/p", { internal: true, depth: 5, foundFrom: 9 });
     expect(a.isNew).toBe(true);
-    expect(b).toEqual({ id: a.id, isNew: false });
+    expect(b).toEqual({ id: a.id, isNew: false, held: false });
     expect(c.isNew).toBe(false);
     expect(row(db, a.id)).toMatchObject({ depth: 1, found_from: 7, internal: 1, host: "a.test", state: 0 });
     expect(s.idOf("https://a.test/p")).toBe(a.id);
@@ -92,6 +92,26 @@ describe("frontier", () => {
 });
 
 describe("saveUrl", () => {
+  it("enqueue says held only for a known row skipped as limit, and the answer survives a rolled-back revive", () => {
+    const db = mem();
+    const s = make(db);
+    const a = s.enqueue("https://a.test/a", I);
+    const b = s.enqueue("https://a.test/b", I).id;
+    expect([a.isNew, a.held]).toEqual([true, false]);
+    s.begin();
+    s.markSkipped(a.id, "limit");
+    s.markSkipped(b, "blocked_robots");
+    s.commit();
+    expect(s.enqueue("https://a.test/a", I).held).toBe(true);
+    expect(s.enqueue("https://a.test/b", I).held).toBe(false);
+    s.begin();
+    expect(() => s.guarded(() => { s.revive(a.id); throw new Error("boom"); })).toThrow("boom");
+    s.commit();
+    expect(s.enqueue("https://a.test/a", I).held).toBe(true);
+    s.batch(() => s.revive(a.id));
+    expect(s.enqueue("https://a.test/a", I).held).toBe(false);
+  });
+
   it("writes every column, the response and the issues", () => {
     const db = mem();
     const s = make(db);

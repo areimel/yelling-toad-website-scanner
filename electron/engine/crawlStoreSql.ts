@@ -19,7 +19,7 @@ const SAVE_COLS = [
 
 export const SQL = {
   enqueue: `INSERT INTO urls(url, host, internal, state, depth, found_from) VALUES (?, ?, ?, 0, ?, ?)
-    ON CONFLICT(url) DO UPDATE SET depth = MIN(depth, excluded.depth) RETURNING id`,
+    ON CONFLICT(url) DO UPDATE SET depth = MIN(depth, excluded.depth) RETURNING id, state, index_reason`,
   idOf: "SELECT id FROM urls WHERE url = ?",
   take: `UPDATE urls SET state = 1 WHERE id IN
     (SELECT id FROM urls WHERE state = 0 AND (? = 0 OR internal = 1) ORDER BY depth, id LIMIT ?)
@@ -32,6 +32,7 @@ export const SQL = {
   response: "INSERT OR REPLACE INTO responses(url_id, headers) VALUES (?, ?)",
   issue: "INSERT OR IGNORE INTO issues(issue, url_id, detail) VALUES (?, ?, NULL)",
   skip: "UPDATE urls SET state = 3, crawled_at = ?, indexable = 0, index_reason = ?, kind = COALESCE(?, kind) WHERE id = ?",
+  skipQueuedInternal: "UPDATE urls SET state = 3, crawled_at = ?, indexable = 0, index_reason = NULL WHERE state = 0 AND internal = 1",
   skipIssue: "INSERT OR IGNORE INTO issues(issue, url_id, detail) SELECT 'blocked_robots', id, NULL FROM urls WHERE id = ? AND internal = 1",
   delLinks: "DELETE FROM links WHERE from_id = ?",
   link: "INSERT INTO links(from_id, to_id, type, anchor, alt, nofollow, pos) VALUES (?, ?, ?, ?, ?, ?, ?)",

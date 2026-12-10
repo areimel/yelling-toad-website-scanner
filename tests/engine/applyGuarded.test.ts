@@ -27,7 +27,7 @@ describe("applyGuarded", () => {
     const out = { ...errorOutcome(item, d, "x"), targets: [target(1), target(2), target(3)], savesLinks: true } as Outcome;
     let calls = 0;
     const flaky = { ...store, enqueue: (...a: Parameters<typeof store.enqueue>) => { if (++calls === 3) throw new Error("boom"); return store.enqueue(...a); } };
-    const failure = applyGuarded(flaky as typeof store, item, out, new Set(), d);
+    const failure = applyGuarded(flaky as typeof store, item, out, d);
     expect(failure).toBe("boom");
     const c = store.counters();
     expect(c.discovered).toBe(one(db, "SELECT count(*) AS n FROM urls"));
@@ -45,7 +45,7 @@ describe("applyGuarded", () => {
   it("returns null and keeps everything when nothing throws", () => {
     const { db, store, item, d } = setup();
     const out = { ...errorOutcome(item, d, "x"), targets: [target(1), target(2)], savesLinks: true } as Outcome;
-    expect(applyGuarded(store, item, out, new Set(), d)).toBeNull();
+    expect(applyGuarded(store, item, out, d)).toBeNull();
     expect(store.counters().discovered).toBe(3);
     expect(one(db, "SELECT count(*) AS n FROM links")).toBe(2);
     store.commit();
