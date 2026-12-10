@@ -6,6 +6,7 @@
 - Update check: once at startup the app asks GitHub for the latest release and says so on Home; turn it off in Settings > Behaviour ("Check for new versions")
 - Choose what a crawl fetches: pages always, and PDFs, images, CSS, JS, videos, fonts or any file extensions you type, all off by default; a row under the address field and Settings > Crawling remember the choice, and the command line has matching flags (`--pdfs`, `--images`, `--extensions` and more). Crawls of image-heavy sites are much faster; unfetched images still show in the Images tab
 - Release notes links: the update notice and each App news entry open the release page in your browser
+- Performance monitor in the footer: CPU and memory for the whole app, with a breakdown by process; switch it off in Settings > Behaviour ("Show performance monitor")
 
 ## 0.1.0 - 2026-12-09
 

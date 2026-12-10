@@ -4,6 +4,7 @@ import { MAX_VERSION_LEN, isVersion, releaseUrl } from "../../shared/release";
 import { markRendererReady } from "../features/deepLink";
 import { openExternalHttps, openLink } from "../features/links";
 import { getUpdateStatus } from "../features/updateCheck";
+import { readPerfMetrics } from "../features/perfMetrics";
 import { log } from "../features/logger";
 import { setMenuContext } from "../menu";
 import { sanitizeMenuContext } from "../menuTemplate";
@@ -44,6 +45,7 @@ export function register(): void {
     if (logAllowed(Date.now())) log[level]("renderer", message);
   });
   handle("app:update-status", v.none, () => getUpdateStatus());
+  handle("app:perf-metrics", v.none, () => readPerfMetrics());
   handle("links:open-release", v.args(versionCheck), (version) => { openExternalHttps(releaseUrl(version)); });
   handle("links:open", v.args(v.oneOf(Object.keys(brand.links) as LinkKey[])), (key) => { openLink(key); });
 }
