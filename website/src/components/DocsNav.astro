@@ -1,0 +1,25 @@
+---
+import { url } from "../config/site";
+import { docs } from "../config/pages/docs";
+import type { DocsPageInfo } from "../config/pages/docs";
+interface Props { pages: DocsPageInfo[]; current?: string; }
+const { pages, current } = Astro.props;
+---
+<nav class="docs-nav" aria-label={docs.navLabel}>
+  <p class="docs-nav-title">{docs.pagesLabel}</p>
+  <ul>
+    {pages.map((page) => (
+      <li>
+        <a href={url(`docs/${page.slug}/`)} aria-current={page.slug === current ? "page" : undefined}>{page.title}</a>
+      </li>
+    ))}
+  </ul>
+</nav>
+<style>
+  .docs-nav-title { margin: 0 0 var(--space-3); font-family: var(--font-display); font-weight: 600; font-size: var(--step-1); }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li + li { margin-top: var(--space-1); }
+  a { display: block; padding: var(--space-1) var(--space-3); border-left: var(--select-bar) solid transparent; text-decoration: none; }
+  a:hover { background: var(--hover); }
+  a[aria-current="page"] { background: var(--selected); border-left-color: var(--accent); font-weight: 600; }
+</style>

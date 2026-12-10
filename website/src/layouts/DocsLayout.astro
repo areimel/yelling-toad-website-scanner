@@ -1,0 +1,98 @@
+---
+import SiteLayout from "./SiteLayout.astro";
+import PageHeading from "../components/PageHeading.astro";
+import Card from "../components/Card.astro";
+import DocsNav from "../components/DocsNav.astro";
+import { url } from "../config/site";
+import { docs } from "../config/pages/docs";
+import { getDocsPages } from "../lib/docsPages";
+
+interface Props {
+  title: string;
+  description: string;
+  /** Slug of the current page; marks it in the list and sets previous/next. Omit on the docs home. */
+  slug?: string;
+  /** The page's `##` headings, for "On this page". */
+  headings?: { slug: string; text: string }[];
+}
+const { title, description, slug, headings = [] } = Astro.props;
+const pages = await getDocsPages();
+const at = slug ? pages.findIndex((p) => p.slug === slug) : -1;
+const previous = at > 0 ? pages[at - 1] : undefined;
+const next = at >= 0 && at < pages.length - 1 ? pages[at + 1] : undefined;
+---
+<SiteLayout title={title} description={description}>
+  <PageHeading title={title} lede={description} />
+  <div class="container docs-layout">
+    <Card as="aside" class="docs-side">
+      <DocsNav pages={pages} current={slug} />
+      {headings.length > 0 && (
+        <nav class="toc" aria-label={docs.onThisPage}>
+          <p class="toc-title">{docs.onThisPage}</p>
+          <ul>
+            {headings.map((heading) => (
+              <li><a href={`#${heading.slug}`}>{heading.text}</a></li>
+            ))}
+          </ul>
+        </nav>
+      )}
+      <p class="help">
+        {docs.help.before} <a href={url("contact/")}>{docs.help.linkText}</a> {docs.help.after}
+      </p>
+    </Card>
+    <div class="docs-main">
+      <article class="prose"><slot /></article>
+      {(previous || next) && (
+        <nav class="pager" aria-label={docs.pagerLabel}>
+          {previous ? (
+            <a class="pager-link" rel="prev" href={url(`docs/${previous.slug}/`)}>
+              <span class="pager-label">{docs.previous}</span>
+              <span class="pager-title">{previous.title}</span>
+            </a>
+          ) : <span />}
+          {next ? (
+            <a class="pager-link pager-next" rel="next" href={url(`docs/${next.slug}/`)}>
+              <span class="pager-label">{docs.next}</span>
+              <span class="pager-title">{next.title}</span>
+            </a>
+          ) : <span />}
+        </nav>
+      )}
+    </div>
+  </div>
+</SiteLayout>
+<style>
+  .docs-layout {
+    display: grid;
+    grid-template-columns: 260px minmax(0, 1fr);
+    gap: var(--space-7);
+    align-items: start;
+    padding-bottom: var(--space-9);
+  }
+  .docs-side { position: sticky; top: var(--space-5); max-height: calc(100vh - var(--space-6)); overflow-y: auto; padding: var(--space-4); }
+  .toc { margin-top: var(--space-5); padding-top: var(--space-4); border-top: var(--line-width) solid var(--line); }
+  .toc-title { margin: 0 0 var(--space-3); font-family: var(--font-display); font-weight: 600; font-size: var(--step-1); }
+  .toc ul { list-style: none; margin: 0; padding: 0; }
+  .toc li + li { margin-top: var(--space-2); }
+  .toc a { text-decoration: none; }
+  .toc a:hover { text-decoration: underline; }
+  .help { margin: var(--space-5) 0 0; font-size: var(--step--1); color: var(--text-muted); }
+  .docs-main { min-width: 0; }
+  .docs-main :global(.prose) { min-width: 0; }
+  /* A table wider than the column scrolls inside itself. */
+  .docs-main :global(.prose table) { display: block; max-width: 100%; overflow-x: auto; }
+  .docs-main :global(.prose img) { max-width: 100%; height: auto; }
+  .docs-main :global(.prose :is(h2, h3)) { scroll-margin-top: var(--space-5); }
+  .pager { display: flex; justify-content: space-between; gap: var(--space-4); margin-top: var(--space-7); padding-top: var(--space-5); border-top: var(--line-width) solid var(--line); }
+  .pager-link { display: flex; flex-direction: column; gap: var(--space-1); max-width: 48%; padding: var(--space-3) var(--space-4); border: var(--line-width) solid var(--line); border-radius: var(--radius); text-decoration: none; }
+  .pager-link:hover { background: var(--hover); }
+  .pager-next { text-align: right; margin-left: auto; }
+  .pager-label { font-size: var(--step--1); color: var(--text-muted); }
+  .pager-title { font-weight: 600; }
+  @media (max-width: 760px) {
+    .docs-layout { grid-template-columns: 1fr; gap: var(--space-5); }
+    .docs-side { position: static; max-height: none; overflow: visible; }
+    .pager { flex-direction: column; }
+    .pager-link { max-width: none; }
+  }
+</style>
