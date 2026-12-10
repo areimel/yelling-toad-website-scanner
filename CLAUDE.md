@@ -72,7 +72,8 @@ electron/                 main process (Node)
                           (re-reads the crawl list while the CLI crawls)
   features/               appProtocol.ts + appServe.ts, deepLink.ts + deepLinkParse.ts, files.ts + filesCore.ts (dialogs),
                           tray.ts, notifications.ts, logger.ts, links.ts, powerSave.ts, assets.ts,
-                          updateCheck.ts + updateCheckCore.ts (the one GitHub release request; the pure parse and state)
+                          updateCheck.ts + updateCheckCore.ts (the one GitHub release request; the pure parse and state),
+                          perfMetrics.ts + perfMetricsCore.ts (app:perf-metrics)
   ipc/                    handle.ts (handle, handleDrop, emit), validate.ts (v.*), app.ts data.ts settings.ts,
                           crawl.ts + crawlArgs.ts (the crawl:* validators, kept apart so tests load them), index.ts
   store/                  the template's collection store (config.ts + configCore.ts, backend.ts, backends/json.ts and
@@ -92,7 +93,7 @@ shared/                   imports neither electron nor React
   collections/            base.ts, heal.ts, crawls.ts (the only collection), index.ts (COLLECTIONS)
   throttle.ts             leading + trailing throttle with an injectable clock (crawl:progress)
   format.ts               counts, times, byte sizes and durations as words (the renderer and the CLI)
-  commands.ts settings.ts theme.ts csp.ts superseded.ts
+  commands.ts settings.ts theme.ts csp.ts superseded.ts perf.ts
 renderer/
   apps/                   registry.ts (BASE_APPS: crawls, crawler; DEV_APPS: styleguide), types.ts
     crawls/               CrawlsApp, CrawlRow, RenameCrawlDialog, crawlsModel.ts (filter, name check), crawls.css
@@ -107,12 +108,14 @@ renderer/
                           crawler TopBar; not common, so no styleguide sheet
   hooks/                  usePagedRows (+ pagedRowsModel.ts: 100-row pages, LRU of 20, epoch refresh), useCollection,
                           useSettings, useAppEvent, useShortcuts, useDismiss, useLatest, useCrawlActions (start a crawl or
-                          resume one, then navigate to the crawler; toasts an error), useNow (a clock tick for "2 h ago")
+                          resume one, then navigate to the crawler; toasts an error), useNow (a clock tick for "2 h ago"),
+                          usePerfMetrics (polls app:perf-metrics for the footer)
   settings/               SettingsScreen, AppearanceSection, ThemeControls, CrawlSection + crawlSectionModel.ts, DataSection,
                           AboutSection
   shell/                  the template's shell; home/ is Home (Home.tsx: layout and the crawls read; HomeActions.tsx: start
                           form, resume or running strip, shortcut tiles; HomeRecents.tsx: 5 newest crawls; HomeNews.tsx: update
-                          notice and 4 newest changelog entries; homeModel.ts: pure picks and HOME_TILES; home.css)
+                          notice and 4 newest changelog entries; homeModel.ts: pure picks and HOME_TILES; home.css),
+                          PerfMonitor.tsx + perfMonitorModel.ts (the footer's CPU and RAM readout)
   theme/ styles/ utils/ types/   tokens (themes/toad.css added), styles (grid.css, tabs.css); utils/format.ts re-exports
                           shared/format.ts; utils/changelog.ts keeps only the ?raw CHANGELOG import
 tests/                    vitest: engine/ (engine end to end against the fixture site, fetcher, robots, extraction, rules,
@@ -158,6 +161,7 @@ The template's plumbing is unchanged; the short version:
 - **Commands.** One table: `SHELL_COMMANDS` and `goCommands()` in `shared/commands.ts`, plus each app's `commands` (`crawls.new` key `n`; `crawler.start|pause|resume|stop`, `crawler.export` `CmdOrCtrl+E`, `crawler.focusSearch` key `/`). It drives the shortcuts, the native menu, tooltips (`hint()`), the palette and the `?` help. Handlers register with `useCommandHandlers`; the palette lists only commands with a handler.
 - **Shell.** `renderer/apps/registry.ts` is the only list of sheets; array order is the sheet number and `Ctrl/Cmd+1..9`. Each sheet is lazy loaded behind an `ErrorBoundary`. `router.ts` reduces `home | settings | app(appId, recordId)`; `START_ROUTE` is home, and an unknown app goes home. Home is not a sheet (no number, no rail entry).
 - **Home and App news.** The changelog (`CHANGELOG.md`, bundled with `?raw`) is the only source of news; `shared/changelog.ts` parses it and `HomeNews` shows the 4 newest entries. Home's update notice reads `app:update-status` and shows "Version X is available" with a Get it button (`links:open-release`). The Crawl again and Resume actions use `useCrawlActions`; the form is disabled while a crawl is running. Apps use `ShellContext` hooks (`useShell`, `useTitleInfo`, `useCommandHandlers`, `useNavigationGuard`).
+- **Performance monitor.** The footer shows CPU and RAM for every app process left of the title block (`renderer/shell/PerfMonitor.tsx`), with a breakdown popover; `usePerfMetrics` polls `app:perf-metrics` (`invoke<[], PerfMetrics>`, no arguments) every `PERF_POLL_MS` (2 s) only while `showPerfMonitor` is on and the window is visible. Main sums `app.getAppMetrics()` (its only caller, since CPU is measured since the last call) in `perfMetricsCore.ts`: CPU divided by the core count (share of the machine, 0..100), working set memory, grouped as app (main and the crawl worker), window, render, gpu, other. At or over `PERF_THRESHOLDS` (80% CPU, 1.5 GiB) a figure is red and reads "High".
 - **Styleguide.** Dev only (`__STYLEGUIDE__`, false for `--mode release`); every common component needs a sheet (`tests/styleguideCoverage.test.ts`); `docs/guides/styleguide.md`.
 - **Deep links.** `yelling-toad://home`, `://settings`, `://open/<appId>[/<recordId>]` (`deepLinkParse.ts`, strict), for example `yelling-toad://open/crawler/<crawlId>`. Links that arrive before `app:ready` are queued. Registered as the default protocol client only when packaged.
 
