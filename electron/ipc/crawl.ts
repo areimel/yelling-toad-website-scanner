@@ -5,6 +5,7 @@ import { isHttpUrl } from "../features/crawl/crawlManagerCore";
 import { queryOverview, queryRows } from "../features/crawl/crawlQuery";
 import { readerFor } from "../features/crawl/crawlReader";
 import { exportCsv } from "../features/crawl/csvExport";
+import { setQueueHold } from "../features/jobs/jobQueue";
 import { handle } from "./handle";
 import { crawlArgs as a } from "./crawlArgs";
 
@@ -21,9 +22,10 @@ function urlOf(crawlId: string, urlId: number): string {
 }
 
 export function register(): void {
-  handle("crawl:start", a.start, (args) => startCrawl(args));
+  // A manual start lifts the hold only once the crawl is running: lifting first would let the queue race it.
+  handle("crawl:start", a.start, async (args) => { const r = await startCrawl(args); setQueueHold(false); return r; });
   handle("crawl:pause", a.id, (id) => pauseCrawl(id));
-  handle("crawl:resume", a.id, (id) => resumeCrawl(id));
+  handle("crawl:resume", a.id, async (id) => { await resumeCrawl(id); setQueueHold(false); });
   handle("crawl:stop", a.id, (id) => stopCrawl(id));
   handle("crawl:delete", a.id, (id) => deleteCrawl(id));
   handle("crawl:active", a.none, () => activeProgress());

@@ -5,7 +5,7 @@
 import type { StartMessage } from "../../../shared/crawl/protocol";
 import { parseStartUrl } from "../../../shared/crawl/startUrl";
 import { toCrawlConfig } from "../../../shared/crawl/crawlSettings";
-import type { CrawlMode, CrawlProgress, StartCrawlResult } from "../../../shared/crawl/types";
+import type { CrawlMode, CrawlProgress, CrawlStatus, StartCrawlResult } from "../../../shared/crawl/types";
 import { createThrottle } from "../../../shared/throttle";
 import { emit } from "../../ipc/handle";
 import { collection } from "../../store/collection";
@@ -26,6 +26,18 @@ import { destroyRenderPool, prepareRenderPool } from "./renderPool";
 
 let current: CrawlSession | null = null;
 const crawls = () => collection("crawls");
+
+export interface CrawlEnd { crawlId: string; status: CrawlStatus | null }   // null: the worker never got ready
+let endListener: ((end: CrawlEnd) => void) | null = null;
+/** The job queue listens here (it imports this module, not the other way round). */
+export function setCrawlEndListener(cb: ((end: CrawlEnd) => void) | null): void { endListener = cb; }
+
+/** After the lock is released and `current` is cleared, on a later tick; a throwing listener is logged, never propagated. */
+function announceEnd(crawlId: string, status: CrawlStatus | null): void {
+  setImmediate(() => {
+    try { endListener?.({ crawlId, status }); } catch (e) { log.warn("crawl", `A crawl end listener failed: ${asError(e).message}`); }
+  });
+}
 
 /** The latest progress of the running crawl, or null when none runs. */
 export function activeProgress(): CrawlProgress | null {
@@ -83,7 +95,7 @@ function launch(crawlId: string, rec: { name: string; startUrl: string; mode: Cr
         },
         log: (level, msg, err) => log[level]("crawl", msg, err),
         render: renderPage,
-        onEnd(sess) {
+        onEnd(sess, end) {
           try {
             if (current === sess) { current = null; destroyRenderPool(); }
             throttle.cancel();
@@ -92,6 +104,7 @@ function launch(crawlId: string, rec: { name: string; startUrl: string; mode: Cr
           } finally {
             lock.release();       // whatever above threw, the next crawl must not be refused by our own lock
           }
+          announceEnd(crawlId, end.started ? end.status : null);
         },
       },
     });                                     // a spawn throw propagates here; current stays null

@@ -1,8 +1,8 @@
-import { appIpc } from "./app"; import { dataIpc } from "./data"; import { settingsIpc } from "./settings"; import { crawlIpc } from "./crawl";
+import { appIpc } from "./app"; import { dataIpc } from "./data"; import { settingsIpc } from "./settings"; import { crawlIpc } from "./crawl"; import { jobsIpc } from "./jobs";
 import type { InvokeSpec, DropSpec, EventSpec } from "./define";
 
-export const IPC_PARTS = { app: appIpc, data: dataIpc, settings: settingsIpc, crawl: crawlIpc } as const;
-export const IPC = { ...appIpc, ...dataIpc, ...settingsIpc, ...crawlIpc } as const;
+export const IPC_PARTS = { app: appIpc, data: dataIpc, settings: settingsIpc, crawl: crawlIpc, jobs: jobsIpc } as const;
+export const IPC = { ...appIpc, ...dataIpc, ...settingsIpc, ...crawlIpc, ...jobsIpc } as const;
 type Ipc = typeof IPC;
 type ChannelsOf<K> = { [C in keyof Ipc]: Ipc[C] extends K ? C : never }[keyof Ipc];
 export type InvokeChannel = ChannelsOf<InvokeSpec<any, any>>;

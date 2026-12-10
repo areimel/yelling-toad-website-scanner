@@ -5,6 +5,8 @@ import { COLLECTIONS, type CollectionName } from "../../shared/collections";
 import { BUNDLE_EXCLUDED } from "../features/crawl/crawlDataPolicy";
 import { resetCrawls } from "../features/crawl/crawlManager";
 import { pickOpenFile, pickSaveFile } from "../features/files";
+import { resumeQueue, suspendQueue } from "../features/jobs/jobQueue";
+import { reconcileSchedules } from "../features/jobs/scheduleRunner";
 import { getWindow } from "../window";
 import { getBackend } from "./backend";
 import { collection } from "./collection";
@@ -42,6 +44,7 @@ export async function importData(): Promise<{ imported: boolean; counts: Record<
   // puts back the collections already replaced, then throws.
   const targets = Object.fromEntries(bundled.map((n) => [n, collection(n)]));
   const counts = applyCollections(bundle, targets, () => updateSettings(bundle.settings), bundled);
+  reconcileSchedules();                      // imported schedules carry no trusted nextRunAt: main recomputes it
   return { imported: true, counts };
 }
 
@@ -50,9 +53,14 @@ export async function importData(): Promise<{ imported: boolean; counts: Record<
  * pushed to the renderer by the listeners. The window position and the log files are kept on purpose.
  */
 export async function resetData(): Promise<void> {
-  await resetCrawls();                       // stop a running crawl and delete the crawl files before the records go
-  const store = getBackend();
-  if (store.isNewer()) store.resetNewer();   // data from a newer version is moved aside, not deleted
-  for (const n of names) collection(n).clear();
-  resetSettings();
+  suspendQueue();                            // nothing may start while the crawls are stopped and the data goes
+  try {
+    await resetCrawls();                     // stop a running crawl and delete the crawl files before the records go
+    const store = getBackend();
+    if (store.isNewer()) store.resetNewer(); // data from a newer version is moved aside, not deleted
+    for (const n of names) collection(n).clear();
+    resetSettings();
+  } finally {
+    resumeQueue();                           // the app lives on
+  }
 }
