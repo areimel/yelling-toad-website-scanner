@@ -4,27 +4,30 @@
 @import "@fontsource/barlow-condensed/latin-500.css";
 @import "@fontsource/barlow-condensed/latin-600.css";
 
-/* Tokens: light "Vellum" (default) */
+/* Tokens: the app's Toad theme, soft contrast (renderer/theme/themes/toad.css). Each colour is light-dark(light, dark). */
 :root {
-  color-scheme: light;
-  --bg: #eef2f6;
-  --surface: #fbfcfe;
-  --surface-raised: #ffffff;
-  --text: #14315c;
-  --text-muted: #596E8C; /* spec #5E7391 is 4.3:1 on --bg; darkened for AA */
-  --line: #9db4d3;
-  --accent: #d1345b;
-  --accent-text: #b82a50; /* accent for text: --accent itself is 4.3:1 on --bg in light */
-  --accent-ink: #ffffff;
-  --danger: #b3261e;
-  --success: #1b6e3c;
+  color-scheme: light dark;
+  --bg: light-dark(#dde2c9, #292b1f);
+  --surface: light-dark(#eef1de, #31332a);
+  --surface-raised: light-dark(#f8faee, #3a3d2e);
+  --text: light-dark(#3b3a26, #d6cfb6);
+  --text-muted: light-dark(#5a5a3c, #b0ab8e);
+  --line: light-dark(#b9be9c, #55593f);
+  --accent: light-dark(#9a5a12, #d9922e);
+  --accent-text: light-dark(#9a5a12, #e09a38);
+  --accent-ink: light-dark(#ffffff, #1c1d12);
+  --danger: light-dark(#b3261e, #e2574c);
+  --danger-text: light-dark(#9e2a20, #f29a86);
+  --success: light-dark(#2a6b3f, #86cf9a);
   --hover: color-mix(in srgb, var(--text) 7%, transparent);
-  --selected: color-mix(in srgb, var(--accent) 14%, transparent);
-  --scrim: color-mix(in srgb, #14315c 55%, transparent);
+  --selected: color-mix(in srgb, var(--accent) 16%, transparent);
+  --scrim: color-mix(in srgb, var(--bg) 72%, transparent);
+  --grid: color-mix(in srgb, var(--line) 40%, transparent);
+  --control-border: var(--text-muted);
   --focus: var(--accent-text);
 
   --font-body: "Barlow", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-display: "Barlow Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Barlow Condensed", "Barlow", "Arial Narrow", sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
 
   --step--1: clamp(0.84rem, 0.82rem + 0.1vw, 0.9rem);
@@ -46,53 +49,19 @@
   --space-9: 96px;
   --radius: 2px;
   --line-width: 1px;
+  --rule-width: 2px;   /* the ink rule under a sheet's head and round the start form */
+  --row-h: 28px;       /* a results grid row */
+  --select-bar: 3px;   /* the accent bar on a selected row */
+  --bullet: 7px;       /* the square before a label */
   --measure: 65ch;
   --container: 1200px;
 
   font-family: var(--font-body);
   font-synthesis: none;
 }
-
-/* Dark "Cyanotype": system preference, unless light is forced */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    color-scheme: dark;
-    --bg: #0f2a52;
-    --surface: #163868;
-    --surface-raised: #1d447c;
-    --text: #e6eefa;
-    --text-muted: #a9bedd;
-    --line: #4f76ae;
-    --accent: #ffd166;
-    --accent-text: #ffd166;
-    --accent-ink: #0f2a52;
-    --danger: #ff9ea5;
-    --success: #7fdba3;
-    --hover: color-mix(in srgb, var(--text) 9%, transparent);
-    --selected: color-mix(in srgb, var(--accent) 18%, transparent);
-    --scrim: color-mix(in srgb, #0f2a52 70%, transparent);
-    --focus: var(--accent-text);
-  }
-}
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --bg: #0f2a52;
-  --surface: #163868;
-  --surface-raised: #1d447c;
-  --text: #e6eefa;
-  --text-muted: #a9bedd;
-  --line: #4f76ae;
-  --accent: #ffd166;
-  --accent-text: #ffd166;
-  --accent-ink: #0f2a52;
-  --danger: #ff9ea5;
-  --success: #7fdba3;
-  --hover: color-mix(in srgb, var(--text) 9%, transparent);
-  --selected: color-mix(in srgb, var(--accent) 18%, transparent);
-  --scrim: color-mix(in srgb, #0f2a52 70%, transparent);
-  --focus: var(--accent-text);
-}
+/* The theme toggle forces a scheme; without it the system's choice applies. */
 :root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
 
 /* Base */
 * { box-sizing: border-box; }
@@ -110,10 +79,9 @@ h1, h2, h3, h4 {
   font-family: var(--font-display);
   font-weight: 600;
   line-height: 1.1;
-  letter-spacing: -0.01em;
   text-wrap: balance;
 }
-h1 { font-size: var(--step-5); letter-spacing: -0.02em; }
+h1 { font-size: var(--step-5); }
 h2 { font-size: var(--step-3); }
 h3 { font-size: var(--step-1); }
 h4 { font-size: var(--step-0); }
@@ -125,8 +93,8 @@ button { cursor: pointer; }
 img, svg, video { display: block; max-width: 100%; height: auto; }
 code, kbd, pre { font-family: var(--font-mono); font-size: 0.9em; }
 pre code { font-size: inherit; }
-:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
-::selection { background: var(--accent); color: var(--accent-ink); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+::selection { background: color-mix(in srgb, var(--accent) 32%, transparent); }
 
 /* Layout */
 .container { width: min(var(--container), calc(100% - 2 * var(--space-4))); margin-inline: auto; }
@@ -159,19 +127,19 @@ pre code { font-size: inherit; }
 .prose pre code { padding: 0; background: none; border: 0; font-size: inherit; }
 .prose blockquote { margin: 0 0 var(--space-4); padding-left: var(--space-4); border-left: 2px solid var(--line); color: var(--text-muted); }
 
-/* Drafting grid: minor and major lines */
+/* Drafting grid, as on the app's Home */
 .grid-paper {
-  --grid-minor: 24px;
-  --grid-major: 120px;
-  --grid-minor-line: color-mix(in srgb, var(--line) 22%, transparent);
-  --grid-major-line: color-mix(in srgb, var(--line) 40%, transparent);
-  background-image:
-    linear-gradient(var(--grid-major-line) 1px, transparent 1px),
-    linear-gradient(90deg, var(--grid-major-line) 1px, transparent 1px),
-    linear-gradient(var(--grid-minor-line) 1px, transparent 1px),
-    linear-gradient(90deg, var(--grid-minor-line) 1px, transparent 1px);
-  background-size: var(--grid-major) var(--grid-major), var(--grid-major) var(--grid-major), var(--grid-minor) var(--grid-minor), var(--grid-minor) var(--grid-minor);
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 24px 24px;
 }
+
+/* A boxed sheet on the grid, with the app's ink rule under its head */
+.sheet { background: var(--surface); border: var(--line-width) solid var(--line); }
+.sheet-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-4); padding: var(--space-4) var(--space-5); border-bottom: var(--rule-width) solid var(--text); }
+
+/* A small label led by an accent square (the app's kicker) */
+.kicker { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-3); color: var(--text-muted); font-size: 0.8125rem; font-weight: 500; letter-spacing: 0.04em; }
+.kicker::before { content: ""; flex: none; width: var(--bullet); height: var(--bullet); background: var(--accent); }
 
 /* Accessibility utilities */
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }

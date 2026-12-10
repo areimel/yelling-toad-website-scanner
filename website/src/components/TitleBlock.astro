@@ -1,14 +1,13 @@
 ---
 import { product } from "../config/site";
-interface Props { sheetTitle: string; sheet?: number; sheets?: number; revision?: string; }
-const { sheetTitle, sheet, sheets, revision } = Astro.props;
+interface Props { sheetTitle: string; sheet?: number; sheets?: number; }
+const { sheetTitle, sheet, sheets } = Astro.props;
 const cells: { label: string; value: string; wide?: boolean }[] = [
   { label: "Project", value: product.name, wide: true },
-  { label: "Drawing", value: sheetTitle, wide: true },
+  { label: "Page", value: sheetTitle, wide: true },
   ...(sheet && sheets ? [{ label: "Sheet", value: `${sheet} of ${sheets}` }] : []),
-  { label: "Drawn by", value: product.author.name },
+  { label: "Made by", value: product.author.name },
   { label: "Licence", value: product.license },
-  ...(revision ? [{ label: "Revision", value: revision }] : []),
 ];
 ---
 <dl class="title-block">

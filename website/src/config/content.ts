@@ -74,14 +74,13 @@ export const footer = {
   repositoryLabel: "Source on GitHub",
   authorCredit: `Made by ${product.author.name}`,
   licenseNote: `Released under the ${product.license} licence.`,
-  revision: "Revision A",
 };
 
 /** Page title and social defaults. Feeds SiteLayout. */
 export const meta = {
   homeTitle: `${product.name}: ${product.shortDescription}`,
   titleSuffix: product.name,
-  socialImageAlt: `${product.name}, ${product.shortDescription.toLowerCase()}`,
+  socialImageAlt: `${product.name}: ${product.shortDescription}`,
   /** Browser chrome colour per scheme; keep equal to --bg in src/styles/global.css. */
-  themeColors: { light: "#EEF2F6", dark: "#0F2A52" },
+  themeColors: { light: "#dde2c9", dark: "#292b1f" },
 };

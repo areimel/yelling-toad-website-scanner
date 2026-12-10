@@ -14,7 +14,7 @@ const { sheetTitle, sheet, sheets } = Astro.props;
       </nav>
       <p class="credit"><a href={product.author.url}>{footer.authorCredit}</a>. {footer.licenseNote}</p>
     </div>
-    <TitleBlock sheetTitle={sheetTitle} sheet={sheet} sheets={sheets} revision={footer.revision} />
+    <TitleBlock sheetTitle={sheetTitle} sheet={sheet} sheets={sheets} />
   </div>
 </footer>
 <style>
