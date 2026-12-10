@@ -60,20 +60,21 @@ export function AppShell() {
   }), [route, appIndex, navigate, toasts.push, confirm.confirm, hintOf]);
   const internals = useMemo<ShellInternals>(() => ({ registry, setTitleInfo, setGuard }), [registry, setGuard]);
 
-  const logError = (e: Error) => fire(() => window.app.invoke("log:write", "error", `${name}: ${e.stack ?? e.message}`.slice(0, 2000)), "Writing the log");
   const runnable = paletteOpen ? commands.filter((c) => registry.has(c.id)) : [];
 
-  let content;
-  if (route.view === "home") {
-    content = <Home openHelp={() => setHelpOpen(true)} />;
-  } else {
+  // Memoised on what picks the sheet: shell state such as titleInfo (a crawl's count changes several times a second)
+  // then re-renders the chrome only. The sheet still follows the route and its other state through ShellContext.
+  const isHome = route.view === "home";
+  const content = useMemo(() => {
+    if (isHome) return <Home openHelp={() => setHelpOpen(true)} />;
+    const logError = (e: Error) => fire(() => window.app.invoke("log:write", "error", `${name}: ${e.stack ?? e.message}`.slice(0, 2000)), "Writing the log");
     const Sheet = app ? app.component : SettingsScreen;
-    content = (
+    return (
       <ErrorBoundary resetKey={app?.id ?? "settings"} onError={logError}>
         <Suspense fallback={<div className="app-root shell-loading"><Spinner label={`Loading ${name}`} /></div>}><Sheet /></Suspense>
       </ErrorBoundary>
     );
-  }
+  }, [isHome, app, name]);
 
   return (
     <ShellProvider api={api} internals={internals}>
