@@ -7,6 +7,7 @@
 - Choose what a crawl fetches: pages always, and PDFs, images, CSS, JS, videos, fonts or any file extensions you type, all off by default; a row under the address field and Settings > Crawling remember the choice, and the command line has matching flags (`--pdfs`, `--images`, `--extensions` and more). Crawls of image-heavy sites are much faster; unfetched images still show in the Images tab
 - Release notes links: the update notice and each App news entry open the release page in your browser
 - Performance monitor in the footer: CPU and memory for the whole app, with a breakdown by process; switch it off in Settings > Behaviour ("Show performance monitor")
+- Faster, steadier crawls: a crawl with a URL limit no longer hangs when many pages are still waiting; crawling is about a third faster (a 30,000-page test site went from 71 s to 47 s); the tab and issue counts are read in two passes instead of one per view and less often on very large crawls, so the window stays responsive; the results grid no longer redraws every row on each progress update; and a finished crawl leaves no `-wal` file behind
 
 ## 0.1.0 - 2026-12-09
 
