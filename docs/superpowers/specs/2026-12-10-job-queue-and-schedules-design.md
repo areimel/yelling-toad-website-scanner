@@ -76,11 +76,14 @@ Contracts: `shared/jobs/types.ts`, `shared/collections/jobs.ts`, `shared/collect
 - `pump()` runs after: a crawl ends, a job is added, hold is lifted, startup, and the CLI's crawl going away. It asks
   `pickStartable({jobs, running, maxParallel: 1, held, suspended, cliBusy})`; for the job it returns, it removes the
   job from the queue and calls the existing `startCrawl({url, mode})`.
-- A job with `lastError` set is not picked; it stays until removed or retried (Retry clears the error via
-  `jobs:add` of the same address and removal of the old job, done by the page as two calls; no new channel).
+- A job with `lastError` set is not picked; it stays until removed or retried. Retry (`jobs:retry`) clears the error
+  in place, so the job keeps its position and its source, and pumps.
 - If `startCrawl` refuses because the CLI holds the lock or a crawl is already running, the job is put back at the
   head unchanged. Any other failure puts it back with `lastError` (clipped to 200) and the pump goes on to the next.
-- **Hold.** In memory, not saved. Set with reason `paused` when a run ends `paused` (the owner pressed Pause), with
+- **Hold.** In memory, not saved. It applies to every job, scheduled ones included. Set with reason `paused` when a
+  run ends `paused` (the owner pressed Pause) while jobs wait (with an empty queue no hold is set: a hold nobody can
+  see would silently stall a schedule that comes due later). A run that ends `done`, `stopped` or `failed` never
+  holds: the queue goes on. Also set with
   `startup` at launch when jobs are left over, and with `manual` from the Queue tab. Lifted by "Continue queue"
   (`jobs:hold false`), and by starting or resuming any crawl by hand. A run that ends `interrupted` only happens on
   shutdown, where the queue is suspended anyway.
@@ -103,9 +106,16 @@ Contracts: `shared/jobs/types.ts`, `shared/collections/jobs.ts`, `shared/collect
 - `runScheduleNow` queues a job and sets `lastRunAt`; `nextRunAt` is unchanged.
 - The crawl a scheduled job starts is an ordinary crawl record; the existing "Crawl finished" notification covers it.
 
+- The same address may be queued more than once, and a queued job waits as long as it must: a scheduled job that
+  sat behind a long crawl still runs, however late.
+- Fetch types (the tick boxes on the start form) are ordinary settings, saved when the form is submitted. A queued or
+  scheduled job does not carry them: like every other setting, they are read when the job starts.
+- `nextRunAt` is computed when a schedule is saved, when it runs, at startup and when the machine wakes. A change of
+  the system time zone while the app runs is picked up only at the next of those.
+
 ## IPC
 
-New part `jobs` (`shared/ipc/jobs.ts`): `jobs:add`, `jobs:hold`, `jobs:status`, `jobs:save-schedule`,
+New part `jobs` (`shared/ipc/jobs.ts`): `jobs:add`, `jobs:retry`, `jobs:hold`, `jobs:status`, `jobs:save-schedule`,
 `jobs:remove-schedule`, `jobs:run-schedule`, and the event `jobs:status-changed`. Validators in
 `electron/ipc/jobsArgs.ts` (address <= 2048, mode, record ids, the rule's fields by shape). `jobs:add` and
 `jobs:save-schedule` are, with `crawl:start`, the only channels that take an address from the page.
@@ -115,7 +125,7 @@ New part `jobs` (`shared/ipc/jobs.ts`): `jobs:add`, `jobs:hold`, `jobs:status`, 
 - **Jobs sheet** (`renderer/apps/jobs/`, after `crawler` in `BASE_APPS`, icon `clock`, command `jobs.newSchedule`).
 - **Queue tab.** The running crawl (name, status, Open). The hold strip when held, with its reason in words and
   "Continue queue"; otherwise a quiet "Hold queue" button when jobs wait. The waiting jobs, numbered in run order:
-  address, mode, source ("From schedule: <name>"), `lastError` in the danger tone with Retry, Move up, Move down,
+  address, mode, source ("From schedule: <name>", or "From a deleted schedule"), `lastError` in the danger tone with Retry, Move up, Move down,
   Remove. An add row reusing `StartForm`. Empty state: "Nothing is waiting. Add a crawl here or from the start form
   while another is running."
 - **Schedules tab.** A line: "Schedules run while Yelling Toad is open or in the tray. A run missed while it was
