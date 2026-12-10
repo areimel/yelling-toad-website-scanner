@@ -19,7 +19,7 @@ const SAVE_COLS = [
 
 export const SQL = {
   enqueue: `INSERT INTO urls(url, host, internal, state, depth, found_from) VALUES (?, ?, ?, 0, ?, ?)
-    ON CONFLICT(url) DO UPDATE SET depth = MIN(depth, excluded.depth) RETURNING id`,
+    ON CONFLICT(url) DO UPDATE SET depth = MIN(depth, excluded.depth) RETURNING id, state, index_reason`,
   idOf: "SELECT id FROM urls WHERE url = ?",
   take: `UPDATE urls SET state = 1 WHERE id IN
     (SELECT id FROM urls WHERE state = 0 AND (? = 0 OR internal = 1) ORDER BY depth, id LIMIT ?)

@@ -56,15 +56,14 @@ describe("applyOutcome with a kind hint", () => {
   it("marks a new unwanted target skipped with its kind, holds it, and revives it when a later link wants it", () => {
     const calls: string[] = [];
     const store = {
-      enqueue: () => ({ id: 7, isNew: calls.length === 0 }),
+      enqueue: () => ({ id: 7, isNew: calls.length === 0, held: calls.length > 0 }),
       markSkipped: (id: number, reason: string, kind?: string) => calls.push(`skip ${id} ${reason} ${kind}`),
       revive: (id: number) => calls.push(`revive ${id}`),
       saveLinks: () => undefined, saveUrl: () => undefined, requeue: () => undefined,
     } as never;
-    const held = new Set<number>();
-    applyOutcome(store, item, outcome([t(false)]), held);
-    expect([calls, [...held]]).toEqual([["skip 7 limit pdf"], [7]]);
-    applyOutcome(store, item, outcome([t(true)]), held);
-    expect([calls.at(-1), held.size]).toEqual(["revive 7", 0]);
+    applyOutcome(store, item, outcome([t(false)]));
+    expect(calls).toEqual(["skip 7 limit pdf"]);
+    applyOutcome(store, item, outcome([t(true)]));
+    expect(calls.at(-1)).toBe("revive 7");
   });
 });

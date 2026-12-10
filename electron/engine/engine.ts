@@ -58,7 +58,6 @@ export function createEngine(deps: EngineDeps): Engine {
   const ac = new AbortController();
   const buffer: QueuedUrl[] = [];          // taken (state fetching) but not started
   const inFlight = new Map<number, QueuedUrl>();
-  const held = new Set<number>();          // skipped as "limit" until a followable link reaches them
   let phase: "running" | "pausing" | "stopping" | "ended" = "running";
   let resolveDone: (end: EngineEnd) => void = () => undefined;
   const done = new Promise<EngineEnd>((r) => { resolveDone = r; });
@@ -112,7 +111,6 @@ export function createEngine(deps: EngineDeps): Engine {
       meta = store.readCrawl();
       if (meta === null) throw new Error("This crawl has no saved settings to resume from");
       store.batch(() => { store.resetFetching(); store.setStatus("running"); });
-      for (const r of db.prepare("SELECT id FROM urls WHERE state = 3 AND index_reason IS NULL").all() as { id: number }[]) held.add(r.id);
       internalFetched = (db.prepare("SELECT count(*) AS n FROM urls WHERE internal = 1 AND state = 2").get() as { n: number }).n;
     } else {
       const startUrl = normalizeUrl(s.startUrl);
@@ -227,7 +225,7 @@ export function createEngine(deps: EngineDeps): Engine {
     if (item.internal && out.kind !== "saved") internalFetched--;
     try {
       store.begin();
-      const failure = applyGuarded(store, item, out, held, pipe as PipelineDeps);
+      const failure = applyGuarded(store, item, out, pipe as PipelineDeps);
       if (failure !== null) log("warn", `Could not save ${item.url}: ${failure}`);
       else if (out.kind === "saved" && out.note !== undefined) log("warn", out.note);
       if (store.due() || now() - lastCommit >= commitMs) flush();
