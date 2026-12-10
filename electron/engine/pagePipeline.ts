@@ -205,20 +205,20 @@ export async function processUrl(item: QueuedUrl, d: PipelineDeps, signal: Abort
 
 /**
  * Writes one outcome: enqueues every target first, then the page's links in one saveLinks call, then the URL row.
- * `held` holds ids marked skipped because no wanted link reached them yet. Call inside the store's open batch.
+ * A target no wanted link has reached yet is marked skipped ("limit") and held; a later wanted link revives it (enqueue
+ * says whether a known row is held). Call inside the store's open batch.
  */
-export function applyOutcome(store: CrawlStore, item: QueuedUrl, outcome: Outcome, held: Set<number>): void {
+export function applyOutcome(store: CrawlStore, item: QueuedUrl, outcome: Outcome): void {
   if (outcome.kind === "aborted") { store.requeue(item.id); return; }
   if (outcome.kind === "blocked") { store.markSkipped(item.id, "blocked_robots"); return; }
   const links: LinkInput[] = [];
   let redirectTo: number | null = null;
   outcome.targets.forEach((t, i) => {
-    const { id, isNew } = store.enqueue(t.url, { internal: t.internal, depth: t.depth, foundFrom: item.id });
+    const { id, isNew, held } = store.enqueue(t.url, { internal: t.internal, depth: t.depth, foundFrom: item.id });
     if (t.want) {
-      if (held.delete(id)) store.revive(id);
+      if (held) store.revive(id);
     } else if (isNew) {
       store.markSkipped(id, "limit", t.kind ?? undefined);
-      held.add(id);
     }
     if (i === outcome.redirectIndex) redirectTo = id;
     links.push({ toId: id, ...t.link });
@@ -232,13 +232,13 @@ export function applyOutcome(store: CrawlStore, item: QueuedUrl, outcome: Outcom
  * counter it moved is undone before the fallback error row is written (the counters then match the database).
  * Returns the error message when the fallback was used, else null.
  */
-export function applyGuarded(store: CrawlStore, item: QueuedUrl, outcome: Outcome, held: Set<number>, d: PipelineDeps): string | null {
+export function applyGuarded(store: CrawlStore, item: QueuedUrl, outcome: Outcome, d: PipelineDeps): string | null {
   try {
-    store.guarded(() => applyOutcome(store, item, outcome, held));
+    store.guarded(() => applyOutcome(store, item, outcome));
     return null;
   } catch (e) {
     const msg = (e instanceof Error ? e.message : String(e)).replace(/\s+/g, " ").slice(0, 300);
-    store.guarded(() => applyOutcome(store, item, errorOutcome(item, d, msg), held));
+    store.guarded(() => applyOutcome(store, item, errorOutcome(item, d, msg)));
     return msg;
   }
 }

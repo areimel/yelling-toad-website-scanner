@@ -91,6 +91,29 @@ describe("scheduler", () => {
     expect(s.readyAt("fast")).toBe(Number.NEGATIVE_INFINITY);
   });
 
+  it("drops idle hosts: at once without a delay, in a later sweep once a delay has passed, never with a Crawl-delay", () => {
+    const c = clock();
+    const s = createScheduler({ concurrency: 4, delayMs: 0, now: c.now });
+    for (let i = 0; i < 1000; i++) { s.start(`h${i}`); s.finish(`h${i}`); }
+    s.setHostDelay("slow", 2000);
+    s.start("slow");
+    s.finish("slow");
+    expect(s.hostCount()).toBe(1);
+    expect(s.readyAt("slow")).toBe(c.now() + 2000);
+
+    const d = createScheduler({ concurrency: 4, delayMs: 100, now: c.now });
+    d.start("a");
+    d.finish("a");
+    expect(d.readyAt("a")).toBe(c.now() + 100);
+    c.advance(150);
+    for (let i = 0; i < 300; i++) { d.start(`h${i}`); d.finish(`h${i}`); }
+    expect(d.readyAt("a")).toBe(Number.NEGATIVE_INFINITY);
+    expect(d.hostCount()).toBe(300);         // "a" swept; the 300 new hosts are still inside their delay
+    c.advance(150);
+    for (let i = 0; i < 212; i++) { d.start("z"); d.finish("z"); }
+    expect(d.hostCount()).toBe(1);           // the 512th finish swept them; "z" just ended
+  });
+
   it("ignores a finish without a start", () => {
     const c = clock();
     const s = createScheduler({ concurrency: 1, delayMs: 0, now: c.now });

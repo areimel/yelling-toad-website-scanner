@@ -1,5 +1,6 @@
 import type { LinkKey } from "../brand";
 import type { MenuContext } from "../commands";
+import type { PerfMetrics } from "../perf";
 import { event, invoke } from "./define";
 
 export interface AppInfo { version: string; platform: string; electron: string; chrome: string; node: string; isPackaged: boolean }
@@ -22,6 +23,7 @@ export const appIpc = {
   "window:toggle-fullscreen": invoke<[], void>(),
   "log:write": invoke<[level: "info" | "warn" | "error", message: string], void>(),  // max 2 000 chars, 20/min
   "app:update-status": invoke<[], UpdateStatus>(),       // the page polls; nothing is pushed
+  "app:perf-metrics": invoke<[], PerfMetrics>(),          // the footer polls every PERF_POLL_MS; nothing is pushed
   "links:open": invoke<[LinkKey], void>(),
   "links:open-release": invoke<[version: string], void>(),  // main builds the release address; the page sends no URL
 } as const;

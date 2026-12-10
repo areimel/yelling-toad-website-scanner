@@ -17,7 +17,7 @@ import { setPreventSleep } from "../powerSave";
 import { setTrayStatus } from "../tray";
 import { crawlIdOfFile } from "./crawlFilesCore";
 import { crawlFileExists, crawlPath, deleteCrawlFiles, listCrawlFiles } from "./crawlFiles";
-import { ALREADY_RUNNING, cliLockRefusal, finishedNotice, hostName, recordPatch, resumeError, trayText, workerBundlePath } from "./crawlManagerCore";
+import { ALREADY_RUNNING, cliLockRefusal, finishedNotice, hostName, recordPatch, resumeError, trayMenuText, trayText, workerBundlePath } from "./crawlManagerCore";
 import { closeAllReaders, closeReader } from "./crawlReader";
 import { renderPage } from "./crawlRender";
 import { readCrawlLock, takeCrawlLock } from "./dataFolder";
@@ -83,14 +83,14 @@ function launch(crawlId: string, rec: { name: string; startUrl: string; mode: Cr
           const now = Date.now();
           if (now - lastTrayAt >= 1000) {
             lastTrayAt = now;
-            setTrayStatus(trayText(p));
+            setTrayStatus(trayText(p), trayMenuText(p));
           }
         },
         onStatus({ status, progress: p, counters }) {
           throttle.push(p);
           throttle.flush();                 // before the record patch: the page sees the status change at once
           patchRecord(crawlId, recordPatch(status, counters, Date.now()));
-          setTrayStatus(trayText(p));
+          setTrayStatus(trayText(p), trayMenuText(p));
           if (status === "done") notify({ ...finishedNotice(rec.name, p), onClick: showWindow });
         },
         log: (level, msg, err) => log[level]("crawl", msg, err),
