@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Home is the first screen: start a crawl from an inline form, resume the last unfinished crawl, open shortcut tiles, see your five most recent crawls, and read App news
+- Update check: once at startup the app asks GitHub for the latest release and says so on Home; turn it off in Settings > Behaviour ("Check for new versions")
+- Release notes links: the update notice and each App news entry open the release page in your browser
+
 ## 0.1.0 - 2026-12-09
 
 **First demo of Yelling Toad**

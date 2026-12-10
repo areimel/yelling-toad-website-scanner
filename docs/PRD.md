@@ -128,7 +128,7 @@ Each statement is meant to be testable, by vitest against the fixture site (a sm
 2. None of the eight template demos (Notes, Tasks, Editor, Clipboard, Timer, System info, News, Player) is reachable, and their IPC channels, main-process features and dependencies (such as `markdown-it` and the media scheme) are gone.
 3. Settings, themes, the native menu, the command palette, the tray, notifications, data export and import, and the dev-only styleguide still work.
 4. Toad is the default theme and passes `pnpm theme:check toad` in all four variants (light and dark, soft and hard). The other five themes stay selectable.
-5. The app opens on the Crawls screen. The default window is 1280x800 and cannot be made smaller than 960x600.
+5. The app opens on Home, the landing screen (start a crawl, resume, recent crawls, App news). The default window is 1280x800 and cannot be made smaller than 960x600.
 
 ### P1: crawl engine
 
