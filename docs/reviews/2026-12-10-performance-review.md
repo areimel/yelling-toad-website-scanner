@@ -188,3 +188,19 @@ After the fixes I'll run the 30k measurement again (wall time, RSS, overview tim
 `pnpm typecheck && pnpm test` before each commit and `pnpm build` before the merge. CLAUDE.md's "Known gaps" and the
 CHANGELOG will need a line or two, but your main checkout has uncommitted edits to both, so I'll leave those two
 files alone and give you the text to add instead, unless you'd rather I commit them.
+
+## Results after the fixes
+
+Same 30,000-page generated site, same CLI command, on the built branch:
+
+| | Before | After |
+|---|---|---|
+| Wall time | 71.3 s | 46.5 s |
+| User / sys CPU | 45.6 s / 24.5 s | 33.7 s / 12.7 s |
+| Peak RSS | 290 MB | 347 MB (the 32 MB worker page cache, as expected) |
+| URLs, warnings, notices | 30,501 / 504 / 60,105 | identical |
+| `-wal` left after the crawl | 0 bytes (no reader open) | 0 bytes; also 0 with a reader open (new worker test) |
+| `crawl:overview` on the result | 280 ms | 76 ms, and spaced by its cost while a crawl runs |
+| `--max-urls 50` on a 5,000-page site | hung at 188 queued | `done` in under a second, 50 fetched, 730 skipped |
+
+Gates: `pnpm typecheck`, `pnpm test` (123 files, 1,938 tests), `pnpm build` and `pnpm test:e2e` (27 passed) all pass.
