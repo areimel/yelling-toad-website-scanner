@@ -35,16 +35,17 @@
 .home-empty { margin: 0; padding: var(--sp-3) 0; color: var(--text-muted); }
 
 /* The title block: a large address in the display face, the mode switch and Start beside it. */
-.home-form.start-form { align-items: flex-start; padding: var(--sp-3); border: var(--focus-w) solid var(--text); background: var(--bg); }
-.home-form .text-field input {
+.home-form .start-form-main { align-items: flex-start; padding: var(--sp-3); border: var(--focus-w) solid var(--text); background: var(--bg); }
+.home-form .start-form-url input {
   height: 56px; padding: 0 var(--sp-3);
   font-family: var(--font-display); font-size: var(--fs-2xl); font-weight: var(--fw-medium);
 }
-.home-form.start-form .segmented, .home-form.start-form .btn { height: 56px; }
+.home-form .start-form-main .segmented, .home-form .start-form-main .btn { height: 56px; }
+.home-form .fetch-types { padding-inline: var(--sp-3); }
 .home-form .segmented > button { height: auto; align-self: stretch; padding: 0 var(--sp-3); }
-.home-form.start-form .btn { padding: 0 var(--sp-4); font-size: var(--fs-lg); }
+.home-form .start-form-main .btn { padding: 0 var(--sp-4); font-size: var(--fs-lg); }
 @media (max-width: 1099px) {
-  .home-form.start-form { flex-wrap: wrap; }
+  .home-form .start-form-main { flex-wrap: wrap; }
   .home-form .start-form-url { flex-basis: 100%; }
 }
 
