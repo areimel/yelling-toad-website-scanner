@@ -1,5 +1,6 @@
 // The words the crawler uses for its enums, in one place: crawl status, HTTP status tone, index reasons, resource
 // kinds, fetch errors, link types and yes/no. Pure; the grid, the detail pane and the crawl list all read from here.
+import type { FetchClass } from "./fetchTypes";
 import type { FetchErrorKind, IndexReason, LinkTypeName, ResourceKind } from "./facts";
 import type { CrawlStatus } from "./status";
 
@@ -93,3 +94,9 @@ export function yesNo(v: boolean | number | null | undefined): string {
   if (v === null || v === undefined) return EMPTY;
   return v ? "Yes" : "No";
 }
+
+// ---- Fetch types ------------------------------------------------------------------------------------------------
+
+export const FETCH_CLASS_LABELS: Record<FetchClass, string> = {
+  pdf: "PDFs", image: "Images", css: "CSS", js: "JS", video: "Videos", font: "Fonts",
+};

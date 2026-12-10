@@ -1,7 +1,9 @@
 // The effective crawl settings: config flags over settings.json over the defaults, clamped by the app's own heal.
 // `config` prints this; `crawl` passes `config` to the worker. Pure, tested.
 import { CRAWL_LIMITS, CRAWL_SETTING_KEYS, CRAWL_USER_AGENT_MAX, healCrawlSettingsPatch, toCrawlConfig, type CrawlSettings } from "../shared/crawl/crawlSettings";
+import { droppedExtensions } from "../shared/crawl/fetchTypes";
 import type { CrawlConfig } from "../shared/crawl/types";
+import { plural } from "./output/plural";
 import { CONFIG_FLAGS } from "./commandTable";
 import type { CrawlSettingsRead } from "./settingsFile";
 
@@ -64,6 +66,9 @@ export function clampWarnings(flags: Readonly<Record<string, unknown>>, given: R
       else if (v > limits.max) out.push(`--${f.name} ${v} is above the limit; using ${limits.max}`);
     } else if (f.name === "user-agent" && typeof v === "string" && v.trim().length > CRAWL_USER_AGENT_MAX) {
       out.push(`--user-agent is longer than ${CRAWL_USER_AGENT_MAX} characters; using the first ${CRAWL_USER_AGENT_MAX}`);
+    } else if (f.name === "extensions" && typeof v === "string") {
+      const n = droppedExtensions(v);
+      if (n > 0) out.push(`--extensions: ${plural(n, "entry", "entries")} ${n === 1 ? "was" : "were"} not valid ${n === 1 ? "an extension" : "extensions"} and ${n === 1 ? "was" : "were"} dropped`);
     }
   }
   return out;

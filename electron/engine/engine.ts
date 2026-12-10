@@ -12,7 +12,7 @@
 // `done` resolves with the final status once everything is committed and the store is closed (the db stays open).
 import type { DatabaseSync } from "node:sqlite";
 import type { CrawlConfig, CrawlMode } from "../../shared/crawl/types";
-import { isCrawlConfig, PAUSE_GRACE_MS, type WorkerToMain } from "../../shared/crawl/protocol";
+import { healSavedConfig, PAUSE_GRACE_MS, type WorkerToMain } from "../../shared/crawl/protocol";
 import { runAnalysis } from "./analysis";
 import { createCrawlStore, type CrawlMeta, type QueuedUrl } from "./crawlStore";
 import { checkExternal as realCheckExternal, fetchOnce as realFetchOnce } from "./fetcher";
@@ -125,8 +125,9 @@ export function createEngine(deps: EngineDeps): Engine {
       meta = store.readCrawl();
       if (meta === null) throw new Error("The crawl could not be set up");
     }
-    if (!isCrawlConfig(meta.config)) throw new Error("This crawl's saved settings are unreadable");
-    config = meta.config;
+    const saved = healSavedConfig(meta.config);
+    if (saved === null) throw new Error("This crawl's saved settings are unreadable");
+    config = saved;
     elapsedBase = meta.elapsedMs;
     const scope = makeScope(meta.startUrl, config.subdomains);
     const scheduler = createScheduler({ concurrency: config.concurrency, delayMs: config.delayMs, now });

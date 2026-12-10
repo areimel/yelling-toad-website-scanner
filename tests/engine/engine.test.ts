@@ -134,6 +134,20 @@ describe("pause, resume and stop", () => {
     expect(summary(second.data)).toEqual(summary(whole.data));
   }, 30_000);
 
+  it("a crawl whose saved config has no fetchTypes resumes as it began", async () => {
+    const site = await newSite();
+    const path = tempDbPath();
+    const first = await crawl(site, { path, onMsg: crawledAfter(8, (e) => e.pause()) });
+    expect(first.end).toBe("paused");
+    const db = openCrawlDb(path);
+    const row = db.prepare("SELECT value FROM meta WHERE key = 'config'").get() as { value: string };
+    const { fetchTypes: _omit, ...legacy } = JSON.parse(row.value) as Record<string, unknown>;
+    db.prepare("UPDATE meta SET value = ? WHERE key = 'config'").run(JSON.stringify(legacy));
+    db.close();
+    const second = await crawl(site, { path, resume: true });
+    expect(second.end).toBe("done");
+  }, 30_000);
+
   it("a crawl killed during analysis (queue empty, analysis rolled back) resumes straight into the analysis and ends done", async () => {
     const site = await newSite();
     const whole = await crawl(site);

@@ -102,6 +102,14 @@ describe("clamp warnings and ranges come from CRAWL_LIMITS", () => {
     ]);
     expect(clampWarnings({ concurrency: 99 }, new Set())).toEqual([]);   // not on the command line
   });
+  it("clampWarnings counts dropped --extensions entries", () => {
+    const given = new Set(["extensions"]);
+    expect(clampWarnings({ extensions: "zip, docx" }, given)).toEqual([]);
+    expect(clampWarnings({ extensions: "" }, given)).toEqual([]);
+    expect(clampWarnings({ extensions: "zip, a b!, zip, toolongextension" }, given)).toEqual([
+      "--extensions: 3 entries were not valid extensions and were dropped",
+    ]);
+  });
   it("every numeric config flag has a CRAWL_LIMITS range, and its help text shows it", () => {
     const crawl = commandDef("crawl");
     for (const f of CONFIG_FLAGS.filter((x) => x.type === "number")) {

@@ -40,11 +40,21 @@ describe("crawl settings", () => {
     expect(healCrawlSettingsPatch({ crawlUserAgent: " \t " })).toEqual({});
   });
 
+  it("keeps the fetch switches and canonicalises the extensions", () => {
+    expect(healCrawlSettingsPatch({ crawlPdfs: true, crawlFonts: false, crawlExtensions: " ZIP, .docx" }))
+      .toEqual({ crawlPdfs: true, crawlFonts: false, crawlExtensions: "zip, docx" });
+    expect(healCrawlSettingsPatch({ crawlExtensions: "" })).toEqual({ crawlExtensions: "" });
+    expect(healCrawlSettingsPatch({ crawlExtensions: 5, crawlImages: "yes" })).toEqual({});
+    const c = toCrawlConfig({ ...defaultCrawlSettings(), crawlImages: true, crawlExtensions: "zip, docx" });
+    expect(c.fetchTypes).toEqual({ pdf: false, image: true, css: false, js: false, video: false, font: false, extensions: ["zip", "docx"] });
+  });
+
   it("maps to a CrawlConfig", () => {
     const c = toCrawlConfig(defaultCrawlSettings());
     expect(c).toEqual({
       concurrency: 5, delayMs: 0, respectRobots: true, userAgent: DEFAULT_USER_AGENT, maxUrls: 0, maxDepth: 0,
       checkExternal: true, followNofollow: false, subdomains: false, timeoutMs: 20000, renderWaitMs: 2000,
+      fetchTypes: { pdf: false, image: false, css: false, js: false, video: false, font: false, extensions: [] },
     });
     expect(isCrawlConfig(c)).toBe(true);
   });

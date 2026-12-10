@@ -1,5 +1,6 @@
 // The crawl settings: scalar keys meant to sit beside the app settings (shared/settings.ts wires them in later).
 // A crawl snapshots them into its meta.config as a CrawlConfig when it starts.
+import { cleanExtensions, parseExtensions } from "./fetchTypes";
 import type { CrawlConfig } from "./types";
 
 export interface CrawlSettings {
@@ -14,11 +15,19 @@ export interface CrawlSettings {
   crawlSubdomains: boolean;
   crawlTimeoutMs: number;
   crawlRenderWaitMs: number;
+  crawlPdfs: boolean;
+  crawlImages: boolean;
+  crawlCss: boolean;
+  crawlJs: boolean;
+  crawlVideos: boolean;
+  crawlFonts: boolean;
+  crawlExtensions: string;     // "zip, docx": other file types to fetch, canonical form
 }
 
 export const CRAWL_SETTING_KEYS = [
   "crawlConcurrency", "crawlDelayMs", "crawlRespectRobots", "crawlUserAgent", "crawlMaxUrls", "crawlMaxDepth",
   "crawlCheckExternal", "crawlFollowNofollow", "crawlSubdomains", "crawlTimeoutMs", "crawlRenderWaitMs",
+  "crawlPdfs", "crawlImages", "crawlCss", "crawlJs", "crawlVideos", "crawlFonts", "crawlExtensions",
 ] as const satisfies readonly (keyof CrawlSettings)[];
 
 type NumericKey = { [K in keyof CrawlSettings]: CrawlSettings[K] extends number ? K : never }[keyof CrawlSettings];
@@ -41,6 +50,7 @@ export const DEFAULT_USER_AGENT =
 const NUMERIC_KEYS = Object.keys(CRAWL_LIMITS) as NumericKey[];
 const BOOLEAN_KEYS: readonly BooleanKey[] = [
   "crawlRespectRobots", "crawlCheckExternal", "crawlFollowNofollow", "crawlSubdomains",
+  "crawlPdfs", "crawlImages", "crawlCss", "crawlJs", "crawlVideos", "crawlFonts",
 ];
 
 export function defaultCrawlSettings(): CrawlSettings {
@@ -56,6 +66,13 @@ export function defaultCrawlSettings(): CrawlSettings {
     crawlSubdomains: false,
     crawlTimeoutMs: 20_000,
     crawlRenderWaitMs: 2000,
+    crawlPdfs: false,
+    crawlImages: false,
+    crawlCss: false,
+    crawlJs: false,
+    crawlVideos: false,
+    crawlFonts: false,
+    crawlExtensions: "",
   };
 }
 
@@ -64,7 +81,7 @@ const CONTROL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g;
 
 /**
  * Keeps only valid keys. Numbers must be finite: they are rounded and clamped into CRAWL_LIMITS. Booleans must be
- * booleans. The user agent has control characters removed, is trimmed and cut to 200; empty after that is dropped.
+ * booleans. Extensions are any string, stored canonical (empty is kept, it clears the list). The user agent has control characters removed, is trimmed and cut to 200; empty after that is dropped.
  * Any other key or type is omitted.
  */
 export function healCrawlSettingsPatch(raw: Record<string, unknown>): Partial<CrawlSettings> {
@@ -85,6 +102,8 @@ export function healCrawlSettingsPatch(raw: Record<string, unknown>): Partial<Cr
     const clean = ua.replace(CONTROL, "").trim().slice(0, CRAWL_USER_AGENT_MAX).trim();
     if (clean !== "") out.crawlUserAgent = clean;
   }
+  const ext = raw.crawlExtensions;
+  if (typeof ext === "string") out.crawlExtensions = cleanExtensions(ext);
   return out;
 }
 
@@ -101,5 +120,9 @@ export function toCrawlConfig(s: CrawlSettings): CrawlConfig {
     subdomains: s.crawlSubdomains,
     timeoutMs: s.crawlTimeoutMs,
     renderWaitMs: s.crawlRenderWaitMs,
+    fetchTypes: {
+      pdf: s.crawlPdfs, image: s.crawlImages, css: s.crawlCss, js: s.crawlJs, video: s.crawlVideos, font: s.crawlFonts,
+      extensions: parseExtensions(s.crawlExtensions),
+    },
   };
 }
