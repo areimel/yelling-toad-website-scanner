@@ -3,7 +3,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { META_KEYS } from "../electron/engine/schema";
 import { openCrawlReader } from "../electron/features/crawl/crawlReaderCore";
-import { isCrawlConfig } from "../shared/crawl/protocol";
+import { healSavedConfig } from "../shared/crawl/protocol";
 import type { CrawlConfig } from "../shared/crawl/types";
 import { CliError } from "./errors";
 
@@ -13,7 +13,7 @@ export function savedConfigOf(db: DatabaseSync): CrawlConfig | null {
   if (row === undefined) return null;
   try {
     const parsed: unknown = JSON.parse(row.value);
-    return isCrawlConfig(parsed) ? parsed : null;
+    return healSavedConfig(parsed);
   } catch {
     return null;
   }

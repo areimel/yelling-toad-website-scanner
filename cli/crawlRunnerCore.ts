@@ -101,3 +101,18 @@ export const EXPORT_INTERRUPTED_STDOUT = "The crawl finished, but the export to 
 export const EXPORT_INTERRUPTED = "The crawl finished, but the export was interrupted; what was written is incomplete.";
 /** True when a start failure is only the worker going away early, which a signal the person sent explains. */
 export const isInterruptedStart = (e: CliError, signalled: boolean): boolean => signalled && e.code === "CRAWL_FAILED";
+
+/** Render host output lines forwarded to the log per run, as for the worker's own log lines (MAX_WORKER_LOG_LINES). */
+export const MAX_HOST_LOG_LINES = 200;
+/**
+ * A sink that forwards the first `max` lines, then one note that the rest are dropped, then nothing: a chatty render
+ * host (Chromium) cannot flood the log or the NDJSON events.
+ */
+export function cappedLines(max: number, sink: (line: string) => void): (line: string) => void {
+  let n = 0;
+  return (line) => {
+    if (n < max) sink(line);
+    else if (n === max) sink(`(further lines dropped after ${max})`);
+    n = Math.min(n + 1, max + 1);
+  };
+}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { defaultCrawlSettings, toCrawlConfig } from "../../shared/crawl/crawlSettings";
-import { isMainMessage, isWorkerMessage, type MainToWorker, type WorkerToMain } from "../../shared/crawl/protocol";
+import { ALL_FETCH_TYPES } from "../../shared/crawl/fetchTypes";
+import { healSavedConfig, isCrawlConfig, isMainMessage, isWorkerMessage, type MainToWorker, type WorkerToMain } from "../../shared/crawl/protocol";
 
 const counters = { crawled: 1, queued: 2, discovered: 3, errors: 0, issues: 4 };
 
@@ -49,5 +50,33 @@ describe("worker protocol guards", () => {
     expect(isMainMessage({ ...MAIN[0], mode: "headless" })).toBe(false);
     expect(isMainMessage({ ...MAIN[0], config: { ...toCrawlConfig(defaultCrawlSettings()), concurrency: "5" } })).toBe(false);
     expect(isMainMessage({ ...MAIN[3], html: 3 })).toBe(false);
+  });
+});
+
+describe("saved configs", () => {
+  const { fetchTypes: _omit, ...legacy } = toCrawlConfig(defaultCrawlSettings());
+
+  it("a start message whose config lacks fetchTypes is refused", () => {
+    expect(isMainMessage({ ...MAIN[0], config: legacy })).toBe(false);
+    expect(isCrawlConfig(legacy)).toBe(false);
+  });
+
+  it("healSavedConfig fills a legacy config with everything and copies it", () => {
+    const healed = healSavedConfig(legacy);
+    expect(healed?.fetchTypes).toEqual(ALL_FETCH_TYPES);
+    expect(healed?.fetchTypes).not.toBe(ALL_FETCH_TYPES);
+    expect(healed?.fetchTypes.extensions).not.toBe(ALL_FETCH_TYPES.extensions);
+    expect(isCrawlConfig(healed)).toBe(true);
+  });
+
+  it("healSavedConfig keeps a valid fetchTypes and refuses garbage and an invalid fetchTypes", () => {
+    const full = toCrawlConfig(defaultCrawlSettings());
+    expect(healSavedConfig(full)).toEqual(full);
+    expect(healSavedConfig(null)).toBeNull();
+    expect(healSavedConfig("x")).toBeNull();
+    expect(healSavedConfig([])).toBeNull();
+    expect(healSavedConfig({ ...legacy, concurrency: "5" })).toBeNull();
+    expect(healSavedConfig({ ...legacy, fetchTypes: { pdf: true } })).toBeNull();
+    expect(healSavedConfig({ ...legacy, fetchTypes: null })).toBeNull();
   });
 });

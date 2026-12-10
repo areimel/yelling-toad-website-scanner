@@ -9,7 +9,8 @@ import type { DatabaseSync } from "node:sqlite";
 import { META_KEYS } from "../../electron/engine/schema";
 import { queryOverview } from "../../electron/features/crawl/crawlQuery";
 import { CRAWL_STATUSES, RESUMABLE, type CrawlStatus } from "../../shared/crawl/status";
-import { crawlStatusLabel } from "../../shared/crawl/labels";
+import { FETCH_CLASSES } from "../../shared/crawl/fetchTypes";
+import { crawlStatusLabel, FETCH_CLASS_LABELS } from "../../shared/crawl/labels";
 import type { CrawlConfig } from "../../shared/crawl/types";
 import { VIEWS } from "../../shared/crawl/views";
 import { durationLabel, formatCount } from "../../shared/format";
@@ -46,7 +47,8 @@ function readMeta(db: DatabaseSync): Meta {
 
 const settingsLine = (c: CrawlConfig): string =>
   [`concurrency ${c.concurrency}`, `delay ${c.delayMs} ms`, `max URLs ${c.maxUrls === 0 ? "no limit" : formatCount(c.maxUrls)}`,
-    `max depth ${c.maxDepth === 0 ? "no limit" : c.maxDepth}`, `robots.txt ${c.respectRobots ? "respected" : "ignored"}`].join(", ");
+    `max depth ${c.maxDepth === 0 ? "no limit" : c.maxDepth}`, `robots.txt ${c.respectRobots ? "respected" : "ignored"}`,
+    `fetches ${["pages", ...FETCH_CLASSES.filter((k) => c.fetchTypes[k]).map((k) => FETCH_CLASS_LABELS[k]), ...c.fetchTypes.extensions.map((e) => `.${e}`)].join(", ")}`].join(", ");
 
 export async function show(ctx: Context, args: ParsedCommand<"show">): Promise<number> {
   const live = liveCrawlId(ctx);

@@ -42,6 +42,10 @@
 //                       script fetches /api.json and injects /js-only
 // /hostile              alert, print, window.open, beforeunload,        200      clean (the rendered crawl must survive it)
 //                       geolocation, a file:// link
+// /assets               <link> /style.css, <script> /app.js, links to    200      clean; its five files (200, tiny, right content type):
+//                       /doc.pdf /clip.mp4 /font.woff2 /files.zip                /style.css text/css, /app.js text/javascript, /doc.pdf
+//                                                                                application/pdf, /clip.mp4 video/mp4, /font.woff2
+//                                                                                font/woff2, /files.zip application/zip
 // /robots.txt           Disallow /private/, Crawl-delay: 0, Sitemap     200
 // External (http://localhost:<port>, linked from "/"): /ext-ok 200, /ext-404 404 (broken_external_link on /), /head-405
 //                       HEAD gives 405, GET 200 (the external check falls back to GET)

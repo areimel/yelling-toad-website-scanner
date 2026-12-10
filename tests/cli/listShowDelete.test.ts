@@ -3,6 +3,9 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { run } from "../../cli/run";
 import { APP_LOCK, CRAWL_LOCK } from "../../electron/features/crawl/dataLock";
+import { defaultCrawlSettings, toCrawlConfig } from "../../shared/crawl/crawlSettings";
+import { ALL_FETCH_TYPES } from "../../shared/crawl/fetchTypes";
+import type { CrawlConfig } from "../../shared/crawl/types";
 import { makeDataDir } from "./crawlFixture";
 import { testIo } from "./cliIo";
 
@@ -73,6 +76,15 @@ describe("list", () => {
 
 describe("show", () => {
   const d = makeDataDir({ crawls: [{ name: "first" }, { name: "second", status: "paused", finishedAt: null }] });
+
+  it("a config saved before fetchTypes existed shows healed", async () => {
+    const { fetchTypes: _omit, ...legacy } = toCrawlConfig(defaultCrawlSettings());
+    const old = makeDataDir({ crawls: [{ name: "old", config: legacy as unknown as CrawlConfig }] });
+    const r = json((await cli(old.dataDir, ["show", old.ids[0]])).out);
+    expect(r.meta.config.fetchTypes).toEqual(ALL_FETCH_TYPES);
+    const text = (await cli(old.dataDir, ["show", old.ids[0], "--no-json"])).out;
+    expect(text).toContain("fetches pages, PDFs, Images, CSS, JS, Videos, Fonts, .zip");
+  });
 
   it("by full id: record, meta, totals, views, issues", async () => {
     const r = json((await cli(d.dataDir, ["show", d.ids[0]])).out);

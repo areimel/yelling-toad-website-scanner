@@ -5,7 +5,7 @@
 import type { StartMessage } from "../../../shared/crawl/protocol";
 import { parseStartUrl } from "../../../shared/crawl/startUrl";
 import { toCrawlConfig } from "../../../shared/crawl/crawlSettings";
-import type { CrawlMode, CrawlProgress, StartCrawlResult } from "../../../shared/crawl/types";
+import type { CrawlMode, CrawlProgress, CrawlStatus, StartCrawlResult } from "../../../shared/crawl/types";
 import { createThrottle } from "../../../shared/throttle";
 import { emit } from "../../ipc/handle";
 import { collection } from "../../store/collection";
@@ -17,7 +17,7 @@ import { setPreventSleep } from "../powerSave";
 import { setTrayStatus } from "../tray";
 import { crawlIdOfFile } from "./crawlFilesCore";
 import { crawlFileExists, crawlPath, deleteCrawlFiles, listCrawlFiles } from "./crawlFiles";
-import { ALREADY_RUNNING, cliLockRefusal, finishedNotice, hostName, recordPatch, resumeError, trayText, workerBundlePath } from "./crawlManagerCore";
+import { ALREADY_RUNNING, cliLockRefusal, finishedNotice, hostName, recordPatch, resumeError, trayMenuText, trayText, workerBundlePath } from "./crawlManagerCore";
 import { closeAllReaders, closeReader } from "./crawlReader";
 import { renderPage } from "./crawlRender";
 import { readCrawlLock, takeCrawlLock } from "./dataFolder";
@@ -26,6 +26,18 @@ import { destroyRenderPool, prepareRenderPool } from "./renderPool";
 
 let current: CrawlSession | null = null;
 const crawls = () => collection("crawls");
+
+export interface CrawlEnd { crawlId: string; status: CrawlStatus | null }   // null: the worker never got ready
+let endListener: ((end: CrawlEnd) => void) | null = null;
+/** The job queue listens here (it imports this module, not the other way round). */
+export function setCrawlEndListener(cb: ((end: CrawlEnd) => void) | null): void { endListener = cb; }
+
+/** After the lock is released and `current` is cleared, on a later tick; a throwing listener is logged, never propagated. */
+function announceEnd(crawlId: string, status: CrawlStatus | null): void {
+  setImmediate(() => {
+    try { endListener?.({ crawlId, status }); } catch (e) { log.warn("crawl", `A crawl end listener failed: ${asError(e).message}`); }
+  });
+}
 
 /** The latest progress of the running crawl, or null when none runs. */
 export function activeProgress(): CrawlProgress | null {
@@ -71,19 +83,19 @@ function launch(crawlId: string, rec: { name: string; startUrl: string; mode: Cr
           const now = Date.now();
           if (now - lastTrayAt >= 1000) {
             lastTrayAt = now;
-            setTrayStatus(trayText(p));
+            setTrayStatus(trayText(p), trayMenuText(p));
           }
         },
         onStatus({ status, progress: p, counters }) {
           throttle.push(p);
           throttle.flush();                 // before the record patch: the page sees the status change at once
           patchRecord(crawlId, recordPatch(status, counters, Date.now()));
-          setTrayStatus(trayText(p));
+          setTrayStatus(trayText(p), trayMenuText(p));
           if (status === "done") notify({ ...finishedNotice(rec.name, p), onClick: showWindow });
         },
         log: (level, msg, err) => log[level]("crawl", msg, err),
         render: renderPage,
-        onEnd(sess) {
+        onEnd(sess, end) {
           try {
             if (current === sess) { current = null; destroyRenderPool(); }
             throttle.cancel();
@@ -92,6 +104,7 @@ function launch(crawlId: string, rec: { name: string; startUrl: string; mode: Cr
           } finally {
             lock.release();       // whatever above threw, the next crawl must not be refused by our own lock
           }
+          announceEnd(crawlId, end.started ? end.status : null);
         },
       },
     });                                     // a spawn throw propagates here; current stays null

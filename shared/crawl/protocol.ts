@@ -1,6 +1,7 @@
 // Messages between main and the crawl worker (worker_thread). Main validates every worker message with
 // isWorkerMessage; the worker checks main's with isMainMessage. A worker that exits without a final status
 // (done, stopped, paused or failed) counts as failed.
+import { ALL_FETCH_TYPES, isFetchTypes } from "./fetchTypes";
 import { CRAWL_MODES } from "./status";
 import type { CrawlConfig, CrawlCounters, CrawlMode, CrawlStatus } from "./types";
 
@@ -71,7 +72,17 @@ export function isCrawlConfig(x: unknown): x is CrawlConfig {
   return isObj(x)
     && isCount(x.concurrency) && isCount(x.delayMs) && isBool(x.respectRobots) && isStr(x.userAgent)
     && isCount(x.maxUrls) && isCount(x.maxDepth) && isBool(x.checkExternal) && isBool(x.followNofollow)
-    && isBool(x.subdomains) && isCount(x.timeoutMs) && isCount(x.renderWaitMs);
+    && isBool(x.subdomains) && isCount(x.timeoutMs) && isCount(x.renderWaitMs) && isFetchTypes(x.fetchTypes);
+}
+
+/**
+ * A config read from a crawl file. One saved before fetchTypes existed fetched everything, so it gets ALL_FETCH_TYPES
+ * and resumes as it began; a present but invalid fetchTypes is not healed.
+ */
+export function healSavedConfig(raw: unknown): CrawlConfig | null {
+  if (!isObj(raw)) return null;
+  const healed = "fetchTypes" in raw ? raw : { ...raw, fetchTypes: { ...ALL_FETCH_TYPES, extensions: [...ALL_FETCH_TYPES.extensions] } };
+  return isCrawlConfig(healed) ? healed : null;
 }
 
 /** Strict: the tag must be known and every field of that message present with the right type. */

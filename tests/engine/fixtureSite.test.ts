@@ -24,7 +24,7 @@ describe("fixture site", () => {
     const { text } = await get("/");
     for (const p of ["/about", "/about-copy", "/r301", "/chain1", "/loopA", "/gone", "/err", "/slow", "/big", "/noindex", "/xrobots",
       "/canon-other", "/multi-canon", "/thin", "/nofollow", "/img-noalt", "/latin1", "/meta-charset", "/base-href", "/links", "/UPPER",
-      "/under_score", "/params?a=1&b=2", "/js-page", "/hostile", "/private/x"]) expect(text).toContain(`href="${p}"`);
+      "/under_score", "/params?a=1&b=2", "/js-page", "/hostile", "/private/x", "/assets"]) expect(text).toContain(`href="${p}"`);
     expect(text).toContain(`href="${site.external}/ext-ok"`);
     expect(text).toContain(`href="${site.external}/ext-404"`);
   });
@@ -36,7 +36,7 @@ describe("fixture site", () => {
       "/big": 200, "/big.png": 200, "/small.png": 200, "/latin1": 200, "/meta-charset": 200, "/base-href": 200, "/sub/page": 200,
       "/links": 200, "/UPPER": 200, "/under_score": 200, "/params?a=1&b=2": 200, "/noindex": 200, "/xrobots": 200, "/canon-other": 200,
       "/multi-canon": 200, "/thin": 200, "/private/x": 200, "/robots.txt": 200, "/js-page": 200, "/js-only": 200, "/api.json": 200,
-      "/hostile": 200, "/nofollow-target": 200, "/ext-ok": 200, "/ext-404": 404, "/head-405": 200, "/nope": 404,
+      "/hostile": 200, "/assets": 200, "/style.css": 200, "/app.js": 200, "/doc.pdf": 200, "/clip.mp4": 200, "/font.woff2": 200, "/files.zip": 200, "/nofollow-target": 200, "/ext-ok": 200, "/ext-404": 404, "/head-405": 200, "/nope": 404,
     };
     for (const [path, status] of Object.entries(expected)) {
       const res = await fetch(site.url + path, { redirect: "manual", method: path === "/big.png" ? "HEAD" : "GET" });

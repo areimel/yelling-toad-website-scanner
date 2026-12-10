@@ -1,37 +1,11 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createEngine, type Engine, type EngineDeps } from "../../electron/engine/engine";
+import { beforeAll, describe, expect, it } from "vitest";
+import type { Engine } from "../../electron/engine/engine";
 import type { RenderOutcome } from "../../electron/engine/pagePipeline";
 import { POST_ISSUE_IDS } from "../../shared/crawl/issues";
 import { isWorkerMessage, type WorkerToMain } from "../../shared/crawl/protocol";
-import type { CrawlConfig, CrawlMode } from "../../shared/crawl/types";
-import { startFixtureSite } from "../../scripts/lib/fixtureSite.mjs";
-import { DONE_EXTERNAL, DONE_INTERNAL, EXPECTED_ISSUES, TEST_CONFIG, openCrawlDb, readCrawl, summary, tempDbPath } from "./engineHelpers";
-
-type Site = Awaited<ReturnType<typeof startFixtureSite>>;
-const sites: Site[] = [];
-const newSite = async () => { const s = await startFixtureSite({ slowMs: 50, bigBytes: 60_000 }); sites.push(s); return s; };
-afterAll(async () => { await Promise.all(sites.map((s) => s.close())); });
-
-interface CrawlOpts {
-  config?: Partial<CrawlConfig>; mode?: CrawlMode; render?: EngineDeps["render"]; path?: string; resume?: boolean;
-  onMsg?(m: WorkerToMain, engine: Engine): void;
-}
-
-async function crawl(site: Site, o: CrawlOpts = {}) {
-  const path = o.path ?? tempDbPath();
-  const db = openCrawlDb(path);
-  const msgs: WorkerToMain[] = [];
-  let engine: Engine | null = null;
-  engine = createEngine({
-    db, now: Date.now, maxHtmlBytes: 50_000, commitMs: 20, batchSize: 5, render: o.render,
-    start: { crawlId: "0123456789abcdef", startUrl: site.url + "/", mode: o.mode ?? "raw", config: { ...TEST_CONFIG, ...o.config }, resume: o.resume ?? false },
-    post: (m) => { msgs.push(m); if (engine !== null) o.onMsg?.(m, engine); },
-  });
-  const end = await engine.done;
-  db.close();
-  const statuses = msgs.filter((m) => m.t === "status").map((m) => (m.t === "status" ? m.status : ""));
-  return { end, msgs, statuses, path, data: readCrawl(path, site) };
-}
+import { ALL_FETCH_TYPES, DEFAULT_FETCH_TYPES } from "../../shared/crawl/fetchTypes";
+import { crawl, newSite, type Site } from "./crawlRun";
+import { DONE_EXTERNAL, DONE_INTERNAL, EXPECTED_ISSUES, UNFETCHED_FILES, openCrawlDb, summary, tempDbPath } from "./engineHelpers";
 
 const crawledAfter = (n: number, act: (e: Engine) => void) => {
   let fired = false;
@@ -79,8 +53,20 @@ describe("a full crawl of the fixture site", () => {
     const d = run.data;
     expect(d.paths((u) => u.internal === 1 && u.state === 2)).toEqual(DONE_INTERNAL);
     expect(d.paths((u) => u.internal === 0 && u.state === 2)).toEqual(DONE_EXTERNAL);
-    expect(d.paths((u) => u.state === 3)).toEqual(["/nofollow-target", "/private/x"]);
+    expect(d.paths((u) => u.state === 3)).toEqual(["/nofollow-target", "/private/x", ...Object.keys(UNFETCHED_FILES)].sort());
     expect(d.paths((u) => u.state < 2)).toEqual([]);
+  });
+
+  it("records the files a default crawl does not fetch with a kind hint, and never requests them", () => {
+    const db = openCrawlDb(pathRef.path, true);
+    const rows = db.prepare("SELECT url, kind, state, status, size FROM urls WHERE state = 3 AND index_reason IS NULL").all() as
+      { url: string; kind: string; state: number; status: number | null; size: number | null }[];
+    db.close();
+    const byPath = Object.fromEntries(rows.map((r) => [r.url.slice(site.url.length), r]));
+    for (const [p, kind] of Object.entries(UNFETCHED_FILES)) {
+      expect([p, byPath[p]?.kind, byPath[p]?.status, byPath[p]?.size]).toEqual([p, kind, null, null]);
+      expect([p, site.hits()[p]]).toEqual([p, undefined]);
+    }
   });
 
   it("records the statuses of redirects and errors", () => {
@@ -134,6 +120,23 @@ describe("pause, resume and stop", () => {
     expect(summary(second.data)).toEqual(summary(whole.data));
   }, 30_000);
 
+  it("a crawl whose saved config has no fetchTypes resumes as it began", async () => {
+    const site = await newSite();
+    const path = tempDbPath();
+    // Begun with everything on, as crawls were before the choice existed; the saved config then loses fetchTypes.
+    const first = await crawl(site, { path, config: { fetchTypes: { ...ALL_FETCH_TYPES } }, onMsg: crawledAfter(8, (e) => e.pause()) });
+    expect(first.end).toBe("paused");
+    const db = openCrawlDb(path);
+    const row = db.prepare("SELECT value FROM meta WHERE key = 'config'").get() as { value: string };
+    const { fetchTypes: _omit, ...legacy } = JSON.parse(row.value) as Record<string, unknown>;
+    db.prepare("UPDATE meta SET value = ? WHERE key = 'config'").run(JSON.stringify(legacy));
+    db.close();
+    const second = await crawl(site, { path, resume: true });
+    expect(second.end).toBe("done");
+    expect(second.data.row("/big.png")?.state).toBe(2);   // everything on, as it began
+    expect(second.data.row("/files.zip")?.state).toBe(2);
+  }, 30_000);
+
   it("a crawl killed during analysis (queue empty, analysis rolled back) resumes straight into the analysis and ends done", async () => {
     const site = await newSite();
     const whole = await crawl(site);
@@ -172,9 +175,9 @@ describe("limits and options", () => {
     expect(r.data.paths((u) => u.state < 2)).toEqual([]);
   }, 30_000);
 
-  it("maxDepth stops following anchors past the depth but still fetches a crawled page's images", async () => {
+  it("maxDepth stops following anchors past the depth but still fetches a crawled page's images (Images on)", async () => {
     const site = await newSite();
-    const r = await crawl(site, { config: { maxDepth: 1 } });
+    const r = await crawl(site, { config: { maxDepth: 1, fetchTypes: { ...DEFAULT_FETCH_TYPES, image: true } } });
     expect(r.data.row("/sub/page")?.state).toBe(3);
     expect(site.hits()["/sub/page"]).toBeUndefined();
     expect(r.data.row("/about")?.state).toBe(2);

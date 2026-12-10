@@ -61,3 +61,22 @@ test("crawl the test site and read the results", async ({ launch, profile, site 
   expect(lines.length - 1).toBe(dataRows);
   expect(lines.slice(1).every((l) => l.includes("about"))).toBe(true);
 });
+
+// Images is off by default; ticking it before the start makes the crawl fetch the image files, so /big.png is listed.
+test("a crawl with Images ticked fetches and lists the images", async ({ launch, site }) => {
+  test.setTimeout(120_000);
+  const { page } = await launch("yelling-toad://open/crawler");
+
+  const images = page.getByRole("checkbox", { name: "Images", exact: true });
+  await images.check({ force: true });   // the drawn box covers the input; a click on it still toggles
+  await expect(images).toBeChecked();
+
+  await startCrawl(page, `${site.url}/`);
+  await waitStatus(page, "Done");
+
+  const tabs = page.getByRole("tablist", { name: "Views" });
+  await tabs.getByRole("tab", { name: /^Images/ }).click();
+  await expect(tabs.getByRole("tab", { name: /^Images/ })).toHaveAttribute("aria-selected", "true");
+  await expect(gridRow(page, "/big.png")).toBeVisible();
+  await expect(gridRow(page, "/big.png")).toContainText("200");   // fetched, not only found
+});

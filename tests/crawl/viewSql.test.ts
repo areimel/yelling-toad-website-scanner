@@ -23,7 +23,7 @@ describe("viewSql", () => {
     expect(baseWhere(viewById("titles"))).toBe(
       "u.internal = 1 AND u.state IN (2) AND u.kind = 'html' AND u.status BETWEEN 200 AND 299",
     );
-    expect(baseWhere(viewById("images"))).toBe("u.state IN (2) AND u.kind = 'image'");
+    expect(baseWhere(viewById("images"))).toBe("u.state IN (2, 3) AND u.kind = 'image'");
   });
 
   it("searches the text and url columns of each view", () => {

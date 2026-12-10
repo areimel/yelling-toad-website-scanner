@@ -13,7 +13,7 @@ const reducer = (route: Route, action: RouterAction): Route => routerReducer(rou
  * and the move would leave that sheet; the router itself stays pure.
  */
 export function useShellNav(confirm: (o: ConfirmOptions) => Promise<boolean>) {
-  const [route, dispatch] = useReducer(reducer, START_ROUTE, (r) => (r.view === "app" ? reducer(r, { type: "open", appId: r.appId }) : r));
+  const [route, dispatch] = useReducer(reducer, START_ROUTE);
   const routeRef = useLatest(route);
   const guard = useRef<string | null>(null);
 

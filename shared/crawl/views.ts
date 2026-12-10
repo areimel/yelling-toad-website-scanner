@@ -120,7 +120,7 @@ export const VIEWS: readonly ViewDef[] = [
     predicates: ["all"],
   },
   {
-    id: "images", label: "Images", base: { internal: null, states: DONE, kind: "image", ok: false },
+    id: "images", label: "Images", base: { internal: null, states: [URL_STATE.done, URL_STATE.skipped], kind: "image", ok: false },
     columns: ["address", "status", "contentType", "size", "responseMs", "inlinks"],
     defaultSort: { column: "size", dir: "desc" },
     predicates: ["all"],

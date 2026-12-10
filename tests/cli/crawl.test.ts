@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { exportFlagError } from "../../cli/commands/crawl";
 import {
-  failOnExceeded, failureError, finishedEvent, headerLine, issueCounts, logRoute, nextLine, notStartedError, plainProgressLine,
+  cappedLines, failOnExceeded, failureError, finishedEvent, headerLine, issueCounts, logRoute, nextLine, notStartedError, plainProgressLine,
   resultLine, signalAction, startedEvent, type RunSummary,
 } from "../../cli/crawlRunnerCore";
 import { run } from "../../cli/run";
@@ -19,6 +19,15 @@ import type { CrawlProgress } from "../../shared/crawl/types";
 
 const totals = { discovered: 10, crawled: 9, internal: 7, external: 2, errors: 1, warnings: 2, notices: 3 };
 const summary: RunSummary = { totals, issues: issueCounts(totals) };
+
+describe("render host log cap", () => {
+  it("forwards the first lines, then one note, then nothing", () => {
+    const out: string[] = [];
+    const sink = cappedLines(2, (l) => out.push(l));
+    for (const l of ["a", "b", "c", "d", "e"]) sink(l);
+    expect(out).toEqual(["a", "b", "(further lines dropped after 2)"]);
+  });
+});
 
 describe("fail-on", () => {
   it("counts the threshold severity and worse", () => {
@@ -101,6 +110,14 @@ describe("clamp warnings and ranges come from CRAWL_LIMITS", () => {
       "--user-agent is longer than 200 characters; using the first 200",
     ]);
     expect(clampWarnings({ concurrency: 99 }, new Set())).toEqual([]);   // not on the command line
+  });
+  it("clampWarnings counts dropped --extensions entries", () => {
+    const given = new Set(["extensions"]);
+    expect(clampWarnings({ extensions: "zip, docx" }, given)).toEqual([]);
+    expect(clampWarnings({ extensions: "" }, given)).toEqual([]);
+    expect(clampWarnings({ extensions: "zip, a b!, zip, toolongextension" }, given)).toEqual([
+      "--extensions: 3 entries were not valid extensions and were dropped",
+    ]);
   });
   it("every numeric config flag has a CRAWL_LIMITS range, and its help text shows it", () => {
     const crawl = commandDef("crawl");

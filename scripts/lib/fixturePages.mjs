@@ -66,7 +66,7 @@ export function buildPages(url, external) {
     ["/thin", "Thin page"], ["/nofollow", "Nofollow page"], ["/img-noalt", "Images and alt text"], ["/latin1", "Latin one page"],
     ["/meta-charset", "Meta charset page"], ["/base-href", "Base href page"], ["/links", "Link kinds"], ["/UPPER", "Uppercase path"],
     ["/under_score", "Underscore path"], ["/params?a=1&b=2", "Query parameters"], ["/js-page", "Script injected link"],
-    ["/hostile", "Hostile page"], ["/private/x", "Private page"],
+    ["/hostile", "Hostile page"], ["/private/x", "Private page"], ["/assets", "Assets and files"],
   ];
   const ext = [["/ext-ok", "External good page"], ["/ext-404", "External missing page"], ["/head-405", "External HEAD refused"]];
   clean("/", "Fixture home page", {
@@ -116,6 +116,17 @@ export function buildPages(url, external) {
       `var a = document.createElement("a"); a.href = d.href; a.textContent = "Injected link"; document.getElementById("more").appendChild(a); }); }, 300);</script>`,
   });
   clean("/js-only", "Found only by script");
+  clean("/assets", "Assets and files", {
+    head: `<link rel="stylesheet" href="/style.css">`,
+    body: `<script src="/app.js"></script>\n<ul>\n${[["/doc.pdf", "A PDF"], ["/clip.mp4", "A video"], ["/font.woff2", "A font"], ["/files.zip", "An archive"]].map(([p, n]) => link(p, n)).join("\n")}\n</ul>`,
+  });
+  const file = (path, type, body) => { P[path] = { status: 200, type, body }; };
+  file("/style.css", "text/css", "body { margin: 0; }\n");
+  file("/app.js", "text/javascript", "window.fixtureApp = true;\n");
+  file("/doc.pdf", "application/pdf", "%PDF-1.4\n%%EOF\n");
+  file("/clip.mp4", "video/mp4", "not a real video");
+  file("/font.woff2", "font/woff2", "not a real font");
+  file("/files.zip", "application/zip", "PK fixture");
   P["/api.json"] = { status: 200, type: "application/json", body: JSON.stringify({ href: "/js-only" }) };
   clean("/hostile", "Hostile page", {
     body: `<p><a href="/about">Back</a> <a href="file:///etc/hostname">Local file</a></p>\n<script>\n` +

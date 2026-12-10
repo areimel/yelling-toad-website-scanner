@@ -17,6 +17,7 @@
 .text-field input[aria-invalid="true"], .text-area[aria-invalid="true"] { border-color: var(--danger-text); outline-color: var(--danger-text); }
 .text-field input[type="search"]::-webkit-search-cancel-button { appearance: none; }
 .text-field input[type="number"] { -moz-appearance: textfield; }
+.text-field input[type="date"], .text-field input[type="time"] { font-family: inherit; font-variant-numeric: tabular-nums; }
 
 .text-area-wrap { flex: 1; min-height: 0; }
 .text-area { flex: 1; min-height: 96px; padding: var(--sp-3); resize: vertical; }

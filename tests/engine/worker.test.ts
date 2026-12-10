@@ -1,6 +1,7 @@
 // Builds the crawl worker the way scripts/build-electron.mjs does and runs it as a real worker_threads Worker under
 // plain Node against the fixture site, speaking shared/crawl/protocol.ts.
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, statSync } from "node:fs";
+import type { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Worker } from "node:worker_threads";
@@ -8,7 +9,7 @@ import { build } from "esbuild";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { isWorkerMessage, type MainToWorker, type StartMessage, type WorkerToMain } from "../../shared/crawl/protocol";
 import { startFixtureSite } from "../../scripts/lib/fixtureSite.mjs";
-import { DONE_INTERNAL, EXPECTED_ISSUES, TEST_CONFIG, readCrawl, tempDbPath } from "./engineHelpers";
+import { DONE_INTERNAL, EXPECTED_ISSUES, TEST_CONFIG, openCrawlDb, readCrawl, tempDbPath } from "./engineHelpers";
 
 type Site = Awaited<ReturnType<typeof startFixtureSite>>;
 let site: Site;
@@ -77,6 +78,22 @@ describe("crawl worker", () => {
     expect(d.paths((u) => u.internal === 1 && u.state === 2)).toEqual(DONE_INTERNAL);
     expect(d.issues).toEqual(EXPECTED_ISSUES);
     expect(d.meta.status).toBe("done");
+  }, 30_000);
+
+  it("empties the -wal file when it closes, even while a reader keeps the file open", async () => {
+    const dbPath = tempDbPath();
+    let reader: DatabaseSync | null = null;
+    const r = await runWorker(startMsg(dbPath), {
+      onMsg: (m) => {
+        if (m.t !== "progress" || reader !== null) return;
+        reader = openCrawlDb(dbPath, true);
+        reader.prepare("SELECT count(*) AS n FROM urls").get();
+      },
+    });
+    expect(statuses(r).at(-1)).toBe("done");
+    expect(reader).not.toBeNull();
+    expect(statSync(`${dbPath}-wal`).size).toBe(0);
+    (reader as DatabaseSync | null)?.close();
   }, 30_000);
 
   it("pauses on a message and resumes in a new worker", async () => {

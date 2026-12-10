@@ -1,13 +1,17 @@
 import { app } from "electron";
 import { brand, type LinkKey } from "../../shared/brand";
+import { MAX_VERSION_LEN, isVersion, releaseUrl } from "../../shared/release";
 import { markRendererReady } from "../features/deepLink";
-import { openLink } from "../features/links";
+import { openExternalHttps, openLink } from "../features/links";
+import { getUpdateStatus } from "../features/updateCheck";
+import { readPerfMetrics } from "../features/perfMetrics";
 import { log } from "../features/logger";
 import { setMenuContext } from "../menu";
 import { sanitizeMenuContext } from "../menuTemplate";
 import { confirmClose, setCloseGuard, toggleFullscreen } from "../window";
 import { handle } from "./handle";
-import { v } from "./validate";
+import type { Check } from "./handle";
+import { IpcArgError, v } from "./validate";
 
 const LOG_PER_MINUTE = 20;
 const logTimes: number[] = [];
@@ -19,6 +23,13 @@ function logAllowed(now: number): boolean {
   logTimes.push(now);
   return true;
 }
+
+const stringCheck = v.string({ max: MAX_VERSION_LEN });
+const versionCheck: Check<string> = (x, at) => {
+  const s = stringCheck(x, at);
+  if (!isVersion(s)) throw new IpcArgError(at, "a version such as 1.2.3");
+  return s;
+};
 
 export function register(): void {
   handle("app:info", v.none, () => ({
@@ -33,5 +44,8 @@ export function register(): void {
   handle("log:write", v.args(v.oneOf(["info", "warn", "error"] as const), v.line({ max: 2000 })), (level, message) => {
     if (logAllowed(Date.now())) log[level]("renderer", message);
   });
+  handle("app:update-status", v.none, () => getUpdateStatus());
+  handle("app:perf-metrics", v.none, () => readPerfMetrics());
+  handle("links:open-release", v.args(versionCheck), (version) => { openExternalHttps(releaseUrl(version)); });
   handle("links:open", v.args(v.oneOf(Object.keys(brand.links) as LinkKey[])), (key) => { openLink(key); });
 }

@@ -11,9 +11,10 @@
 //                  literal token {{SITE}} (its URL, http://127.0.0.1:<port>) in --link, --eval and --crawl.
 // --crawl <addr>   after the page loads, starts a crawl of <addr> through the page (window.app.invoke("crawl:start")), waits
 //                  until crawl:active is null or 30 s pass, then screenshots the crawler sheet showing that crawl (a path such
-//                  as /about is joined to the fixture site and needs --fixture-site). Without --link it opens the crawler
+//                  as /about is joined to the fixture site and needs --fixture-site). Without --link, --crawl opens the crawler
 //                  sheet first (yelling-toad://open/crawler), which follows the crawl by itself; an --eval then runs after the
-//                  crawl. --crawl-mode rendered crawls with the hidden browser (default raw). Use --empty or --seed (settings only).
+//                  crawl. Without --link and without --crawl the app opens on Home (its start screen). --crawl-mode rendered
+//                  crawls with the hidden browser (default raw). Use --empty or --seed (settings only).
 //   node scripts/capture.mjs --out shot.png --empty --fixture-site --crawl '{{SITE}}/' --delay 4000
 //
 // Build first: pnpm exec vite build --configLoader runner && pnpm build:electron

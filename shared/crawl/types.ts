@@ -1,5 +1,6 @@
 // The crawl data shapes shared by the engine, main and the page. Pure: no electron, no React, no node imports.
 import type { ColumnId } from "./columns";
+import type { FetchTypes } from "./fetchTypes";
 import type { FetchErrorKind, IndexReason, LinkTypeName, ResourceKind, UrlStateValue } from "./facts";
 import type { IssueId } from "./issues";
 import type { CrawlMode, CrawlStatus } from "./status";
@@ -31,6 +32,7 @@ export interface CrawlConfig {
   subdomains: boolean;      // treat subdomains of the start host as internal
   timeoutMs: number;        // per request
   renderWaitMs: number;     // rendered mode: settle time after load
+  fetchTypes: FetchTypes;   // which non-page files are fetched (shared/crawl/fetchTypes.ts)
 }
 
 /** Counts the worker reports. `errors`: URLs that got no response or a 4xx/5xx. `issues`: issue rows. */

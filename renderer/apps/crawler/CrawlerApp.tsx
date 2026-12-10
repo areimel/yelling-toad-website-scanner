@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import type { ColumnId } from "../../../shared/crawl/columns";
 import { VIEWS } from "../../../shared/crawl/views";
-import type { CrawlMode } from "../../../shared/crawl/types";
 import { isSuperseded } from "../../../shared/superseded";
 import { Button } from "../../components/common/Button";
 import { EmptyState } from "../../components/common/EmptyState";
 import { Spinner } from "../../components/common/Spinner";
 import { SplitPane } from "../../components/common/SplitPane";
 import { Tabs } from "../../components/common/Tabs";
+import { useCrawlActions } from "../../hooks/useCrawlActions";
+import { useLatest } from "../../hooks/useLatest";
 import { useCommandHandlers, useShell, useTitleInfo } from "../../shell/ShellContext";
 import { errorMessage } from "../../utils/errorMessage";
 import { formatCount } from "../../utils/format";
@@ -44,14 +46,7 @@ export default function CrawlerApp() {
     if (!crawlId && busy) navigate({ type: "open", appId: "crawler", recordId: busy.crawlId });
   }, [crawlId, busy, navigate]);
 
-  const start = useCallback(async (url: string, mode: CrawlMode) => {
-    try {
-      const { crawlId: id } = await window.app.invoke("crawl:start", { url, mode });
-      navigate({ type: "open", appId: "crawler", recordId: id });
-    } catch (e) {
-      toast("error", errorMessage(e));
-    }
-  }, [navigate, toast]);
+  const { start, enqueue } = useCrawlActions();
 
   const act = useCallback(async (action: CrawlActionId) => {
     if (!crawlId) return;
@@ -81,7 +76,7 @@ export default function CrawlerApp() {
 
   return (
     <div className="app-root crawler">
-      <TopBar summary={summary} plan={plan} blocked={busy !== null} hint={hint} urlRef={urlRef} onStart={start} onAction={(a) => void act(a)} />
+      <TopBar summary={summary} plan={plan} blocked={busy !== null} hint={hint} urlRef={urlRef} onStart={start} onQueue={enqueue} onAction={(a) => void act(a)} />
       <div className="crawler-body">{body}</div>
     </div>
   );
@@ -122,16 +117,19 @@ function Workspace({ crawlId, summary, epoch }: { crawlId: string; summary: Craw
     }
   }, [crawlId, query, toast]);
 
-  const openUrl = (index: number) => {
-    const id = rows.idAt(index);
+  // Stable callbacks (rows is a new object every render), so the grid's memoised rows skip a re-render per tick.
+  const rowsRef = useLatest(rows);
+  const openUrl = useCallback((index: number) => {
+    const id = rowsRef.current.idAt(index);
     if (id === undefined) return;
     window.app.invoke("crawl:open-url", crawlId, id).catch((e: unknown) => toast("error", errorMessage(e)));
-  };
+  }, [crawlId, toast, rowsRef]);
 
-  const select = (index: number) => {
-    const id = rows.idAt(index);
+  const select = useCallback((index: number) => {
+    const id = rowsRef.current.idAt(index);
     if (id !== undefined) dispatch({ type: "select", index, id });
-  };
+  }, [rowsRef]);
+  const sortBy = useCallback((column: ColumnId) => dispatch({ type: "sort", column }), []);
 
   const remove = async () => {
     const ok = await confirm({
@@ -173,7 +171,7 @@ function Workspace({ crawlId, summary, epoch }: { crawlId: string; summary: Craw
       <div className="crawler-panel" id="crawler-table-panel" role="tabpanel">
         <ResultsGrid
           rows={rows} view={query.view} sort={query.sort} dir={query.dir} selectedIndex={query.selected?.index ?? null}
-          origin={origin} empty={empty} onSelect={select} onActivate={openUrl} onSort={(column) => dispatch({ type: "sort", column })}
+          origin={origin} empty={empty} onSelect={select} onActivate={openUrl} onSort={sortBy}
         />
       </div>
     </div>

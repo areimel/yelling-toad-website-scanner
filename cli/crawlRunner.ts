@@ -14,7 +14,7 @@ import type { Context } from "./context";
 import { withCrawl } from "./crawlAccess";
 import { createReporter, type Reporter } from "./crawlReporter";
 import {
-  EXPORT_INTERRUPTED, EXPORT_INTERRUPTED_STDOUT, NOT_STARTED_INTERRUPTED, exportedLine, failOnExceeded, failureError, finishedEvent, interruptedLine, isInterruptedStart, issueCounts,
+  EXPORT_INTERRUPTED, EXPORT_INTERRUPTED_STDOUT, MAX_HOST_LOG_LINES, cappedLines, NOT_STARTED_INTERRUPTED, exportedLine, failOnExceeded, failureError, finishedEvent, interruptedLine, isInterruptedStart, issueCounts,
   nextLine, notStartedError, pausedLine, resultLine, signalAction, type RunSummary,
 } from "./crawlRunnerCore";
 import { ERROR_CODES, INTERRUPTED_EXIT, toCliError } from "./errors";
@@ -127,7 +127,7 @@ export async function runCrawl(ctx: Context, spec: RunSpec, deps: RunDeps = {}):
       if (ctx.io.env[NO_SANDBOX_ENV] === "1") {
         ctx.out.warn(`Rendering without the Chromium sandbox (${NO_SANDBOX_ENV}=1). Only crawl sites you trust this way.`);
       }
-      host = await start({ env: { ...ctx.io.env }, concurrency: spec.config.concurrency, userAgent: spec.config.userAgent, onLog: (l) => reporter.log("info", `render host: ${l}`) });
+      host = await start({ env: { ...ctx.io.env }, concurrency: spec.config.concurrency, userAgent: spec.config.userAgent, onLog: cappedLines(MAX_HOST_LOG_LINES, (l) => reporter.log("info", `render host: ${l}`)) });
     }
     const h = host as RenderHost | null;
     const startMsg: StartMessage = {

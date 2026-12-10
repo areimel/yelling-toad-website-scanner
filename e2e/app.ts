@@ -28,7 +28,7 @@ export async function stubDialogs(app: ElectronApplication, paths: { save?: stri
   }, paths);
 }
 
-interface WorkerFixtures { display: void; site: FixtureSite; slowSite: FixtureSite }
+interface WorkerFixtures { display: void; site: FixtureSite; slowSite: FixtureSite; longSite: FixtureSite }
 
 export const test = base.extend<Fixtures, WorkerFixtures>({
   // Windows only ever open on the nested Xephyr display, and one test run at a time holds it.
@@ -49,6 +49,13 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
   // The same site with a /slow page that holds a crawl open for a while (the pause test).
   slowSite: [async ({}, use) => {
     const site = await startFixtureSite({ slowMs: 6000 });
+    await use(site);
+    await site.close();
+  }, { scope: "worker" }],
+
+  // Holds a crawl open for 25 s: long enough to queue several jobs behind it (the job queue tests).
+  longSite: [async ({}, use) => {
+    const site = await startFixtureSite({ slowMs: 25_000 });
     await use(site);
     await site.close();
   }, { scope: "worker" }],

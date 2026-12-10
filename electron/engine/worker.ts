@@ -10,7 +10,7 @@ import { isMainMessage, isWorkerMessage, type MainToWorker, type RenderResult, t
 import { openDatabase } from "../store/sql/dbOpen";
 import { createEngine, type Engine } from "./engine";
 import type { RenderOutcome } from "./pagePipeline";
-import { CRAWL_MIGRATIONS } from "./schema";
+import { CRAWL_MIGRATIONS, WRITER_CLOSE_CHECKPOINT, WRITER_PRAGMAS } from "./schema";
 
 export interface WorkerPort {
   post(msg: unknown): void;
@@ -100,6 +100,7 @@ export function runWorker(port: WorkerPort, initial: unknown): void {
         db.close();
         throw new Error("This crawl was saved by a newer version of the app");
       }
+      db.exec(WRITER_PRAGMAS);
     } catch (e) { failEarly(e); return; }
     const eng = createEngine({
       db, post, now: Date.now, render: m.mode === "rendered" ? render : undefined,
@@ -107,6 +108,7 @@ export function runWorker(port: WorkerPort, initial: unknown): void {
     });
     engine = eng;
     void eng.done.then(() => {
+      try { db.exec(WRITER_CLOSE_CHECKPOINT); } catch { /* a reader mid-read: the -wal is emptied later */ }
       try { db.close(); } catch (e) { post({ t: "log", level: "warn", msg: `Closing the crawl file failed: ${String(e)}`.slice(0, 500) }); }
       end();
     });

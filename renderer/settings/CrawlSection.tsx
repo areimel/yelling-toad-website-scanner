@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { CRAWL_LIMITS, defaultCrawlSettings, type CrawlSettings } from "../../shared/crawl/crawlSettings";
 import { Button } from "../components/common/Button";
+import { FetchTypes } from "../components/crawl/FetchTypes";
 import { Field } from "../components/common/Field";
 import { Switch } from "../components/common/Switch";
 import { TextField } from "../components/common/TextField";
@@ -70,6 +71,9 @@ export function CrawlSection() {
       <SwitchSetting k="crawlRespectRobots" label="Respect robots.txt" hint="Skip pages the site asks crawlers not to visit." />
       <UserAgentSetting />
       <SwitchSetting k="crawlCheckExternal" label="Check external links" hint="Request each link to another site once, to see whether it works." />
+      <Field label="What to fetch" hint="Pages are always fetched. Everything else is found and listed, but only fetched when ticked.">
+        <FetchTypes />
+      </Field>
       <SwitchSetting k="crawlFollowNofollow" label="Follow nofollow links" hint="Crawl links marked rel=nofollow as if they were normal links." />
       <SwitchSetting k="crawlSubdomains" label="Include subdomains" hint="Treat pages on subdomains of the start site as part of the crawl." />
       <NumberSetting k="crawlMaxUrls" label="Maximum pages" hint="Stop adding pages after this many." zeroMeansNone />

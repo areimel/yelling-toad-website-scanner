@@ -1,0 +1,80 @@
+/* Home: the landing screen, on the drafting grid. The start form is the one bold element; the rest is ruled and quiet. Tokens only. */
+.home {
+  height: 100%;
+  overflow: auto;
+  padding: var(--sp-5);
+  background-color: var(--bg);
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+.home-sheet {
+  max-width: 1180px;
+  margin: 0 auto;
+  background: var(--surface);
+  border: var(--line-w) solid var(--line);
+}
+.home-head {
+  display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: var(--sp-1) var(--sp-4);
+  padding: var(--sp-4) var(--sp-5); border-bottom: var(--focus-w) solid var(--text);
+}
+.home-title { margin: 0; font-family: var(--font-display); font-size: var(--fs-2xl); font-weight: var(--fw-bold); line-height: var(--lh-tight); }
+.home-tagline { margin: 0; color: var(--text-muted); font-size: var(--fs-md); }
+
+.home-body { display: grid; grid-template-columns: minmax(0, 1fr); }
+.home-main, .home-news { display: grid; align-content: start; gap: var(--sp-4); min-width: 0; padding: var(--sp-5); }
+.home-news { border-top: var(--line-w) solid var(--line); }
+@media (min-width: 1100px) {
+  .home-body { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+  .home-news { border-top: 0; border-left: var(--line-w) solid var(--line); }
+}
+
+.home-actions, .home-recents { display: grid; gap: var(--sp-3); min-width: 0; }
+.home-recents { padding-top: var(--sp-4); border-top: var(--line-w) solid var(--line); }
+.home-empty { margin: 0; padding: var(--sp-3) 0; color: var(--text-muted); }
+
+/* The title block: a large address in the display face, the mode switch and Start beside it. */
+.home-form .start-form-main { align-items: flex-start; padding: var(--sp-3); border: var(--focus-w) solid var(--text); background: var(--bg); }
+.home-form .start-form-url input {
+  height: 56px; padding: 0 var(--sp-3);
+  font-family: var(--font-display); font-size: var(--fs-2xl); font-weight: var(--fw-medium);
+}
+.home-form .start-form-main .segmented, .home-form .start-form-main .btn { height: 56px; }
+.home-form .fetch-types { padding-inline: var(--sp-3); }
+.home-form .segmented > button { height: auto; align-self: stretch; padding: 0 var(--sp-3); }
+.home-form .start-form-main .btn { padding: 0 var(--sp-4); font-size: var(--fs-lg); }
+@media (max-width: 1099px) {
+  .home-form .start-form-main { flex-wrap: wrap; }
+  .home-form .start-form-url { flex-basis: 100%; }
+}
+
+.home-strip {
+  display: flex; align-items: center; gap: var(--sp-3); margin: 0; padding: var(--sp-2) 0;
+  border-bottom: var(--line-w) solid var(--line);
+}
+.home-strip-name { font-weight: var(--fw-medium); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-strip-meta { color: var(--text-muted); font-size: var(--fs-sm); margin-right: auto; }
+.home-strip-name + .btn { margin-left: auto; }
+.home-strip-meta + .btn { margin-left: 0; }
+
+.home-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--sp-2); margin: 0; padding: 0; list-style: none; }
+.home-tile.btn { width: 100%; justify-content: space-between; gap: var(--sp-2); }
+
+.home-fact + .home-fact { margin-left: var(--sp-3); }
+
+.home-update { display: grid; gap: var(--sp-1); justify-items: start; padding: var(--sp-3); border: var(--line-w) solid var(--accent); }
+.home-update-title { margin: 0; font-weight: var(--fw-bold); }
+.home-update-name { margin: 0 0 var(--sp-2); color: var(--text-muted); font-size: var(--fs-sm); }
+
+.home-entries { margin: 0; padding: 0; list-style: none; }
+.home-entry { display: grid; gap: var(--sp-1); justify-items: start; padding: var(--sp-3) 0; border-bottom: var(--line-w) solid var(--line); }
+.home-entry:first-child { padding-top: 0; }
+.home-entry:last-child { border-bottom: 0; }
+.home-entry-version { margin: 0; color: var(--text-muted); font-size: var(--fs-xs); font-weight: var(--fw-medium); }
+.home-entry-date { margin-left: var(--sp-3); }
+.home-entry-headline { margin: 0; font-family: var(--font-display); font-size: var(--fs-xl); font-weight: var(--fw-bold); line-height: var(--lh-tight); }
+.home-entry-summary {
+  margin: 0; color: var(--text-muted); font-size: var(--fs-md);
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden;
+}

@@ -1,5 +1,6 @@
 // Pure parts of the crawl manager (no electron, no worker_threads): the worker bundle path, the sliding-window
 // rate, the record patches, the tray and notification text, and the startup reconcile plan.
+import { hostOfUrl } from "../../../shared/crawl/startUrl";
 import { join } from "node:path";
 import { orphans } from "./crawlFilesCore";
 import { RESUMABLE, type CrawlCounters, type CrawlProgress, type CrawlStatus } from "../../../shared/crawl/types";
@@ -89,6 +90,12 @@ export function trayText(p: CrawlProgress): string | null {
   return p.status === "analysing" ? "Crawl: analysing" : `Crawl: ${p.crawled} crawled, ${p.queued} queued`;
 }
 
+/** The tray menu's status line: only the phase, so the menu is rebuilt when the phase changes, not every second. */
+export function trayMenuText(p: CrawlProgress): string | null {
+  if (p.status !== "running" && p.status !== "analysing") return null;
+  return p.status === "analysing" ? "Crawl: analysing" : "Crawl: running";
+}
+
 /** Title and body of the notification shown when a crawl finishes. */
 export function finishedNotice(name: string, p: CrawlProgress): { title: string; body: string } {
   const urls = `${p.crawled} ${p.crawled === 1 ? "URL" : "URLs"}`;
@@ -114,13 +121,7 @@ export function isHttpUrl(url: string): boolean {
   }
 }
 
-export function hostName(startUrl: string): string {
-  try {
-    return new URL(startUrl).host.slice(0, 120) || "Crawl";
-  } catch {
-    return "Crawl";
-  }
-}
+export const hostName = (startUrl: string): string => hostOfUrl(startUrl).slice(0, 120) || "Crawl";
 
 /** The message to refuse an app-side crawl action with, or null: refused only while the command line tool holds a live crawl lock. */
 export function cliLockRefusal(holder: { owner: "app" | "cli" } | null): string | null {

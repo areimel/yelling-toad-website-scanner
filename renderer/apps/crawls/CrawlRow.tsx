@@ -1,9 +1,10 @@
 import type { Crawl } from "../../../shared/collections/crawls";
-import { crawlStatusLabel, crawlStatusTone } from "../../../shared/crawl/labels";
+import { CRAWL_MODE_LABELS, crawlStatusLabel, crawlStatusTone } from "../../../shared/crawl/labels";
 import { Button } from "../../components/common/Button";
 import { StatusDot } from "../../components/common/StatusDot";
 import { formatCount } from "../../utils/format";
-import { canDelete, canResume, crawlDuration, durationLabel, startedLabel } from "./crawlsModel";
+import { canDelete, canResume, crawlDuration, startedLabel } from "../../../shared/crawl/crawlRecord";
+import { durationLabel } from "../../../shared/format";
 
 interface Props {
   crawl: Crawl; now: number;
@@ -22,7 +23,7 @@ export function CrawlRow({ crawl: c, now, onOpen, onResume, onRename, onDelete }
       </span>
       <span className="crawls-fig">{formatCount(c.urlCount)}</span>
       <span className="crawls-fig">{formatCount(c.issueCount)}</span>
-      <span className="crawls-mode">{c.mode === "raw" ? "Raw" : "Rendered"}</span>
+      <span className="crawls-mode">{CRAWL_MODE_LABELS[c.mode]}</span>
       <span className="crawls-when">{startedLabel(c.startedAt, now)}</span>
       <span className="crawls-took">{durationLabel(crawlDuration(c))}</span>
       <span className="crawls-actions">

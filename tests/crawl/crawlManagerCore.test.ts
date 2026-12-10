@@ -3,7 +3,7 @@ import { PAUSE_GRACE_MS } from "../../shared/crawl/protocol";
 import {
   CLI_CRAWL_RUNNING, cliLockRefusal, protectedCrawlIds,
   buildProgress, finishedNotice, hostName, isFinal, isHttpUrl, isSettled, perSecond, pushRate, reconcilePlan, recordPatch,
-  resumeError, exitStatus, trayText, readyTimeoutMs, signalKillMs, SHUTDOWN_MS, DRAIN_TIMEOUT_MS, ANALYSIS_TIMEOUT_MS, ANALYSIS_SIGNAL_KILL_MS, workerBundlePath, ZERO_COUNTERS,
+  resumeError, exitStatus, trayMenuText, trayText, readyTimeoutMs, signalKillMs, SHUTDOWN_MS, DRAIN_TIMEOUT_MS, ANALYSIS_TIMEOUT_MS, ANALYSIS_SIGNAL_KILL_MS, workerBundlePath, ZERO_COUNTERS,
 } from "../../electron/features/crawl/crawlManagerCore";
 
 const A = "0123456789abcdef";
@@ -77,6 +77,9 @@ describe("texts", () => {
     expect(trayText(p)).toBe("Crawl: 1 crawled, 4 queued");
     expect(trayText({ ...p, status: "analysing" })).toBe("Crawl: analysing");
     expect(trayText({ ...p, status: "done" })).toBeNull();
+    expect([trayMenuText(p), trayMenuText({ ...p, crawled: 900 })]).toEqual(["Crawl: running", "Crawl: running"]);
+    expect(trayMenuText({ ...p, status: "analysing" })).toBe("Crawl: analysing");
+    expect(trayMenuText({ ...p, status: "paused" })).toBeNull();
   });
   it("notice", () => {
     expect(finishedNotice("example.com", p)).toEqual({ title: "Crawl finished", body: "example.com: 1 URL, 2 issues" });

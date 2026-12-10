@@ -19,3 +19,20 @@ export function isoDate(x: unknown): string | null {
   const d = new Date(`${x}T00:00:00Z`);
   return Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== x ? null : x;
 }
+
+/** A finite number as a whole number >= 0; anything else is `fallback`. */
+export function count(x: unknown, fallback = 0): number {
+  return typeof x === "number" && Number.isFinite(x) ? Math.max(0, Math.floor(x)) : fallback;
+}
+
+/** `x` when it is one of `list`, else null. */
+export const oneOf = <T extends string>(list: readonly T[], x: unknown): T | null =>
+  (list as readonly unknown[]).includes(x) ? (x as T) : null;
+
+/** A time in ms since epoch (a finite number >= 0, floored), or null. */
+export const timeOrNull = (x: unknown): number | null =>
+  typeof x === "number" && Number.isFinite(x) && x >= 0 ? Math.floor(x) : null;
+
+/** A 24-hour wall-clock time `HH:MM`, or null. */
+export const clockTime = (x: unknown): string | null =>
+  typeof x === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(x) ? x : null;
