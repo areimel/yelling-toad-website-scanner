@@ -6,6 +6,8 @@
 //   takes as many parallel requests as the global limit allows. With a delay above 0 the host takes one request at a
 //   time, and the next one starts no sooner than `delay` ms after the previous one on that host ended.
 // - Candidates are tried in the order given (the caller keeps them breadth first); the first whose host is ready wins.
+// - A host's state is dropped once it holds nothing a default would not give (idle, no Crawl-delay, its delay passed),
+//   so a crawl that checks links to many external hosts keeps only the hosts in use.
 
 export interface SchedulerOptions {
   concurrency: number;
@@ -23,6 +25,8 @@ export function createScheduler(o: SchedulerOptions) {
   const baseDelay = Math.max(0, o.delayMs);
   const hosts = new Map<string, HostState>();
   let inFlight = 0;
+  let finishes = 0;
+  const SWEEP_EVERY = 256;
 
   const hostState = (host: string): HostState => {
     let h = hosts.get(host);
@@ -42,6 +46,12 @@ export function createScheduler(o: SchedulerOptions) {
     if (d === 0 || h === undefined) return Number.NEGATIVE_INFINITY;
     if (h.inFlight > 0) return Number.POSITIVE_INFINITY;
     return h.lastEnd + d;
+  }
+
+  /** True when a host's entry says nothing the default entry would not: no request in flight, no wait left. */
+  const idle = (h: HostState, now: number): boolean => h.inFlight === 0 && h.crawlDelay === 0 && h.lastEnd + baseDelay <= now;
+  function sweep(now: number): void {
+    for (const [host, h] of hosts) if (idle(h, now)) hosts.delete(host);
   }
 
   return {
@@ -75,8 +85,13 @@ export function createScheduler(o: SchedulerOptions) {
     finish(host: string): void {
       const h = hostState(host);
       if (h.inFlight > 0) { h.inFlight--; inFlight--; }
-      h.lastEnd = o.now();
+      const now = o.now();
+      h.lastEnd = now;
+      if (baseDelay === 0 && idle(h, now)) hosts.delete(host);
+      else if (++finishes % SWEEP_EVERY === 0) sweep(now);
     },
+    /** Hosts with state kept (for tests). */
+    hostCount(): number { return hosts.size; },
   };
 }
 
