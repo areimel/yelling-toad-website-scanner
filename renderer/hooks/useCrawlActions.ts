@@ -6,6 +6,8 @@ import { errorMessage } from "../utils/errorMessage";
 export interface CrawlActions {
   /** Starts a crawl and opens it. Never rejects: a failure is shown as a toast and the promise resolves. */
   start(url: string, mode: CrawlMode): Promise<void>;
+  /** Adds a crawl to the end of the queue and stays where it is. Never rejects. */
+  enqueue(url: string, mode: CrawlMode): Promise<void>;
   /** Resumes a paused or interrupted crawl and opens it. Never rejects. */
   resume(crawlId: string): Promise<void>;
   /** True while a start or resume from this hook is in flight; a second call meanwhile is ignored. */
@@ -36,6 +38,15 @@ export function useCrawlActions(): CrawlActions {
     }
   }), [once, open, toast]);
 
+  const enqueue = useCallback((url: string, mode: CrawlMode) => once(async () => {
+    try {
+      await window.app.invoke("jobs:add", { url, mode });
+      toast("success", "Added to the queue", { label: "Open queue", run: () => navigate({ type: "open", appId: "jobs" }) });
+    } catch (e) {
+      toast("error", errorMessage(e));
+    }
+  }), [once, navigate, toast]);
+
   const resume = useCallback((crawlId: string) => once(async () => {
     try {
       await window.app.invoke("crawl:resume", crawlId);
@@ -45,5 +56,5 @@ export function useCrawlActions(): CrawlActions {
     }
   }), [once, open, toast]);
 
-  return useMemo(() => ({ start, resume, pending }), [start, resume, pending]);
+  return useMemo(() => ({ start, enqueue, resume, pending }), [start, enqueue, resume, pending]);
 }

@@ -19,10 +19,10 @@ const keyOf = (id: string | undefined): string | undefined => {
   return c ? keysOf(c)[0] : undefined;
 };
 
-interface Props { active: Crawl | null; resumable: Crawl | null; openHelp(): void }
+interface Props { active: Crawl | null; resumable: Crawl | null; next: { host: string; more: number } | null; openHelp(): void }
 
 /** The title block of the page: the address form, the one line about unfinished work, and the shortcut tiles. */
-export function HomeActions({ active, resumable, openHelp }: Props) {
+export function HomeActions({ active, resumable, next, openHelp }: Props) {
   const { navigate, toast } = useShell();
   const actions = useCrawlActions();
   const field = useRef<HTMLInputElement>(null);
@@ -31,6 +31,7 @@ export function HomeActions({ active, resumable, openHelp }: Props) {
   const openCrawl = (id: string) => navigate({ type: "open", appId: "crawler", recordId: id });
   const run = (action: TileAction) => {
     if (action === "crawls") navigate({ type: "open", appId: "crawls" });
+    else if (action === "jobs") navigate({ type: "open", appId: "jobs" });
     else if (action === "settings") navigate({ type: "settings" });
     else if (action === "shortcuts") openHelp();
     else window.app.invoke("data:show-folder").catch(() => toast("error", "Could not open the data folder. Open it from your file manager instead."));
@@ -39,7 +40,7 @@ export function HomeActions({ active, resumable, openHelp }: Props) {
   return (
     <section className="home-actions" aria-labelledby="home-start">
       <SectionHead title="Start a crawl" id="home-start" />
-      <StartForm className="home-form" initialUrl="" initialMode="raw" blocked={active !== null} inputRef={field} onStart={actions.start} />
+      <StartForm className="home-form" initialUrl="" initialMode="raw" blocked={active !== null} inputRef={field} onStart={actions.start} onQueue={actions.enqueue} />
       {active ? (
         <p className="home-strip">
           <StatusDot tone="accent">Crawling</StatusDot>
@@ -52,6 +53,14 @@ export function HomeActions({ active, resumable, openHelp }: Props) {
           <span className="home-strip-name">{resumable.name}</span>
           <span className="home-strip-meta">{formatCount(resumable.urlCount)} URLs</span>
           <Button variant="quiet" icon="play" disabled={actions.pending} onClick={() => void actions.resume(resumable.id)}>Resume</Button>
+        </p>
+      )}
+      {next && (
+        <p className="home-strip">
+          <StatusDot tone="muted">Up next</StatusDot>
+          <span className="home-strip-name">{next.host}</span>
+          {next.more > 0 && <span className="home-strip-meta">and {next.more} more</span>}
+          <Button variant="quiet" onClick={() => navigate({ type: "open", appId: "jobs" })}>Open queue</Button>
         </p>
       )}
       <ul className="home-tiles" aria-label="Shortcuts">

@@ -1,3 +1,4 @@
+import type { Job } from "../../../shared/collections/jobs";
 import type { Crawl } from "../../../shared/collections/crawls";
 import { canResume, isActive, sortCrawls } from "../../../shared/crawl/crawlRecord";
 import type { ChangelogEntry } from "../../../shared/changelog";
@@ -15,12 +16,22 @@ export const resumeCandidate = (items: readonly Crawl[]): Crawl | null => sortCr
 /** The newest `n` changelog entries; the changelog is already newest first. */
 export const newsEntries = (entries: readonly ChangelogEntry[], n: number): ChangelogEntry[] => entries.slice(0, n);
 
-export type TileAction = "crawls" | "settings" | "data-folder" | "shortcuts";
+/** The first waiting job that has not failed to start, and how many others wait; null when none can go. */
+export function upNext(jobs: readonly Job[]): { host: string; more: number } | null {
+  const ok = jobs.filter((j) => j.lastError === "");
+  if (ok.length === 0) return null;
+  let host = ok[0].startUrl;
+  try { host = new URL(ok[0].startUrl).host; } catch { /* keep the address */ }
+  return { host, more: ok.length - 1 };
+}
+
+export type TileAction = "crawls" | "jobs" | "settings" | "data-folder" | "shortcuts";
 export interface HomeTile { action: TileAction; label: string; commandId?: string }
 
 /** The shortcut tiles. `commandId` names the command whose key is shown; the key itself comes from the command table. */
 export const HOME_TILES: readonly HomeTile[] = [
   { action: "crawls", label: "All crawls", commandId: "go.crawls" },
+  { action: "jobs", label: "Jobs", commandId: "go.jobs" },
   { action: "settings", label: "Settings", commandId: "shell.settings" },
   { action: "data-folder", label: "Data folder" },
   { action: "shortcuts", label: "Keyboard shortcuts", commandId: "shell.shortcuts" },
