@@ -1,5 +1,6 @@
 // URL normalisation, crawl scope and URL-shape helpers. Pure: no electron, Node built-ins only.
 import type { ResourceKind } from "../../shared/crawl/facts";
+import { kindOfExtension, pathExtension } from "../../shared/crawl/fetchTypes";
 
 const MAX_URL_LENGTH = 2048;
 /** Longest raw attribute value looked at; anything longer is refused before any other work. */
@@ -120,14 +121,8 @@ export function urlShape(url: string): UrlShape {
   };
 }
 
-const EXTENSION_KINDS: Record<string, ResourceKind> = {
-  html: "html", htm: "html", xhtml: "html", php: "html", asp: "html", aspx: "html",
-  css: "css",
-  js: "js", mjs: "js", cjs: "js",
-  png: "image", jpg: "image", jpeg: "image", gif: "image", webp: "image", avif: "image",
-  svg: "image", ico: "image", bmp: "image", tif: "image", tiff: "image",
-  pdf: "pdf",
-};
+/** Page endings; every other known ending comes from the shared table in fetchTypes.ts. */
+const HTML_EXTENSIONS = new Set(["html", "htm", "xhtml", "php", "asp", "aspx"]);
 
 /** Classify a response: by MIME type first, then by the URL path extension (also when the type is missing or generic octet-stream), else "other". */
 export function kindFromContentType(contentType: string | null, url: string): ResourceKind {
@@ -139,13 +134,7 @@ export function kindFromContentType(contentType: string | null, url: string): Re
   if (mime.startsWith("image/")) return "image";
   if (mime === "application/pdf") return "pdf";
   if (mime !== "" && mime !== "application/octet-stream" && mime !== "binary/octet-stream") return "other";
-  let path = "";
-  try {
-    path = new URL(url).pathname;
-  } catch {
-    path = url.split(/[?#]/)[0];
-  }
-  const dot = path.lastIndexOf(".");
-  if (dot < 0 || path.indexOf("/", dot) >= 0) return "other";
-  return EXTENSION_KINDS[path.slice(dot + 1).toLowerCase()] ?? "other";
+  const ext = pathExtension(url);
+  if (HTML_EXTENSIONS.has(ext)) return "html";
+  return kindOfExtension(ext) ?? "other";
 }
