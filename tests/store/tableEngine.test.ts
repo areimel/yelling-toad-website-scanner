@@ -34,6 +34,53 @@ describe("crawls table", () => {
   });
 });
 
+describe("schedules table", () => {
+  const rec = {
+    ...base, name: "Weekly", startUrl: "https://a.example/", mode: "raw", enabled: false, date: "2026-12-14", time: "09:30",
+    repeat: "weekly", every: 2, weekdays: 5, endDate: null, nextRunAt: null, lastRunAt: null, lastMissedAt: null,
+  };
+  it("round-trips a record with null columns, and with them set", () => {
+    const db = memoryDb();
+    const full = { ...rec, id: "aaaaaaaaaaaaaaaa", enabled: true, endDate: "2027-01-01", nextRunAt: 9, lastRunAt: 8, lastMissedAt: 7 };
+    insertRecord(db, TABLE_DEFS.schedules, rec, 0);
+    insertRecord(db, TABLE_DEFS.schedules, full, 1);
+    expect(readAll(db, TABLE_DEFS.schedules)).toEqual([rec, full]);
+  });
+  it("refuses a bad repeat, every, weekdays or negative time", () => {
+    const db = memoryDb();
+    const bad = (extra: Record<string, unknown>) => () => insertRecord(db, TABLE_DEFS.schedules, { ...rec, ...extra }, 0);
+    expect(bad({ repeat: "hourly" })).toThrow();
+    expect(bad({ every: 0 })).toThrow();
+    expect(bad({ every: 100 })).toThrow();
+    expect(bad({ weekdays: 128 })).toThrow();
+    expect(bad({ nextRunAt: -1 })).toThrow();
+    expect(bad({ name: "" })).toThrow();
+  });
+});
+
+describe("jobs table", () => {
+  const rec = { ...base, startUrl: "https://a.example/", mode: "rendered", source: "manual", scheduleId: null, lastError: "" };
+  it("round-trips a record with a null schedule id and with one set", () => {
+    const db = memoryDb();
+    const sched = { ...rec, id: "aaaaaaaaaaaaaaaa", source: "schedule", scheduleId: "bbbbbbbbbbbbbbbb", lastError: "boom" };
+    insertRecord(db, TABLE_DEFS.jobs, rec, 0);
+    insertRecord(db, TABLE_DEFS.jobs, sched, 1);
+    expect(readAll(db, TABLE_DEFS.jobs)).toEqual([rec, sched]);
+  });
+  it("keeps the queue order and lets setPosition move a job", () => {
+    const db = memoryDb();
+    const a = { ...rec, id: "aaaaaaaaaaaaaaaa" }, b = { ...rec, id: "bbbbbbbbbbbbbbbb" }, c = { ...rec, id: "cccccccccccccccc" };
+    insertRecord(db, TABLE_DEFS.jobs, a, 0); insertRecord(db, TABLE_DEFS.jobs, b, 1); insertRecord(db, TABLE_DEFS.jobs, c, 2);
+    setPosition(db, TABLE_DEFS.jobs, "cccccccccccccccc", -1);
+    expect(readAll(db, TABLE_DEFS.jobs).map((r) => r.id)).toEqual(["cccccccccccccccc", "aaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbb"]);
+  });
+  it("refuses a bad mode or source", () => {
+    const db = memoryDb();
+    expect(() => insertRecord(db, TABLE_DEFS.jobs, { ...rec, mode: "fast" }, 0)).toThrow();
+    expect(() => insertRecord(db, TABLE_DEFS.jobs, { ...rec, source: "cron" }, 0)).toThrow();
+  });
+});
+
 describe("tableEngine", () => {
   it("round-trips a record, with booleans and nulls", () => {
     const db = memoryDb();

@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
+import type { Job } from "../../shared/collections/jobs";
 import type { Crawl } from "../../shared/collections/crawls";
 import type { ChangelogEntry } from "../../shared/changelog";
 import type { CrawlStatus } from "../../shared/crawl/status";
 import {
-  HOME_TILES, activeCrawl, newsEntries, recentCrawls, resumeCandidate, shouldRecheck, updateNotice,
+  HOME_TILES, activeCrawl, newsEntries, recentCrawls, resumeCandidate, shouldRecheck, updateNotice, upNext,
 } from "../../renderer/shell/home/homeModel";
 
 const crawl = (id: string, status: CrawlStatus, startedAt: number): Crawl => ({
@@ -60,7 +61,23 @@ describe("update notice", () => {
 });
 
 describe("HOME_TILES", () => {
-  it("has the four tiles, each with a distinct action", () => {
-    expect(HOME_TILES.map((t) => t.action)).toEqual(["crawls", "settings", "data-folder", "shortcuts"]);
+  it("has the five tiles, each with a distinct action", () => {
+    expect(HOME_TILES.map((t) => t.action)).toEqual(["crawls", "jobs", "settings", "data-folder", "shortcuts"]);
+  });
+});
+
+describe("upNext", () => {
+  const job = (id: string, url: string, lastError = ""): Job => ({
+    id, createdAt: 0, updatedAt: 0, startUrl: url, mode: "raw", source: "manual", scheduleId: null, lastError,
+  } as Job);
+  it("names the first job's host and counts the rest", () => {
+    expect(upNext([job("a", "https://a.test/x"), job("b", "https://b.test/")])).toEqual({ host: "a.test", more: 1 });
+    expect(upNext([job("a", "http://127.0.0.1:8080/")])).toEqual({ host: "127.0.0.1:8080", more: 0 });
+  });
+  it("skips jobs that could not start", () => {
+    expect(upNext([job("a", "https://a.test/", "No"), job("b", "https://b.test/"), job("c", "https://c.test/")]))
+      .toEqual({ host: "b.test", more: 1 });
+    expect(upNext([job("a", "https://a.test/", "No")])).toBeNull();
+    expect(upNext([])).toBeNull();
   });
 });

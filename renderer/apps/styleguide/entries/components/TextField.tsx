@@ -13,7 +13,7 @@ export const entry = {
   purpose: "A single-line input with its label above it, for one free value the owner types. It takes every native input attribute (placeholder, maxLength, disabled, inputMode) besides the ones it controls.",
   useFor: [
     "Plain text values in dialogs and forms: a title, a name, an address.",
-    "A date (type \"date\") and the search box in a list (type \"search\", hidden label).",
+    "A date (type \"date\") or a time of day (type \"time\"), and the search box in a list (type \"search\", hidden label).",
     "Showing what is wrong with a value through the error prop.",
   ],
   notFor: [
@@ -28,6 +28,7 @@ export const entry = {
     { label: "Search, hidden label", render: () => <TextField type="search" label="Search notes" hideLabel placeholder="Search notes" value="" onChange={noop} /> },
     { label: "Number", notInUse: true, render: () => <TextField type="number" label="Pages" value="12" onChange={noop} /> },
     { label: "Date", render: () => <TextField type="date" label="Due date" value="2026-12-01" onChange={noop} /> },
+    { label: "Time", render: () => <TextField type="time" label="Starts at" value="09:30" onChange={noop} /> },
     { label: "URL, no spell check", render: () => <TextField type="url" label="Site address" value="https://example.com/" onChange={noop} /> },
     { label: "Disabled", notInUse: true, render: () => <TextField label="Client" value="Harbour Street Cafe" disabled onChange={noop} /> },
     { label: "Invalid border only", notInUse: true, render: () => <TextField label="Name" value="" invalid onChange={noop} /> },

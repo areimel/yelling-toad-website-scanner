@@ -1,12 +1,12 @@
 # Add an IPC channel
 
-> Inherited from the app template. The mechanism is unchanged; the examples (`news:list`, `timer:set-label`) name removed demos. For a live example see `shared/ipc/crawl.ts`, `electron/ipc/crawl.ts` and `electron/ipc/crawlArgs.ts` (validators kept apart so tests can run them). `crawl:start` is the one documented exception to the rule below about URLs.
+> Inherited from the app template. The mechanism is unchanged; the examples (`news:list`, `timer:set-label`) name removed demos. For a live example see `shared/ipc/crawl.ts`, `electron/ipc/crawl.ts` and `electron/ipc/crawlArgs.ts` (validators kept apart so tests can run them). `crawl:start`, `jobs:add` and `jobs:save-schedule` are the documented exceptions to the rule below about URLs (`shared/ipc/jobs.ts`, `electron/ipc/jobsArgs.ts`).
 
 **IPC** (inter-process communication) is how the sandboxed page asks the main process to do something it cannot do itself (read a file, call the network, show a notification) or how main pushes news to the page. Every channel is declared once, and both sides are typed from that declaration.
 
 Flow: `shared/ipc/<part>.ts` (declaration) -> `electron/preload.ts` (the bridge, already generic) -> `electron/ipc/<part>.ts` (handler, validates every argument). The page calls `window.app.invoke("part:verb", ...args)`.
 
-Channel names are `<part>:<verb-kebab>`: letters only, hyphens between words (`news:list`, `timer:set-label`). The prefix must be the name of the part file (`tests/ipc.test.ts` checks this). Parts: `app` (also `menu:`, `window:`, `log:`, `links:`), `data`, `settings`, `editor`, `clipboard`, `timer`, `system`, `news`, `player`.
+Channel names are `<part>:<verb-kebab>`: letters only, hyphens between words (`news:list`, `timer:set-label`). The prefix must be the name of the part file (`tests/ipc.test.ts` checks this). Parts: `app` (also `menu:`, `window:`, `log:`, `links:`), `data`, `settings`, `crawl`, `jobs`, `editor`, `clipboard`, `timer`, `system`, `news`, `player`.
 
 There are three kinds:
 
@@ -36,7 +36,7 @@ Do the steps above in a new `shared/ipc/habits.ts` (export `habitsIpc`) and `ele
 
 ## Rules
 
-- Never accept a file path, a URL, a shell command or an executable name from the page. Take an id or a key and look the real value up in main (see how News takes a story id, or how `links:open` takes a key of `brand.links`).
+- Never accept a file path, a URL, a shell command or an executable name from the page. Take an id or a key and look the real value up in main (see how News takes a story id, or how `links:open` takes a key of `brand.links`). The three channels that take an address (`crawl:start`, `jobs:add`, `jobs:save-schedule`) run `parseStartUrl` in main.
 - Put the real work in a feature module under `electron/features/` with a pure part that does not import `electron` (like `netCore.ts`, `timerModel.ts`), and test the pure part in `tests/`.
 - Results must be plain data (they cross the boundary by structured clone). Do not return paths; return display text (see `displayFolder`) or opaque ids.
 - Only the main window's top frame may call a handler; `handle` enforces it.

@@ -1,6 +1,6 @@
 # Choose a data source
 
-> Inherited from the app template. The backend switch works as described. Where it names Notes, Tasks and Clipboard snippets, read `crawls`, the only collection now; `recents.json` and `news-cache.json` no longer exist. The tables `notes`, `tasks` and `snippets` are still created by migration 001 because a shipped migration is never edited. Per-crawl databases (`crawls/<id>.db`) are separate and are not affected by `STORE_BACKEND`.
+> Inherited from the app template. The backend switch works as described. Where it names Notes, Tasks and Clipboard snippets, read `crawls`, `jobs` and `schedules`, the collections now; `recents.json` and `news-cache.json` no longer exist. The tables `notes`, `tasks` and `snippets` are still created by migration 001 because a shipped migration is never edited. Per-crawl databases (`crawls/<id>.db`) are separate and are not affected by `STORE_BACKEND`.
 
 Collections (Notes, Tasks, Clipboard snippets, and any you add) and settings are kept by one of two store backends. The page never knows which one is in use: `useCollection`, the `data:*` channels and export/import look the same either way.
 

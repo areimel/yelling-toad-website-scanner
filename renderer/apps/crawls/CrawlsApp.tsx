@@ -6,11 +6,11 @@ import { EmptyState } from "../../components/common/EmptyState";
 import { Spinner } from "../../components/common/Spinner";
 import { TextField } from "../../components/common/TextField";
 import { Toolbar } from "../../components/common/Toolbar";
+import { useAttempt } from "../../hooks/useAttempt";
 import { useCollection } from "../../hooks/useCollection";
 import { useCrawlActions } from "../../hooks/useCrawlActions";
 import { useNow } from "../../hooks/useNow";
 import { useCommandHandlers, useShell, useTitleInfo } from "../../shell/ShellContext";
-import { errorMessage } from "../../utils/errorMessage";
 import { CrawlRow } from "./CrawlRow";
 import { RenameCrawlDialog } from "./RenameCrawlDialog";
 import { countLabel, filterCrawls, SEARCH_FROM } from "./crawlsModel";
@@ -18,7 +18,7 @@ import "./crawls.css";
 
 export default function CrawlsApp() {
   const { items, status, error, reload, update } = useCollection("crawls");
-  const { navigate, toast, confirm } = useShell();
+  const { navigate, confirm } = useShell();
   const [query, setQuery] = useState("");
   const [renaming, setRenaming] = useState<Crawl | null>(null);
   const now = useNow();
@@ -31,12 +31,7 @@ export default function CrawlsApp() {
   const sorted = useMemo(() => sortCrawls(items), [items]);
   const shown = useMemo(() => filterCrawls(sorted, query), [sorted, query]);
 
-  async function attempt(what: string, work: () => Promise<unknown>): Promise<boolean> {
-    try { await work(); return true; } catch (e) {
-      toast("error", `Could not ${what}. ${errorMessage(e)}`);
-      return false;
-    }
-  }
+  const attempt = useAttempt();
   const open = (id: string) => navigate({ type: "open", appId: "crawler", recordId: id });
 
   async function remove(c: Crawl) {

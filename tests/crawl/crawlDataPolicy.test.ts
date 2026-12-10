@@ -14,8 +14,21 @@ describe("checkDataWrite", () => {
       expect(checkDataWrite("crawls", "update", patch), JSON.stringify(patch)).not.toBeNull();
     }
   });
-  it("keeps crawls out of exports and imports", () => {
-    expect(BUNDLE_EXCLUDED).toContain("crawls");
+  it("keeps crawls and jobs out of exports and imports, and schedules in", () => {
+    expect([...BUNDLE_EXCLUDED]).toEqual(["crawls", "jobs"]);
+    expect(BUNDLE_EXCLUDED).not.toContain("schedules");
+  });
+  it("lets a queued job be removed or reordered, nothing else", () => {
+    for (const op of ["remove", "reorder"] as const) expect(checkDataWrite("jobs", op)).toBeNull();
+    for (const op of ["create", "update", "restore"] as const) expect(checkDataWrite("jobs", op, { startUrl: "x" })).toMatch(/removed or reordered/);
+  });
+  it("refuses every page write to a schedule", () => {
+    for (const op of ["create", "update", "remove", "restore", "reorder"] as const) expect(checkDataWrite("schedules", op, { enabled: true })).toMatch(/Schedules tab/);
+  });
+  it("applies the command line tool refusal to crawls only", () => {
+    const cli = { owner: "cli" as const };
+    expect(checkDataWrite("jobs", "remove", undefined, cli)).toBeNull();
+    expect(checkDataWrite("schedules", "update", {}, cli)).toMatch(/Schedules tab/);
   });
 });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clamp, durationLabel, formatBytes, formatCount, formatTime, isoDateLabel } from "../shared/format";
+import { clamp, durationLabel, formatBytes, formatCount, formatTime, isoDateLabel, timeLabel, whenLabel, WEEKDAYS_SHORT } from "../shared/format";
 import { snapToStep, stepDecimals } from "../renderer/utils/step";
 
 describe("formatTime", () => {
@@ -97,5 +97,27 @@ describe("isoDateLabel", () => {
     expect(isoDateLabel("")).toBe("");
     expect(isoDateLabel("2026-13-01")).toBe("2026-13-01");
     expect(isoDateLabel("soon")).toBe("soon");
+  });
+});
+
+describe("timeLabel and whenLabel", () => {
+  const at = (y: number, m: number, d: number, hh = 0, mm = 0): number => new Date(y, m - 1, d, hh, mm).getTime();
+  const now = at(2026, 12, 10, 12, 0);
+  it("pads a local 24 hour time", () => {
+    expect(timeLabel(at(2026, 1, 2, 4, 5))).toBe("04:05");
+    expect(timeLabel(at(2026, 1, 2, 14, 30))).toBe("14:30");
+  });
+  it("names today, tomorrow and yesterday", () => {
+    expect(whenLabel(at(2026, 12, 10, 14, 30), now)).toBe("Today 14:30");
+    expect(whenLabel(at(2026, 12, 11, 9), now)).toBe("Tomorrow 09:00");
+    expect(whenLabel(at(2026, 12, 9, 9), now)).toBe("Yesterday 09:00");
+  });
+  it("gives a weekday and date otherwise, with the year when it is not this year", () => {
+    expect(whenLabel(at(2026, 12, 14, 9), now)).toBe("Mon 14 Dec 09:00");
+    expect(whenLabel(at(2027, 12, 14, 9), now)).toBe("Tue 14 Dec 2027 09:00");
+  });
+  it("lists weekdays from Sunday", () => {
+    expect(WEEKDAYS_SHORT[0]).toBe("Sun");
+    expect(WEEKDAYS_SHORT).toHaveLength(7);
   });
 });

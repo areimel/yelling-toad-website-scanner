@@ -23,18 +23,19 @@ interface Props {
   hint(id: string): string;
   urlRef: Ref<HTMLInputElement>;
   onStart(url: string, mode: CrawlMode): Promise<void>;
+  onQueue(url: string, mode: CrawlMode): Promise<void>;
   onAction(id: CrawlActionId): void;
 }
 
 /** Always visible: the form (or the running crawl's address with its buttons) and the progress numbers. */
-export function TopBar({ summary, plan, blocked, hint, urlRef, onStart, onAction }: Props) {
+export function TopBar({ summary, plan, blocked, hint, urlRef, onStart, onQueue, onAction }: Props) {
   return (
     <header className="crawler-topbar">
       {plan.form ? (
         <StartForm
           className="crawler-form"
           key={summary?.id ?? "new"} initialUrl={summary?.startUrl ?? ""} initialMode={summary?.mode ?? "raw"} fromCrawl={summary !== null}
-          blocked={blocked} hint={hint("crawler.start")} inputRef={urlRef} onStart={onStart}
+          blocked={blocked} hint={hint("crawler.start")} inputRef={urlRef} onStart={onStart} onQueue={onQueue}
         />
       ) : (
         <div className="crawler-running">

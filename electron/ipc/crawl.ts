@@ -6,6 +6,7 @@ import { queryOverview, queryRows } from "../features/crawl/crawlQuery";
 import { readerFor } from "../features/crawl/crawlReader";
 import { createOverviewCache, type OverviewStamp } from "../features/crawl/overviewCacheCore";
 import { exportCsv } from "../features/crawl/csvExport";
+import { setQueueHold } from "../features/jobs/jobQueue";
 import type { Overview } from "../../shared/crawl/types";
 import { META_KEYS } from "../engine/schema";
 import { handle } from "./handle";
@@ -35,9 +36,10 @@ function overview(crawlId: string): Overview {
 }
 
 export function register(): void {
-  handle("crawl:start", a.start, (args) => startCrawl(args));
+  // A manual start lifts the hold only once the crawl is running: lifting first would let the queue race it.
+  handle("crawl:start", a.start, async (args) => { const r = await startCrawl(args); setQueueHold(false); return r; });
   handle("crawl:pause", a.id, (id) => pauseCrawl(id));
-  handle("crawl:resume", a.id, (id) => resumeCrawl(id));
+  handle("crawl:resume", a.id, async (id) => { await resumeCrawl(id); setQueueHold(false); });
   handle("crawl:stop", a.id, (id) => stopCrawl(id));
   handle("crawl:delete", a.id, (id) => deleteCrawl(id));
   handle("crawl:active", a.none, () => activeProgress());

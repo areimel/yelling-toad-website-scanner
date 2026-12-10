@@ -46,7 +46,7 @@ export default function CrawlerApp() {
     if (!crawlId && busy) navigate({ type: "open", appId: "crawler", recordId: busy.crawlId });
   }, [crawlId, busy, navigate]);
 
-  const { start } = useCrawlActions();
+  const { start, enqueue } = useCrawlActions();
 
   const act = useCallback(async (action: CrawlActionId) => {
     if (!crawlId) return;
@@ -76,7 +76,7 @@ export default function CrawlerApp() {
 
   return (
     <div className="app-root crawler">
-      <TopBar summary={summary} plan={plan} blocked={busy !== null} hint={hint} urlRef={urlRef} onStart={start} onAction={(a) => void act(a)} />
+      <TopBar summary={summary} plan={plan} blocked={busy !== null} hint={hint} urlRef={urlRef} onStart={start} onQueue={enqueue} onAction={(a) => void act(a)} />
       <div className="crawler-body">{body}</div>
     </div>
   );

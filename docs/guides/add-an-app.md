@@ -1,6 +1,6 @@
 # Add an app (a new sheet)
 
-> Inherited from the app template. The steps still apply, but the demos it points at are gone: Yelling Toad's sheets are `crawls` and `crawler` (copy `renderer/apps/crawls/index.ts` instead of `notes/index.ts`, and see `tests/apps/crawlsModel.test.ts` for a model test). There is no sheet index on start: the app opens on Crawls (`START_ROUTE` in `renderer/shell/router.ts`). The website step does not apply until `website/` is rebranded.
+> Inherited from the app template. The steps still apply, but the demos it points at are gone: Yelling Toad's sheets are `crawls`, `crawler` and `jobs` (copy `renderer/apps/crawls/index.ts` instead of `notes/index.ts`, and see `tests/apps/crawlsModel.test.ts` for a model test). There is no sheet index on start: the app opens on Crawls (`START_ROUTE` in `renderer/shell/router.ts`). The website step does not apply until `website/` is rebranded.
 
 An app is a folder in `renderer/apps/` plus one entry in the registry. The home menu, the side rail, the title block ("Sheet 3 of 8"), the command palette, the `Ctrl/Cmd+1..9` shortcuts and the native Go menu are all generated from that entry. The example below is called `habits`; use your own id.
 
