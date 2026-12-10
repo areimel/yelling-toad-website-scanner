@@ -201,6 +201,18 @@ export function createCrawlStore(db: DatabaseSync, o: { now(): number; batchSize
       transition(prev, URL_STATE.skipped, null, null);
       pending++;
     },
+    /**
+     * Every queued internal URL marked skipped ("limit") in one statement, for when maxUrls is reached. Returns how many.
+     * The counters move as markSkipped would move them one by one.
+     */
+    skipQueuedInternal(): number {
+      const n = Number(st(SQL.skipQueuedInternal).run(o.now()).changes);
+      state.waiting -= n;
+      state.c.crawled += n;
+      state.c.queued -= n;
+      pending += n;
+      return n;
+    },
 
     // ---- counters -------------------------------------------------------------------------------------------
     /** A copy of the live counters. */

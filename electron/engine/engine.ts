@@ -161,8 +161,14 @@ export function createEngine(deps: EngineDeps): Engine {
     buffer.push(...store.takeQueued(BUFFER_MAX - buffer.length));
   }
 
+  /**
+   * Once maxUrls is reached, every queued internal URL is skipped: those still in the database in one statement (so the
+   * queue can drain whatever its size), then those already taken into the buffer. External checks go on.
+   */
   function skipOverCap(): void {
     if (!capReached()) return;
+    store.begin();
+    store.skipQueuedInternal();
     for (let i = buffer.length - 1; i >= 0; i--) {
       if (!buffer[i].internal) continue;
       store.begin();
@@ -182,6 +188,7 @@ export function createEngine(deps: EngineDeps): Engine {
     if (phase !== "running" || sched === null) return;
     try {
       for (;;) {
+        skipOverCap();
         refill();
         skipOverCap();
         const p = sched.pick(buffer, (item) => hostKey(item.url));
