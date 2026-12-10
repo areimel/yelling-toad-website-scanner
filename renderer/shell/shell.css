@@ -135,6 +135,36 @@ html, body, #root { height: 100%; }
 .title-block-state.is-error { font-weight: var(--fw-medium); }
 @media (max-width: 760px) { .title-block-count { display: none; } }
 
+/* Performance readout: a cell left of the title block, sized like its cells. */
+.perf-monitor {
+  display: flex;
+  align-items: stretch;
+  border-left: var(--line-w) solid var(--line);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+.perf-monitor .perf-monitor-popover { display: flex; align-items: stretch; }
+.perf-monitor .popover-trigger {
+  padding: 0 var(--sp-4);
+  border-radius: 0;
+  white-space: nowrap;
+  color: var(--text);
+}
+.perf-monitor-name { color: var(--text-muted); }
+.perf-monitor-sep { color: var(--text-muted); padding: 0 var(--sp-1); }
+.perf-monitor-figure.is-high .perf-monitor-value,
+.perf-monitor-figure.is-high .perf-monitor-flag { color: var(--danger); font-weight: var(--fw-medium); }
+.perf-monitor-panel { min-width: 16rem; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.perf-monitor-heading {
+  margin: 0;
+  padding-bottom: var(--sp-1);
+  font-family: var(--font-display);
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-bold);
+}
+.perf-monitor-groups { margin-top: var(--sp-3); }
+@media (max-width: 760px) { .perf-monitor { display: none; } }
+
 /* Command palette, shortcut help, confirm */
 .palette { display: flex; flex-direction: column; gap: var(--sp-3); min-height: 0; }
 .palette-list { max-height: 50vh; overflow-y: auto; }

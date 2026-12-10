@@ -14,6 +14,7 @@ import { Rail } from "./Rail";
 import { ShellProvider, type ShellApi, type ShellInternals, type TitleInfo } from "./ShellContext";
 import { ShortcutHelp } from "./ShortcutHelp";
 import { TitleBar } from "./TitleBar";
+import { PerfMonitor } from "./PerfMonitor";
 import { TitleBlock } from "./TitleBlock";
 import { activeCommands, hintFor, keyFor } from "./commandTable";
 import { createHandlerRegistry } from "./handlerRegistry";
@@ -85,6 +86,7 @@ export function AppShell() {
         {route.view !== "home" && <Rail apps={APPS} route={route} hintOf={hintOf} navigate={navigate} />}
         <main className="shell-content" id="content">{content}</main>
         <footer className="shell-footer">
+          <PerfMonitor />
           <TitleBlock model={titleBlockModel(route, brand.name, APPS.length, appIndex, titleInfo ?? {}, CREDITS.version)} />
         </footer>
         {paletteOpen && <CommandPalette commands={runnable} onRun={(id) => registry.run(id)} onClose={() => setPaletteOpen(false)} />}

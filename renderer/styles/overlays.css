@@ -43,6 +43,17 @@
 /* An invisible strip over the gap, so a pointer moving from the trigger to a hover-opened panel never leaves it. */
 .popover-panel::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: calc(var(--sp-1) + var(--line-w)); }
 
+/* Above the trigger, for one at the foot of the window. */
+.popover-panel.is-top { top: auto; bottom: calc(100% + var(--sp-1)); }
+.popover-panel.is-top::before { bottom: auto; top: 100%; }
+/* A text trigger: plain text that takes the surrounding type; a themed shell can restyle it. */
+.popover-trigger {
+  display: inline-flex; align-items: center; gap: var(--sp-2); padding: 0; border: 0; border-radius: var(--r);
+  background: none; color: inherit; font: inherit; cursor: pointer;
+}
+.popover-trigger:hover { background: var(--hover); }
+.popover-trigger.is-active { background: var(--selected); color: var(--accent-text); }
+
 /* Dialog */
 .dialog-backdrop {
   position: fixed; inset: 0; z-index: var(--z-dialog); display: grid; place-items: center; padding: var(--sp-4);

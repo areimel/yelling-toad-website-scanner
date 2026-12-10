@@ -50,8 +50,19 @@ export const entry = {
         </Popover>
       ),
     },
+    {
+      label: "Text trigger, opening upward (side=\"top\"; for the footer)", minHeight: 150,
+      render: () => (
+        <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "flex-end", minHeight: 130 }}>
+          <Popover trigger="CPU 12% · RAM 310 MB" label="Performance" side="top" align="end" openOnHover defaultOpen>
+            <span>Breakdown by process group</span>
+          </Popover>
+        </div>
+      ),
+    },
   ],
   notes: [
+    "trigger replaces the icon with any inline content, such as text (the footer's performance readout); give it a label for the accessible name. side=\"top\" opens the panel above the trigger, for a trigger at the foot of the window.",
     "Opening it moves focus to the first control; Escape closes it and returns focus to the button. An open Dropdown inside closes first.",
     "A click outside closes it. defaultOpen exists for this page only.",
     "openOnHover (the title bar's Appearance menu) also opens it while a mouse rests on the button, without moving focus, and closes it a moment after the mouse leaves the button and panel. A click pins it open; it stays open while focus is inside it.",
