@@ -1,0 +1,42 @@
+---
+interface Props {
+  caption: string;
+  columns: { feature: string; ours: string; theirs: string };
+  rows: { feature: string; ours: string; theirs: string }[];
+}
+const { caption, columns, rows } = Astro.props;
+---
+<div class="compare-wrap">
+  <table class="compare">
+    <caption class="sr-only">{caption}</caption>
+    <thead>
+      <tr>
+        <td></td>
+        <th scope="col" class="ours">{columns.ours}</th>
+        <th scope="col">{columns.theirs}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {rows.map((r) => (
+        <tr>
+          <th scope="row">{r.feature}</th>
+          <td class="ours">{r.ours}</td>
+          <td>{r.theirs}</td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</div>
+<style>
+  .compare-wrap { overflow-x: auto; border: var(--line-width) solid var(--line); background: var(--surface); }
+  .compare { width: 100%; border-collapse: collapse; }
+  th, td { padding: var(--space-3) var(--space-4); text-align: left; vertical-align: top; border-bottom: var(--line-width) solid var(--line); }
+  tbody tr:last-child > * { border-bottom: 0; }
+  thead th { font-family: var(--font-display); font-size: var(--step-1); font-weight: 600; line-height: 1.2; border-bottom: var(--rule-width) solid var(--text); }
+  thead td { border-bottom: var(--rule-width) solid var(--text); }
+  tbody th { width: 34%; font-weight: 500; }
+  tbody td { color: var(--text-muted); }
+  .ours { background: var(--selected); }
+  tbody td.ours { color: var(--text); font-weight: 500; }
+  @media (max-width: 560px) { th, td { padding: var(--space-2) var(--space-3); font-size: var(--step--1); } }
+</style>

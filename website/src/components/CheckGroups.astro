@@ -1,0 +1,35 @@
+---
+// The app's own check list, grouped as the app groups it. Read from shared/crawl/issues.ts so it cannot drift.
+import { ISSUES, ISSUE_GROUPS, SEVERITIES } from "../../../shared/crawl/issues";
+const groups = ISSUE_GROUPS.map((g) => ({ ...g, checks: ISSUES.filter((i) => i.group === g.id) }));
+const totals = SEVERITIES.map((s) => ({ ...s, count: ISSUES.filter((i) => i.severity === s.id).length }));
+---
+<p class="totals">
+  <strong>{ISSUES.length} checks</strong>
+  {totals.map((t) => <span class={`sev is-${t.id}`}>{t.count} {t.label.toLowerCase()}</span>)}
+</p>
+<ul class="groups">
+  {groups.map((g) => (
+    <li>
+      <h3>{g.label}<span class="count">{g.checks.length}</span></h3>
+      <ul>{g.checks.map((c) => <li>{c.label}</li>)}</ul>
+    </li>
+  ))}
+</ul>
+<style>
+  .totals { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-5); margin: 0 0 var(--space-5); }
+  .totals strong { font-family: var(--font-display); font-size: var(--step-2); font-weight: 600; line-height: 1.1; }
+  .sev { display: inline-flex; align-items: center; gap: var(--space-2); }
+  .sev::before { content: ""; width: var(--bullet); height: var(--bullet); background: var(--text-muted); }
+  .sev.is-error::before { background: var(--danger); }
+  .sev.is-warning::before { background: var(--accent); }
+  .groups { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0 var(--space-5); }
+  .groups > li { padding-block: var(--space-3) var(--space-5); border-top: var(--rule-width) solid var(--text); }
+  h3 { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); margin: 0 0 var(--space-2); font-size: var(--step-1); }
+  .count { color: var(--text-muted); font-family: var(--font-body); font-size: var(--step--1); font-weight: 400; }
+  .groups ul { list-style: none; margin: 0; padding: 0; color: var(--text-muted); font-size: var(--step--1); line-height: 1.35; }
+  .groups ul li { padding-block: var(--space-1); border-top: var(--line-width) solid var(--line); }
+  @media (max-width: 1100px) { .groups { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 760px) { .groups { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--space-4); } }
+  @media (max-width: 340px) { .groups { grid-template-columns: minmax(0, 1fr); } }
+</style>

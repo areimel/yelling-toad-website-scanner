@@ -2,14 +2,16 @@
 import SiteLayout from "../layouts/SiteLayout.astro";
 import SignupSection from "../components/SignupSection.astro";
 import SectionHeading from "../components/SectionHeading.astro";
-import SheetIndex from "../components/SheetIndex.astro";
-import WindowFrame from "../components/WindowFrame.astro";
 import Button from "../components/Button.astro";
+import CommandBlock from "../components/CommandBlock.astro";
+import CheckGroups from "../components/CheckGroups.astro";
+import CompareTable from "../components/CompareTable.astro";
+import AppStartForm from "../components/app/AppStartForm.astro";
+import AppIssuesPanel from "../components/app/AppIssuesPanel.astro";
+import AppWorkspace from "../components/app/AppWorkspace.astro";
 import { absoluteUrl, product, url } from "../config/site";
-import { features, screenshots } from "../config/content";
 import { home } from "../config/pages/home";
 
-const shot = screenshots.home;
 const softwareApplication = {
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
@@ -19,7 +21,7 @@ const softwareApplication = {
   operatingSystem: product.operatingSystem,
   url: absoluteUrl(),
   downloadUrl: absoluteUrl("download/"),
-  screenshot: absoluteUrl(shot.src),
+  image: absoluteUrl("social.png"),
   license: product.licenseUrl,
   offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
   author: { "@type": "Person", name: product.author.name, url: product.author.url },
@@ -28,64 +30,118 @@ const softwareApplication = {
 <SiteLayout description={home.description}>
   <script slot="head" type="application/ld+json" set:html={JSON.stringify(softwareApplication)} />
   <section class="hero grid-paper">
-    <div class="container hero-inner">
-      <div class="hero-copy">
-        <h1>{home.hero.title}</h1>
-        <p class="lede">{home.hero.lede}</p>
-        <div class="actions">
-          <Button href={url("download/")} variant="primary">{home.hero.primaryCta}</Button>
-          <Button href={url("docs/")} variant="secondary">{home.hero.secondaryCta}</Button>
+    <div class="container">
+      <div class="sheet">
+        <div class="sheet-head"><h1>{home.hero.title}</h1></div>
+        <div class="hero-body">
+          <div class="hero-main">
+            <p class="lede">{home.hero.lede}</p>
+            <div class="actions">
+              <Button href={url("download/")} variant="primary">{home.hero.primaryCta}</Button>
+              <Button href={url("docs/")} variant="secondary">{home.hero.secondaryCta}</Button>
+            </div>
+            <figure class="hero-form">
+              <AppStartForm />
+              <figcaption>{home.hero.formCaption}</figcaption>
+            </figure>
+          </div>
+          <div class="hero-side"><AppIssuesPanel /></div>
         </div>
-      </div>
-      <div class="hero-visual">
-        <WindowFrame title={home.screenshotTitle} src={url(shot.src)} width={shot.width} height={shot.height} alt={shot.alt} caption={shot.caption} loading="eager" />
       </div>
     </div>
   </section>
 
-  <section class="container section" aria-labelledby="sheet-index-heading">
-    <SectionHeading title={home.sheetIndex.heading} id="sheet-index-heading"><p class="muted">{home.sheetIndex.intro}</p></SectionHeading>
-    <SheetIndex headingId="sheet-index-heading" columns={home.sheetIndex.columns} />
+  <section class="container section" aria-labelledby="checks-heading">
+    <SectionHeading title={home.checks.heading} id="checks-heading"><p class="muted">{home.checks.intro}</p></SectionHeading>
+    <CheckGroups />
+    <p class="more"><a href={url("docs/issue-checks/")}>{home.checks.linkText}</a></p>
   </section>
 
-  <section class="container section" aria-labelledby="features-heading">
-    <SectionHeading title={home.features.heading} id="features-heading"><p class="muted">{home.features.intro}</p></SectionHeading>
-    <ul class="features">
-      {features.map((f) => (
-        <li><h3>{f.title}</h3><p class="muted">{f.copy}</p></li>
-      ))}
+  <section class="container section" aria-labelledby="results-heading">
+    <SectionHeading title={home.results.heading} id="results-heading"><p class="muted">{home.results.intro}</p></SectionHeading>
+    <AppWorkspace />
+    <ul class="points cols-3">
+      {home.results.points.map((p) => <li><h3>{p.title}</h3><p class="muted">{p.copy}</p></li>)}
     </ul>
   </section>
 
-  <section class="container section" aria-labelledby="yours-heading">
+  <section class="container section" aria-labelledby="modes-heading">
+    <SectionHeading title={home.modes.heading} id="modes-heading"><p class="muted">{home.modes.intro}</p></SectionHeading>
+    <ul class="points cols-2">
+      {home.modes.items.map((p) => <li><h3>{p.title}</h3><p class="muted">{p.copy}</p></li>)}
+    </ul>
+  </section>
+
+  <section class="container section" aria-labelledby="automate-heading">
+    <SectionHeading title={home.automate.heading} id="automate-heading" />
+    <ul class="points cols-3">
+      {home.automate.items.map((p) => <li><h3>{p.title}</h3><p class="muted">{p.copy}</p></li>)}
+    </ul>
+    <div class="command">
+      <CommandBlock command={home.automate.command} label={home.automate.commandLabel} />
+      <p class="more"><a href={url("docs/command-line/")}>{home.automate.linkText}</a></p>
+    </div>
+  </section>
+
+  <section class="container section" aria-labelledby="privacy-heading">
     <div class="split">
-      <div>
-        <SectionHeading title={home.makeItYours.heading} id="yours-heading"><p class="muted">{home.makeItYours.intro}</p></SectionHeading>
-        <ol class="steps">
-          {home.makeItYours.steps.map((s) => <li>{s}</li>)}
-        </ol>
-      </div>
-      <WindowFrame title={home.screenshotTitle} src={url(screenshots.themes.src)} width={screenshots.themes.width} height={screenshots.themes.height} alt={screenshots.themes.alt} caption={screenshots.themes.caption} loading="lazy" />
+      <SectionHeading title={home.privacy.heading} id="privacy-heading"><p class="muted">{home.privacy.intro}</p></SectionHeading>
+      <ul class="facts">{home.privacy.points.map((p) => <li>{p}</li>)}</ul>
+    </div>
+  </section>
+
+  <section class="container section" aria-labelledby="compare-heading">
+    <SectionHeading title={home.compare.heading} id="compare-heading"><p class="muted">{home.compare.intro}</p></SectionHeading>
+    <CompareTable caption={home.compare.caption} columns={home.compare.columns} rows={home.compare.rows} />
+    <p class="honest">{home.compare.honest}</p>
+    <p class="source muted">{home.compare.source.before} <a href={home.compare.source.href}>{home.compare.source.linkText}</a> {home.compare.source.after}</p>
+  </section>
+
+  <section class="container section closing" aria-labelledby="closing-heading">
+    <SectionHeading title={home.closing.heading} id="closing-heading"><p class="muted">{home.closing.text}</p></SectionHeading>
+    <div class="actions">
+      <Button href={url("download/")} variant="primary">{home.hero.primaryCta}</Button>
+      <Button href={url("docs/getting-started/")} variant="secondary">Getting started</Button>
     </div>
   </section>
 
   <SignupSection id="updates" />
 </SiteLayout>
 <style>
-  .hero { border-bottom: var(--line-width) solid var(--line); }
-  .hero-inner { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: var(--space-7); align-items: center; padding-block: var(--space-8); }
-  .hero-copy h1 { max-width: 14ch; margin-bottom: var(--space-4); }
-  .hero-copy .lede { margin-bottom: var(--space-5); }
-  .hero-copy .actions { margin-block: 0; }
-  @media (max-width: 1000px) { .hero-inner { grid-template-columns: minmax(0, 1fr); gap: var(--space-6); padding-block: var(--space-7); } }
-  .features { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 var(--space-6); }
-  .features li { padding-block: var(--space-4) var(--space-3); border-top: var(--line-width) solid var(--line); }
-  .features h3 { margin-bottom: var(--space-2); }
-  .features p { margin: 0; }
-  @media (max-width: 1000px) { .features { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  @media (max-width: 760px) { .features { grid-template-columns: minmax(0, 1fr); } }
-  .steps { margin: 0; padding: 0; list-style: none; counter-reset: step; max-width: var(--measure); }
-  .steps li { counter-increment: step; display: grid; grid-template-columns: 2.5rem 1fr; padding-block: var(--space-3); border-top: var(--line-width) solid var(--line); }
-  .steps li::before { content: counter(step); font-family: var(--font-display); font-weight: 600; font-size: var(--step-2); line-height: 1.1; }
-  .steps li:last-child { border-bottom: var(--line-width) solid var(--line); }
+  .hero { padding-block: var(--space-6) var(--space-7); border-bottom: var(--line-width) solid var(--line); }
+  .hero h1 { margin: 0; max-width: 22ch; font-size: var(--step-5); line-height: 1.02; }
+  .hero .sheet-head { padding-block: var(--space-5); }
+  .hero-body { display: grid; grid-template-columns: minmax(0, 1fr) 340px; }
+  .hero-main { display: flex; flex-direction: column; gap: var(--space-5); padding: var(--space-5); min-width: 0; }
+  .hero-main .lede, .hero-main .actions { margin: 0; }
+  .hero-main .lede { color: var(--text); }
+  .hero-form { margin: auto 0 0; min-width: 0; }
+  .hero-form figcaption { margin-top: var(--space-3); color: var(--text-muted); font-size: var(--step--1); }
+  .hero-side { border-left: var(--line-width) solid var(--line); }
+  .hero-side :global(.app-issues) { max-width: none; border: 0; }
+  /* Two issues a level is enough for the picture; more only makes the panel outgrow the copy. */
+  .hero-side :global(.app-issues-row:nth-of-type(n + 5)) { display: none; }
+  @media (max-width: 960px) {
+    .hero-body { grid-template-columns: minmax(0, 1fr); }
+    .hero-side { border-left: 0; border-top: var(--line-width) solid var(--line); }
+  }
+  @media (max-width: 760px) { .hero { padding-block: var(--space-4) var(--space-6); } .hero-main, .hero .sheet-head { padding: var(--space-4); } }
+
+  .more { margin: var(--space-4) 0 0; }
+  .points { list-style: none; margin: 0; padding: 0; display: grid; gap: 0 var(--space-6); }
+  .cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .points li { padding-block: var(--space-4) var(--space-3); border-top: var(--line-width) solid var(--line); }
+  .points h3 { margin-bottom: var(--space-2); }
+  .points p { margin: 0; }
+  :global(.app-workspace) + .points { margin-top: var(--space-6); }
+  @media (max-width: 760px) { .cols-3, .cols-2 { grid-template-columns: minmax(0, 1fr); } }
+  .command { max-width: 46rem; margin-top: var(--space-4); }
+  .facts { list-style: none; margin: 0; padding: 0; }
+  .facts li { display: grid; grid-template-columns: var(--bullet) 1fr; gap: var(--space-3); align-items: baseline; padding-block: var(--space-3); border-top: var(--line-width) solid var(--line); }
+  .facts li:last-child { border-bottom: var(--line-width) solid var(--line); }
+  .facts li::before { content: ""; width: var(--bullet); height: var(--bullet); background: var(--accent); }
+  .honest { max-width: var(--measure); margin: var(--space-5) 0 var(--space-3); }
+  .source { max-width: var(--measure); margin: 0; font-size: var(--step--1); }
+  .closing .actions { margin-block: 0; }
 </style>

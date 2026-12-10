@@ -67,7 +67,7 @@ test("keyboard skip link moves navigation into the page", async ({ page }) => {
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/#main$/);
   await page.keyboard.press("Tab");
-  const cta = page.getByRole("main").getByRole("link", { name: home.hero.primaryCta });
+  const cta = page.getByRole("main").getByRole("link", { name: home.hero.primaryCta }).first();
   await expect(cta).toBeFocused();
   expect(await cta.getAttribute("href")).toBe(`${base}download/`);
 });
@@ -82,7 +82,7 @@ test("images, scripts, and styles resolve beneath the hosting base", async ({ pa
   const assets = new Set<string>();
   for (const route of navigation) {
     await page.goto(route.path || "./");
-    const urls = await page.locator('img[src], script[src], link[rel="stylesheet"][href]').evaluateAll((nodes) =>
+    const urls = await page.locator('img[src], script[src], link[rel="stylesheet"][href], link[rel~="icon"][href]').evaluateAll((nodes) =>
       nodes.map((node) => new URL(node.getAttribute("src") || node.getAttribute("href") || "", location.href).href),
     );
     for (const url of urls) assets.add(url);

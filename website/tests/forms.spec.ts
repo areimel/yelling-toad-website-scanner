@@ -46,11 +46,11 @@ test.describe("configured Web3Forms", () => {
     const form = page.locator('[data-form-kind="inquiry"]');
     await form.getByLabel(forms.inquiry.nameLabel).fill("A viewer");
     await form.getByLabel(forms.inquiry.emailLabel).fill("viewer@example.com");
-    await form.getByLabel(forms.inquiry.messageLabel).fill("Can I remove a demo?");
+    await form.getByLabel(forms.inquiry.messageLabel).fill("Does Yelling Toad crawl sites built with JavaScript?");
     await form.getByRole("button").click();
     await expect(form.getByRole("status")).toContainText(forms.inquiry.success);
     expect(payload.subject).toBe(formSettings.inquirySubject);
-    expect(payload.message).toBe("Can I remove a demo?");
+    expect(payload.message).toBe("Does Yelling Toad crawl sites built with JavaScript?");
     expect(payload).not.toHaveProperty(consentField);
   });
 

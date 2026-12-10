@@ -4,9 +4,11 @@ import { product, debFileName } from "../src/config/product.ts";
 import { forms, formSettings, consentField } from "../src/config/forms.ts";
 import { home } from "../src/config/pages/home.ts";
 import { notFound } from "../src/config/pages/notFound.ts";
-import { demos } from "../src/config/content.ts";
+import { docs, generatedPage } from "../src/config/pages/docs.ts";
+import { ISSUES } from "../../shared/crawl/issues.ts";
+import { readdirSync } from "node:fs";
 
-export { product, debFileName, forms, formSettings, consentField, home, notFound, demos };
+export { product, debFileName, forms, formSettings, consentField, home, notFound, docs, generatedPage, ISSUES };
 
 /** Mirrors `navigation` in src/config/site.ts, which cannot be imported under Node (import.meta.env). */
 export const navigation = [
@@ -38,3 +40,12 @@ export async function fillSignup(page: Page): Promise<Locator> {
 export async function expectNoOverflow(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 }
+
+/** Docs routes: the index, the generated page, and one per Markdown file in src/content/docs. */
+export const docsRoutes = [
+  "docs/",
+  `docs/${generatedPage.slug}/`,
+  ...readdirSync(new URL("../src/content/docs/", import.meta.url))
+    .filter((f) => f.endsWith(".md"))
+    .map((f) => `docs/${f.replace(/\.md$/, "")}/`),
+];
