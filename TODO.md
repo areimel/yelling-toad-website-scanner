@@ -33,7 +33,9 @@ What is left after the first demo (phases P0 to P5 of `docs/PRD.md`). Known limi
 
 ## Release and housekeeping
 
-- [ ] Rebrand `website/`: it is still the template's product site (download page, installer script and copy point at the template)
+- [x] Rebrand `website/` as Yelling Toad's public site (home, download, docs, contact; copy in `website/src/config/`)
+- [ ] Deploy `website/` with the **Deploy website** workflow: Pages source, the Web3Forms secret, then run it (see `website/README.md`)
+- [ ] Publish a release so the site's download links and installer work (the `v0.1.0` item above)
 - [ ] Replace the placeholder icons in `build/` (`scripts/make-icons.mjs` generated them)
 - [ ] Harden the packaged app with Electron fuses (`@electron/fuses`): it still accepts `--remote-debugging-port` and similar switches
 - [ ] Release builds: cut `v0.1.0` with the `.deb` and `SHA256SUMS`, and run `pnpm dist:win` on Windows and `pnpm dist:mac` on a Mac
