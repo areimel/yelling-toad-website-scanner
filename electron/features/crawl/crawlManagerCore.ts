@@ -89,6 +89,12 @@ export function trayText(p: CrawlProgress): string | null {
   return p.status === "analysing" ? "Crawl: analysing" : `Crawl: ${p.crawled} crawled, ${p.queued} queued`;
 }
 
+/** The tray menu's status line: only the phase, so the menu is rebuilt when the phase changes, not every second. */
+export function trayMenuText(p: CrawlProgress): string | null {
+  if (p.status !== "running" && p.status !== "analysing") return null;
+  return p.status === "analysing" ? "Crawl: analysing" : "Crawl: running";
+}
+
 /** Title and body of the notification shown when a crawl finishes. */
 export function finishedNotice(name: string, p: CrawlProgress): { title: string; body: string } {
   const urls = `${p.crawled} ${p.crawled === 1 ? "URL" : "URLs"}`;
