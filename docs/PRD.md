@@ -99,7 +99,7 @@ Phases P0 to P5 were built in the first session and make up the first demo (vers
 | SERP checks | Pixel-width title and description checks and a search result preview | Later |
 | hreflang | Audit language and region alternates | Later |
 | Reports | PDF or HTML summary of a crawl | Later |
-| Scheduling and CLI | Run crawls on a schedule or headless from a terminal | Later |
+| Scheduling and CLI | Job queue and schedules built (in the app, while it runs); a headless CLI for scheduled runs still to come | Built in part |
 | Visualisations | Crawl tree, directory tree, force-directed link graph | Later |
 | Integrations | Search Console, PageSpeed Insights, analytics, with the user's own keys | Later |
 | Accessibility checks | Automated accessibility rules per page | Later |
@@ -223,7 +223,7 @@ The user agent identifies the crawler honestly, with a link to the project, and 
 - All the later phases below.
 - A column chooser, saved filters, and remembered pane sizes.
 - Cookies, login, custom headers and proxies. Raw mode does not use the system proxy, does not speak HTTP/2, and has no option to accept self-signed TLS certificates on staging sites.
-- Several crawls at once.
+- Several crawls at once. Crawls queue and run one after another (built); running them in parallel is still out of scope.
 - Search is a plain text scan (`LIKE`), which is slower than an index on very large crawls.
 - Rendered mode makes two requests per internal HTML page (the raw fetch and the render).
 - The app's data export and import does not include crawl files or the crawl list (settings only).
@@ -284,7 +284,9 @@ A one-file HTML (and PDF through Electron's print-to-PDF) summary of a crawl: to
 
 ### Scheduling and a headless command line
 
-Run the engine without a window: `yelling-toad crawl <url> --out crawl.db --csv internal.csv`, and optionally on a schedule from the app (or the OS scheduler). The engine is already free of Electron imports, which makes the CLI a packaging job plus a renderer replacement for rendered mode.
+Built in part: the app runs a job queue, where crawls run one after another, and schedules (once, daily, weekly on chosen days, or monthly) that add crawls to it. They run while the app is open or in the tray; a run missed while the app was closed is skipped, not caught up. Design: `docs/superpowers/specs/2026-12-10-job-queue-and-schedules-design.md`.
+
+Still to come: starting schedules at login, and queue or schedule commands in the command line tool. The engine runs headless already (`yelling-toad crawl <url> --csv internal.csv`), and it is free of Electron imports, which makes the CLI a packaging job plus a renderer replacement for rendered mode.
 
 ### Visualisations
 

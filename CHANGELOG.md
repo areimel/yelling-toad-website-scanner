@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Job queue: while a crawl runs, the start form's button reads "Add to queue", and queued crawls run one after another; a queue left by a pause or from the last run waits for "Continue queue"
+- Schedules: run a crawl once at a date and time, or repeat it daily, weekly on chosen days, or monthly, with an optional end date; schedules run while Yelling Toad is open or in the tray, and a run missed while it was closed is skipped
+- Jobs sheet: the Queue tab lists the crawls waiting their turn, with Move up, Move down, Retry for a crawl that could not start, and Remove; the Schedules tab has Run now, Edit and Delete for each schedule
 - Home is the first screen: start a crawl from an inline form, resume the last unfinished crawl, open shortcut tiles, see your five most recent crawls, and read App news
 - Update check: once at startup the app asks GitHub for the latest release and says so on Home; turn it off in Settings > Behaviour ("Check for new versions")
 - Choose what a crawl fetches: pages always, and PDFs, images, CSS, JS, videos, fonts or any file extensions you type, all off by default; a row under the address field and Settings > Crawling remember the choice, and the command line has matching flags (`--pdfs`, `--images`, `--extensions` and more). Crawls of image-heavy sites are much faster; unfetched images still show in the Images tab

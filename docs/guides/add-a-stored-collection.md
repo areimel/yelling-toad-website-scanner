@@ -1,6 +1,6 @@
 # Add a stored collection
 
-> Inherited from the app template. The steps still apply, but the sample collections it copies (`notes`, `tasks`, `snippets`) are gone from the app: the only collection is `crawls` (`shared/collections/crawls.ts`, `electron/store/sql/tables/crawls.ts`, migration `002_crawls.ts`). The notes, tasks and snippets specs survive only as test fixtures in `tests/store/fixtures/`. Crawl results do not go in a collection: each crawl is its own database (see `CLAUDE.md`, "Stored data").
+> Inherited from the app template. The steps still apply, but the sample collections it copies (`notes`, `tasks`, `snippets`) are gone from the app: the collections are `crawls`, `jobs` and `schedules` (`shared/collections/crawls.ts`, `jobs.ts`, `schedules.ts`; tables in `electron/store/sql/tables/`; migrations `002_crawls.ts` and `003_jobs.ts`). The notes, tasks and snippets specs survive only as test fixtures in `tests/store/fixtures/`. Crawl results do not go in a collection: each crawl is its own database (see `CLAUDE.md`, "Stored data").
 
 A collection is a list of records kept in the app's data folder: as `<name>.json` with the JSON backend, or as a table in the SQLite database with the SQLite backend (`docs/guides/choose-a-data-source.md`). Notes, Tasks and Clipboard snippets use one. You declare the shape once in `shared/collections/`; the main process store, the IPC channels, export/import/reset and the `useCollection` hook already handle any collection in that list.
 
