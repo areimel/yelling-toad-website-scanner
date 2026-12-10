@@ -14,6 +14,7 @@ export interface Settings extends CrawlSettings {
   closeToTray: boolean;      // default false
   notifications: boolean;    // default true
   checkForUpdates: boolean;  // default true: one request to GitHub at startup (packaged builds)
+  showPerfMonitor: boolean;  // default true: CPU and RAM in the footer, polled through app:perf-metrics
 }
 // file settings.json = { version, values }. Adding a key with a default needs no bump: an older file simply
 // lacks it and heals to the default. Bump only when a stored key changes meaning, with a migration here.
@@ -28,7 +29,7 @@ export function defaultSettings(): Settings {     // theme/mode from brand
     lightTheme: theme, darkTheme: theme,
     mode: brand.defaultMode,
     lightContrast: "hard", darkContrast: "hard",
-    accent: null, closeToTray: false, notifications: true, checkForUpdates: true,
+    accent: null, closeToTray: false, notifications: true, checkForUpdates: true, showPerfMonitor: true,
     ...defaultCrawlSettings(),
   };
 }
@@ -50,6 +51,7 @@ export function healSettingsPatch(raw: unknown): Partial<Settings> {
   if (typeof raw.closeToTray === "boolean") out.closeToTray = raw.closeToTray;
   if (typeof raw.notifications === "boolean") out.notifications = raw.notifications;
   if (typeof raw.checkForUpdates === "boolean") out.checkForUpdates = raw.checkForUpdates;
+  if (typeof raw.showPerfMonitor === "boolean") out.showPerfMonitor = raw.showPerfMonitor;
   return { ...out, ...healCrawlSettingsPatch(raw) };
 }
 
