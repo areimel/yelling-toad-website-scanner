@@ -81,7 +81,7 @@ A `yelling-toad` command shares the crawl engine and the data folder with the ap
 
 `docs/PRD.md` lists what is built and the later phases, roughly in order: a column chooser and saved filters, crawl configuration profiles (include and exclude patterns, cookies, authentication, proxy), Windows and macOS builds, list mode, XML sitemaps, custom search and extraction, crawl comparison, and more. `TODO.md` has the near-term work and the known gaps. The engineering design is in `docs/superpowers/specs/2026-12-09-yelling-toad-design.md`.
 
-`website/` is the template's product site and has not been changed for Yelling Toad yet.
+`website/` is Yelling Toad's public site: an Astro site with a home page, download, docs and contact. It has its own pnpm project and checks, separate from the root gates. See `website/README.md`.
 
 ## Licence
 

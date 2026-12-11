@@ -1,0 +1,85 @@
+---
+import DocsLayout from "../../layouts/DocsLayout.astro";
+import { generatedPage } from "../../config/pages/docs";
+import { ISSUES, ISSUE_GROUPS, SEVERITIES, THRESHOLDS } from "../../../../shared/crawl/issues";
+
+const total = ISSUES.length;
+const bySeverity = SEVERITIES.map((s) => ({ ...s, count: ISSUES.filter((i) => i.severity === s.id).length }));
+const afterCount = ISSUES.filter((i) => i.phase === "post").length;
+const sections = ISSUE_GROUPS.map((g) => ({ ...g, issues: ISSUES.filter((i) => i.group === g.id) }));
+const meaning: Record<string, string> = {
+  error: "Something is broken for visitors or search engines. Fix these first.",
+  warning: "Something that probably costs you traffic or clarity. Worth fixing soon.",
+  notice: "Worth a look. Often fine, sometimes a quick win.",
+};
+const word = (id: string) => (id === "error" ? "Error" : id === "warning" ? "Warning" : "Notice");
+const headings = sections.map((s) => ({ slug: s.id, text: s.label }));
+---
+<DocsLayout title={generatedPage.title} description={generatedPage.description} slug={generatedPage.slug} headings={headings}>
+  <p>
+    A check is one thing the crawler looks for on each page it fetches, such as a missing title or a broken link.
+    The crawler runs {total} of them. Each page that fails a check is listed under that check in the Issues panel,
+    with a short note on what to do.
+  </p>
+  <h2 class="plain">Severity</h2>
+  <p>Every check has one of three severities.</p>
+  <ul class="severities">
+    {bySeverity.map((s) => (
+      <li>
+        <span class={`mark ${s.id}`} aria-hidden="true"></span>
+        <strong>{s.label}</strong> ({s.count} checks). {meaning[s.id]}
+      </li>
+    ))}
+  </ul>
+  <p>
+    Most checks show up while the crawl runs. {afterCount} of them need the whole site to be known first, for
+    example to spot two pages with the same title, so they appear when the crawl ends.
+  </p>
+  <p>
+    Some checks use limits: titles of {THRESHOLDS.titleMin} to {THRESHOLDS.titleMax} characters, descriptions of
+    {" "}{THRESHOLDS.descMin} to {THRESHOLDS.descMax}, pages of at least {THRESHOLDS.thinWords} words, responses
+    within {THRESHOLDS.slowMs / 1000} second, images under {Math.round(THRESHOLDS.imageBytes / 1024)} KB and
+    addresses up to {THRESHOLDS.urlMax} characters.
+  </p>
+  {sections.map((section) => (
+    <section>
+      <h2 id={section.id}>{section.label}</h2>
+      <div class="scroll" tabindex="0" role="region" aria-label={`${section.label} checks`}>
+        <table>
+          <thead>
+            <tr><th scope="col">Check</th><th scope="col">Severity</th><th scope="col">What it means</th></tr>
+          </thead>
+          <tbody>
+            {section.issues.map((issue) => (
+              <tr>
+                <th scope="row">{issue.label}</th>
+                <td class="sev"><span class={`mark ${issue.severity}`} aria-hidden="true"></span>{word(issue.severity)}</td>
+                <td>
+                  {issue.help}
+                  {issue.phase === "post" && <span class="note">Appears when the crawl ends.</span>}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  ))}
+</DocsLayout>
+<style>
+  .plain { margin-top: var(--space-6); }
+  .severities { list-style: none; padding-left: 0; }
+  .severities li { display: flex; align-items: baseline; gap: var(--space-2); }
+  .mark { display: inline-block; flex: none; width: var(--bullet); height: var(--bullet); margin-right: var(--space-2); }
+  .severities .mark { margin-right: 0; }
+  .mark.error { background: var(--danger); }
+  .mark.warning { background: var(--accent); }
+  .mark.notice { background: var(--text-muted); }
+  .scroll { max-width: 100%; overflow-x: auto; margin-bottom: var(--space-5); }
+  .scroll table { display: table; table-layout: fixed; min-width: 560px; margin-bottom: 0; }
+  .scroll th:nth-child(1) { width: 28%; }
+  .scroll th:nth-child(2) { width: 7.5rem; }
+  .scroll th[scope="row"] { background: none; font-weight: 600; }
+  .sev { white-space: nowrap; }
+  .note { display: block; margin-top: var(--space-1); color: var(--text-muted); }
+</style>

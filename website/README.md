@@ -1,28 +1,8 @@
 # Website
 
-A static Astro site that describes the desktop app in this repository. It is a template: rebrand it by editing the files in `src/config/`, not the pages.
+The public site for Yelling Toad: a static Astro site with a home page, a download page, a docs section and a contact page. It is a separate pnpm project. Its checks are not part of the root `pnpm typecheck` or `pnpm test`.
 
-## Rebrand
-
-Every product fact, deploy setting and piece of copy lives in `src/config/`. Pages and components read from there, so most rebrands touch only these files.
-
-| File | Holds |
-| --- | --- |
-| `src/config/deploy.ts` | Default origin (`siteUrl`) and base path (`siteBase`). `SITE_URL` and `SITE_BASE` override them. |
-| `src/config/product.ts` | Name, short description, description, package name, repository and release URLs, licence, operating system, author. Start here. |
-| `src/config/site.ts` | URL helpers (`url()`, `absoluteUrl()`), the install command, main navigation, and the theme storage key. Re-exports `product`. |
-| `src/config/content.ts` | Demo list and sheet numbers, shared feature cards, screenshot slots (`src` and `alt`), footer text, page meta defaults. |
-| `src/config/forms.ts` | Form endpoint, timeout, email subjects, consent field name, and all signup and contact labels and messages. |
-| `src/config/pages/*.ts` | Page copy for home, download, docs, contact and the 404 page. One file per page. |
-
-Other assets to replace:
-
-- `public/favicon.svg`: the browser tab icon.
-- `public/social.svg` and `public/social.png`: the link preview image. Edit the SVG, then render the PNG with the command in `public/images/README.md`.
-- Screenshots: `public/images/`. Each slot in `src/config/content.ts` points at `images/placeholder.svg` until a real capture is added. `public/images/README.md` explains how to capture and convert them.
-- `public/install.sh` is not hand-edited. It is generated from `installCommand` in `src/config/site.ts` by `src/pages/install.sh.ts`, using `src/lib/installScript.ts`. Change the release file name or repository in `src/config/product.ts`, and the script follows.
-
-## Local development
+## Commands
 
 Use Node 24 and pnpm 11.22.0. From the repository root:
 
@@ -32,23 +12,54 @@ cp website/.env.example website/.env
 pnpm --dir website dev --background
 ```
 
-Open **http://localhost:4321/electron-app-template/**. The path is `<SITE_BASE>/` and comes from `src/config/deploy.ts` unless you override it. Manage the background server with `pnpm --dir website dev status`, `dev logs` or `dev stop`. Restart it after changing `website/.env`.
-
-This folder has its own pnpm workspace and lockfile. Desktop dependencies are separate, so install and run website commands with `pnpm --dir website`.
-
-Check, build and preview:
+Open **http://localhost:4321/yelling-toad-website-scanner/**. Manage the background server with `pnpm --dir website dev status`, `dev logs` or `dev stop`. Restart it after changing `website/.env`.
 
 ```sh
-pnpm --dir website check
-pnpm --dir website build
+pnpm --dir website check          # astro check
+pnpm --dir website build          # static output in website/dist
 pnpm --dir website preview
+pnpm --dir website test:browser   # see Browser tests below
 ```
 
-The static output is `website/dist`. No application server is required.
+## What is where
 
-## Theme
+Copy and facts live in `src/config/` (one file per concern) and `src/config/pages/` (one file per page). Pages and components read from there.
 
-The colours come from the Blueprint tokens in `src/styles/global.css`. Light and dark variants follow the system preference by default. The header toggle overrides that choice and stores it in `localStorage` under the key in `themeStorageKey` (`src/config/site.ts`). Nothing else is stored in the browser.
+| File | Holds |
+| --- | --- |
+| `src/config/product.ts` | Name, description, repository and licence. Imports `shared/brand.ts` from the app, so the two cannot drift. |
+| `src/config/site.ts` | URL helpers, the install command and the navigation. |
+| `src/config/deploy.ts` | Default origin and base path. `SITE_URL` and `SITE_BASE` override them. |
+| `src/config/content.ts` | Footer, page meta defaults and the browser theme colours. |
+| `src/config/forms.ts` | Web3Forms endpoint, subjects, and every form label and message. |
+| `src/config/exampleCrawl.ts` | The example crawl the app replicas show. |
+| `src/config/pages/*.ts` | Page copy for home, download, docs, contact and the 404 page. |
+
+Docs are Markdown files in `src/content/docs/`. Each has `title`, `description` and `order` frontmatter, and the order sets the nav and the previous and next links. The **Issue checks** page is generated, not written in Markdown; its entry is in `src/config/pages/docs.ts`.
+
+Things read from the app, so they cannot drift:
+
+- `product.ts` reads `shared/brand.ts`.
+- The home page's check list (`CheckGroups.astro`) and the Issue checks page read `shared/crawl/issues.ts`.
+- The app replicas in `src/components/app/` take their labels, columns, views and severities from `shared/crawl/`.
+
+## The app replicas
+
+The pictures of the app are HTML and CSS replicas, not screenshots. They are decorative, labelled as images, and show the example crawl in `src/config/exampleCrawl.ts` (a small business site, with counts that add up). If the app's layout changes, update the replica markup in `src/components/app/` by hand.
+
+## Colours
+
+Colours come from the app's Toad theme. The tokens are in `src/styles/global.css`, and each is a `light-dark(light, dark)` pair. The theme toggle sets `data-theme` and stores the choice in `localStorage` under `themeStorageKey` (`src/config/site.ts`). Nothing else is stored in the browser.
+
+Do not add raw colours to pages or components. The one exception is `meta.themeColors` in `src/config/content.ts`, the browser chrome colour for each scheme. Keep it equal to `--bg` in `global.css`.
+
+## Install script
+
+`/install.sh` is served by `src/pages/install.sh.ts`, not stored in `public/`. The script is built by `src/lib/installScript.ts` from `installCommand` in `src/config/site.ts`. To change the release file name or repository, edit `src/config/product.ts`.
+
+## Social image
+
+`public/social.png` is rendered from `public/social.svg` at 1200x630. Load the SVG in a Playwright screenshot with the Barlow and Barlow Condensed fonts from `@fontsource` loaded, then save the PNG. No script for this is committed, so repeat the steps by hand after editing the SVG.
 
 ## Web3Forms setup
 
@@ -74,9 +85,9 @@ The workflow `.github/workflows/website-pages.yml`, named **Deploy website**, ru
 
 For a custom domain, set `SITE_URL` to its HTTPS origin and `SITE_BASE` to `/`, then configure the domain in Pages settings. `SITE_URL` is the origin only. Keep any project path in `SITE_BASE`.
 
-The workflow installs with the lockfile, runs `astro check`, builds, and deploys `website/dist`. Links, assets, canonical URLs, the install script and the social image all respect the configured base.
+The workflow installs with the lockfile, runs `astro check`, builds, and deploys `website/dist`.
 
-## Browser verification
+## Browser tests
 
 ```sh
 pnpm --dir website test:browser
@@ -84,12 +95,13 @@ pnpm --dir website test:browser
 
 This builds and tests two production variants with Playwright: one with a dummy Web3Forms key and mocked responses, then one without a key. It starts and stops its own preview server on port 4321, so stop any running website dev server first, or pick another port with `PREVIEW_PORT=4410 pnpm --dir website test:browser`. The final build is left without the dummy key. No test submission reaches Web3Forms.
 
-The suite uses `/usr/bin/google-chrome` when it exists. Otherwise run `pnpm --dir website exec playwright install chromium`, or set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to a Chrome or Chromium binary. The tests cover desktop and mobile layouts, links, the command copy button, consent, submission states and the unavailable-forms path.
+The suite uses `/usr/bin/google-chrome` when it exists. Otherwise run `pnpm --dir website exec playwright install chromium`, or set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to a Chrome or Chromium binary. The tests in `tests/` cover desktop and mobile layouts, links, the docs, the command copy button, the theme toggle, consent, submission states and the unavailable-forms path.
 
 ## Editing
 
 - Shared components live in `src/components/` and the layout in `src/layouts/`. Reuse them rather than repeating their markup.
-- Colours, type and spacing come from the tokens in `src/styles/global.css`. Do not add raw colour values to pages or components.
+- Colours, type and spacing come from the tokens in `src/styles/global.css`. See Colours above.
 - Copy and product facts go in `src/config/`, not in page files.
+- The home page compares the app with Screaming Frog. Recheck those facts against Screaming Frog's own site whenever you edit them.
+- Use sentence case. Do not transform text to upper case in CSS.
 - Keep files under roughly 300 lines. Split by responsibility when they grow.
-- The site's starter manual is `src/content/guide.md`.

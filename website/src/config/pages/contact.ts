@@ -5,7 +5,7 @@ export const contact = {
   title: "Contact",
   description: `Get release updates for ${product.name} or send the maintainer a message.`,
   heading: "Contact",
-  lede: "Ask a question, report a problem or follow new releases.",
+  lede: "Ask a question, or leave your email to hear about new releases.",
   signup: {
     heading: "Release updates",
     text: "Leave your email to hear when a new version is published. You will not get anything else.",

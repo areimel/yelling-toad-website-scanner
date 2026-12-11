@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { demos, navigation, themeToggleName } from "./helpers.ts";
+import { home, navigation, themeToggleName } from "./helpers.ts";
 
 test("theme toggle switches data-theme and persists across reload", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
@@ -46,15 +46,24 @@ test.describe("title block", () => {
   });
 });
 
-test("the sheet index lists every demo in order", async ({ page }) => {
+test("the hero replicas are labelled images with nothing focusable inside", async ({ page }) => {
   await page.goto("./");
-  const rows = page.locator("table.sheet-index tbody tr");
-  await expect(rows).toHaveCount(demos.length);
-  expect(demos).toHaveLength(8);
-  for (const [i, demo] of demos.entries()) {
-    const row = rows.nth(i);
-    await expect(row.locator("th")).toHaveText(String(demo.number));
-    await expect(row.locator("td").first()).toHaveText(demo.name);
+  const replicas = page.locator('.app-replica[role="img"]');
+  expect(await replicas.count()).toBeGreaterThanOrEqual(2);
+  for (const replica of await replicas.all()) {
+    expect(((await replica.getAttribute("aria-label")) ?? "").trim().length).toBeGreaterThan(0);
+    await expect(replica).not.toHaveAccessibleName("");
+    const focusable = replica.locator('a[href], button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"]), [contenteditable]');
+    await expect(focusable).toHaveCount(0);
+  }
+});
+
+test("the comparison table has one row per entry in the copy", async ({ page }) => {
+  await page.goto("./");
+  const rows = page.locator("table.compare tbody tr");
+  await expect(rows).toHaveCount(home.compare.rows.length);
+  for (const [i, row] of home.compare.rows.entries()) {
+    await expect(rows.nth(i).locator("th")).toHaveText(row.feature);
   }
 });
 

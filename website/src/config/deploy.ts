@@ -8,5 +8,5 @@ export const deployDefaults = {
   /** Origin only, no path. Feeds Astro's `site` option. */
   siteUrl: "https://areimel.github.io",
   /** Path the site lives under, with a leading slash and no trailing one. Feeds Astro's `base` option. */
-  siteBase: "/electron-app-template",
+  siteBase: "/yelling-toad-website-scanner",
 };

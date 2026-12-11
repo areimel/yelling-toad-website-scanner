@@ -25,15 +25,22 @@ import { download } from "../config/pages/download";
       <p>
         {download.manual.beforeScript} <a href={url("install.sh")}>{download.manual.scriptLinkText}</a> {download.manual.afterScript}
       </p>
+      <p>
+        {download.cli.before} <code>{download.cli.command}</code> {download.cli.middle}{" "}
+        <a href={url("docs/command-line/")}>{download.cli.linkText}</a>{download.cli.after}
+      </p>
     </Card>
     <aside>
+      <SectionHeading title={download.otherSystems.heading} level={2}>
+        <p>{download.otherSystems.text}</p>
+      </SectionHeading>
       <SectionHeading title={download.requirements.heading} level={2} />
       <dl>
         {download.requirements.items.map((item) => (
           <div><dt>{item.term}</dt><dd>{item.detail}</dd></div>
         ))}
       </dl>
-      <p>{download.source.before} <a href={product.repositoryUrl}>{download.source.linkText}</a> {download.source.after}</p>
+      <p>{download.source.before} <a href={product.repositoryUrl}>{download.source.linkText}</a>{download.source.after}</p>
       <p>{download.bugReport.before} <a href={product.issuesUrl}>{download.bugReport.linkText}</a> {download.bugReport.after}</p>
     </aside>
   </section>

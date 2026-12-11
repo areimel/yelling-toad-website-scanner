@@ -1,0 +1,56 @@
+---
+// A picture of the crawler's Issues panel ("the yell"): three level meters, then the issues under each. Decorative.
+import "./appReplica.css";
+import { EXAMPLE_ISSUE_TOTAL, EXAMPLE_SELECTED_ISSUE, EXAMPLE_SEVERITIES } from "../../config/exampleCrawl";
+
+interface Props { class?: string; label?: string }
+const { class: className, label = `The Issues panel for a finished crawl: ${EXAMPLE_ISSUE_TOTAL} issues in three groups, errors, warnings and notices, each with a level meter and its most common issues.` } = Astro.props;
+const SEGMENTS = 20;
+const lit = (count: number) => Math.min(SEGMENTS, Math.max(1, Math.round((count / EXAMPLE_ISSUE_TOTAL) * SEGMENTS)));
+const share = (count: number) => `${Math.max(2, (count / EXAMPLE_ISSUE_TOTAL) * 100).toFixed(1)}%`;
+---
+<div class:list={["app-replica", "app-issues", className]} role="img" aria-label={label}>
+  <div aria-hidden="true">
+    <div class="app-issues-head">
+      <span class="app-issues-title">Issues</span>
+      <span class="app-issues-title">{EXAMPLE_ISSUE_TOTAL}</span>
+    </div>
+    {EXAMPLE_SEVERITIES.map((sev) => (
+      <section class={`app-issues-section is-${sev.id}`}>
+        <div class="app-issues-sechead"><span>{sev.label}</span><span>{sev.count}</span></div>
+        <div class="app-issues-meter">
+          {Array.from({ length: SEGMENTS }, (_, i) => <span class:list={["app-issues-seg", { "is-lit": i < lit(sev.count) }]}></span>)}
+        </div>
+        {sev.issues.map((i) => (
+          <div class:list={["app-issues-row", { "is-selected": i.id === EXAMPLE_SELECTED_ISSUE }]}>
+            <span class="app-issues-label">{i.label}</span>
+            <span class="app-issues-count">{i.count}</span>
+            <span class="app-issues-track"><span class="app-issues-fill" style={`width:${share(i.count)}`}></span></span>
+          </div>
+        ))}
+      </section>
+    ))}
+  </div>
+</div>
+
+<style>
+  .app-issues { display: block; width: 100%; max-width: 340px; background: var(--surface); border: var(--line-width) solid var(--line); }
+  .app-issues-head { display: flex; align-items: baseline; justify-content: space-between; padding: var(--space-3) var(--space-4); border-bottom: var(--line-width) solid var(--line); }
+  .app-issues-title { font-family: var(--font-display); font-size: 20px; font-weight: 700; line-height: 1.1; }
+  .app-issues-section { --sev: var(--text-muted); --sev-text: var(--text-muted); padding: var(--space-3) 0 var(--space-2); border-bottom: var(--line-width) solid var(--line); }
+  .app-issues-section:last-child { border-bottom: 0; }
+  .app-issues-section.is-error { --sev: var(--danger); --sev-text: var(--danger-text); }
+  .app-issues-section.is-warning { --sev: var(--accent); --sev-text: var(--accent-text); }
+  .app-issues-sechead { display: flex; align-items: baseline; justify-content: space-between; padding: 0 var(--space-4); font-family: var(--font-display); font-size: 16px; font-weight: 700; line-height: 1.1; color: var(--sev-text); }
+  .app-issues-meter { display: flex; gap: 2px; height: 14px; margin: var(--space-2) var(--space-4); }
+  .app-issues-seg { flex: 1 1 0; min-width: 0; background: var(--line); border-radius: var(--radius); }
+  .app-issues-seg.is-lit { background: var(--sev); }
+  .app-issues-row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--space-3); row-gap: 3px; align-items: baseline; padding: var(--space-2) var(--space-4); }
+  .app-issues-row.is-selected { background: var(--selected); }
+  .app-issues-row.is-selected::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: var(--select-bar); background: var(--accent); }
+  .app-issues-label { font-size: 13px; line-height: 1.2; }
+  .app-issues-count { font-size: 13px; color: var(--text-muted); text-align: right; }
+  .app-issues-row.is-selected .app-issues-count { color: var(--text); }
+  .app-issues-track { grid-column: 1 / -1; display: block; height: 3px; background: var(--line); }
+  .app-issues-fill { display: block; height: 100%; background: var(--sev); }
+</style>
