@@ -1,0 +1,24 @@
+name: Feature request
+description: Suggest a change or a new capability
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: Describe the task you are trying to do and where it gets in the way.
+    validations:
+      required: true
+  - type: textarea
+    id: wanted
+    attributes:
+      label: What would you like?
+      description: Describe the behaviour you would like to see.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you have considered
+      description: Other ways to do this, including other tools, if you have tried any.
