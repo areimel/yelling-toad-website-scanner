@@ -1,7 +1,7 @@
 {
   "name": "yelling-toad",
   "productName": "Yelling Toad",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A free website crawler for SEO audits",
   "main": "dist-electron/main.js",
   "bin": {
@@ -45,7 +45,7 @@
     "wait-on": "^9.5.1"
   },
   "author": "Alec Reimel",
-  "homepage": "https://github.com/areimel/yelling-toad-website-scanner",
+  "homepage": "https://areimel.github.io/yelling-toad-website-scanner/",
   "repository": {
     "type": "git",
     "url": "https://github.com/areimel/yelling-toad-website-scanner.git"

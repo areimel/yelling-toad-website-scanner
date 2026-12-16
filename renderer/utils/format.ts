@@ -1,1 +1,1 @@
-export { clamp, formatBytes, formatCount, formatTime } from "../../shared/format";
+export { clamp, formatBytes, formatCount, formatTime, plural } from "../../shared/format";

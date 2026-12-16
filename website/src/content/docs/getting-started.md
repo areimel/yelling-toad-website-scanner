@@ -8,13 +8,14 @@ Yelling Toad crawls a website the way a search engine would and lists what needs
 
 ## Install on Linux
 
-Linux is the platform today. Windows and macOS are on the way.
+Yelling Toad is in public beta (version 0.1.1). It is built for 64-bit Linux only, as a `.deb` package. There are no Windows or macOS builds yet. The package is not code-signed, so check its checksum, and expect rough edges. Report bugs on the [issue tracker](https://github.com/areimel/yelling-toad-website-scanner/issues).
 
-The quickest way is the one-line installer. Open a terminal and run the command shown on the [Download page](../../download/). It fetches the latest release and installs it for you.
+The quickest way is the one-line installer. Open a terminal and run the command shown on the [Download page](../../download/). It fetches the latest release, checks the package against the release's `SHA256SUMS` file and installs it for you. If the check fails, nothing is installed.
 
-If you prefer to install by hand, download the `.deb` file from the Download page and install it with your package manager:
+If you prefer to install by hand, download the `.deb` file and `SHA256SUMS` from the latest release (the Download page links to it), then check and install it from the folder you saved them in:
 
 ```bash
+sha256sum -c --ignore-missing SHA256SUMS
 sudo apt install ./yelling-toad_<version>_amd64.deb
 ```
 

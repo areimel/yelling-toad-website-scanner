@@ -8,6 +8,8 @@ export const home = {
     title: "Crawl your whole site. See what needs fixing.",
     lede: `${product.name} is a free desktop app that follows every link on a website and lists the broken links, redirects, missing titles and other problems that hold it back in search. No page limit, no account, and your crawls stay on your computer.`,
     primaryCta: "Download for Linux",
+    betaNote: "Public beta: 64-bit Linux only for now, with Windows and macOS not available yet. The package is unsigned and there will be rough edges.",
+    betaLinkText: "Report a bug",
     secondaryCta: "Read the docs",
     formCaption: "Type an address, press Start crawl. That is the whole setup.",
   },
@@ -66,7 +68,7 @@ export const home = {
       { feature: "Scheduled crawls", ours: "Included, while the app is open", theirs: "Needs a paid licence" },
       { feature: "Changing how a crawl runs", ours: "Every setting", theirs: "Restricted" },
       { feature: "Cost of removing the limits", ours: "Nothing to remove", theirs: "£199 a year for each user" },
-      { feature: "Runs on", ours: "Linux, with Windows and macOS on the way", theirs: "Windows, macOS and Linux" },
+      { feature: "Runs on", ours: "Linux today (beta); no Windows or macOS build yet", theirs: "Windows, macOS and Linux" },
     ],
     honest: `The paid SEO Spider does a good deal that ${product.name} does not, such as custom search and extraction and its links to Google Analytics, Search Console and PageSpeed Insights. If you need those, it is the tool to buy. ${product.name} covers the everyday audit and holds nothing back.`,
     source: {

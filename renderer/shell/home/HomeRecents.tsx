@@ -7,7 +7,7 @@ import { SectionHead } from "../../components/common/SectionHead";
 import { StatusDot } from "../../components/common/StatusDot";
 import { useCrawlActions } from "../../hooks/useCrawlActions";
 import { useNow } from "../../hooks/useNow";
-import { formatCount } from "../../utils/format";
+import { plural } from "../../utils/format";
 import { useShell } from "../ShellContext";
 
 interface Props { crawls: readonly Crawl[]; loading: boolean; failed: boolean; blocked: boolean }
@@ -35,8 +35,8 @@ export function HomeRecents({ crawls, loading, failed, blocked }: Props) {
               meta={(
                 <>
                   <span className="home-fact">{c.startUrl}</span>
-                  <span className="home-fact">{formatCount(c.urlCount)} URLs</span>
-                  <span className="home-fact">{formatCount(c.issueCount)} issues</span>
+                  <span className="home-fact">{plural(c.urlCount, "URL")}</span>
+                  <span className="home-fact">{plural(c.issueCount, "issue")}</span>
                   <span className="home-fact">{startedLabel(c.startedAt, now)}</span>
                 </>
               )}

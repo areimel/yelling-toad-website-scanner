@@ -17,6 +17,8 @@ export const product = {
   repo,
   repositoryUrl: brand.links.source,
   releasesUrl: `${brand.links.source}/releases`,
+  /** The newest published release. Keeps working when the version changes. */
+  latestReleaseUrl: `${brand.links.source}/releases/latest`,
   issuesUrl: brand.links.issues,
   license: "MIT",
   licenseUrl: `${brand.links.source}/blob/main/LICENSE`,
@@ -26,6 +28,6 @@ export const product = {
 };
 
 /** File name of the release .deb for a version. Feeds the download page and the installer text. */
-export function debFileName(version = "*"): string {
+export function debFileName(version = "<version>"): string {
   return `${product.packageName}_${version}_amd64.deb`;
 }

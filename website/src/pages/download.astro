@@ -7,9 +7,14 @@ import CommandBlock from "../components/CommandBlock.astro";
 import SignupSection from "../components/SignupSection.astro";
 import { installCommand, product, debFileName, url } from "../config/site";
 import { download } from "../config/pages/download";
+const manualCommand = `sha256sum -c --ignore-missing SHA256SUMS\nsudo apt install ./${debFileName()}`;
 ---
 <SiteLayout title={download.title} description={download.description}>
   <PageHeading title={download.heading} lede={download.lede} />
+  <section class="container beta-note" aria-labelledby="beta-heading">
+    <h2 id="beta-heading">{download.beta.heading}</h2>
+    <p>{download.beta.text} {download.beta.reportBefore} <a href={product.issuesUrl}>{download.beta.reportLinkText}</a> {download.beta.reportAfter}</p>
+  </section>
   <section class="container split download-content">
     <Card as="section">
       <SectionHeading title={download.install.heading} level={2}>
@@ -18,10 +23,11 @@ import { download } from "../config/pages/download";
       <CommandBlock command={installCommand} label={download.install.commandLabel} />
       <h3>{download.manual.heading}</h3>
       <p>
-        {download.manual.beforeReleases} <a href={product.releasesUrl}>{download.manual.releasesLinkText}</a>{" "}
-        {download.manual.afterReleases} <code>{debFileName()}</code>. {download.manual.beforeInstall}{" "}
-        <code>sudo apt install ./{debFileName()}</code>. {download.manual.afterInstall}
+        {download.manual.beforeReleases} <a href={product.latestReleaseUrl}>{download.manual.releasesLinkText}</a>{" "}
+        {download.manual.afterReleases} <code>{debFileName()}</code> {download.manual.andSums} <code>SHA256SUMS</code>{download.manual.afterSums}
       </p>
+      <CommandBlock command={manualCommand} label={download.manual.commandLabel} />
+      <p>{download.manual.sumsNote}</p>
       <p>
         {download.manual.beforeScript} <a href={url("install.sh")}>{download.manual.scriptLinkText}</a> {download.manual.afterScript}
       </p>
@@ -47,6 +53,9 @@ import { download } from "../config/pages/download";
   <SignupSection id="release-updates" />
 </SiteLayout>
 <style>
+  .beta-note { margin-top: var(--space-5); padding: var(--space-4) var(--space-5); border: var(--line-width) solid var(--line); border-left-width: 4px; border-left-color: var(--accent); }
+  .beta-note h2 { font-size: var(--step-1); margin: 0 0 var(--space-2); }
+  .beta-note p { margin: 0; }
   .download-content { padding-block: var(--space-6) var(--space-8); }
   h3 { font-size: var(--step-1); margin: var(--space-6) 0 var(--space-3); }
   code { overflow-wrap: anywhere; }

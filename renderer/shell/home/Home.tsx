@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { brand } from "../../../shared/brand";
+import toadMark from "../../../shared/brand-assets/toad-mark.png";
 import { useCollection } from "../../hooks/useCollection";
 import { HomeActions } from "./HomeActions";
 import { HomeNews } from "./HomeNews";
@@ -22,7 +23,10 @@ export function Home({ openHelp }: { openHelp(): void }) {
     <div className="home">
       <div className="home-sheet">
         <header className="home-head">
-          <h1 className="home-title">{brand.name}</h1>
+          <h1 className="home-title">
+            <img className="home-mark" src={toadMark} alt="" width={48} height={48} />
+            {brand.name}
+          </h1>
           <p className="home-tagline">{brand.tagline}</p>
         </header>
         <div className="home-body">

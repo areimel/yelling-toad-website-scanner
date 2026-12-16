@@ -59,7 +59,7 @@ Do not add raw colours to pages or components. The one exception is `meta.themeC
 
 ## Social image
 
-`public/social.png` is rendered from `public/social.svg` at 1200x630. Load the SVG in a Playwright screenshot with the Barlow and Barlow Condensed fonts from `@fontsource` loaded, then save the PNG. No script for this is committed, so repeat the steps by hand after editing the SVG.
+`public/social.png` is rendered from `public/social.svg` at 1200×630. Load the SVG with its sibling `favicon.png` available and the Barlow and Barlow Condensed fonts from `@fontsource` loaded, then save a Playwright screenshot as the PNG. Repeat this after editing the SVG or regenerating the favicon.
 
 ## Web3Forms setup
 

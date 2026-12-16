@@ -1,10 +1,11 @@
 # TODO
 
-What is left after the first demo (phases P0 to P5 of `docs/PRD.md`). Known limits are listed in `CLAUDE.md` ("Known gaps"); the ones worth doing next are here.
+What is left after the 0.1.1 public beta (phases P0 to P5 of `docs/PRD.md`). Known limits are listed in `CLAUDE.md` ("Known gaps"); the ones worth doing next are here.
 
 ## Try by hand (never exercised by a person)
 
-- [ ] Crawl a real public site of a few thousand pages, raw and rendered, and work through the PRD's "Success criteria for the demo"
+- [x] Crawl a real public site, raw and rendered (0.1.1: books.toscrape.com, 3,203 URLs in the packaged app; quotes.toscrape.com/js rendered through the CLI). By machine, not by a person
+- [ ] The same by a person, working through the PRD's "Success criteria for the demo"
 - [ ] Export CSV through the real save dialog (the e2e test stubs it), then open the file in a spreadsheet
 - [ ] Tray status text while a crawl runs, and the "Crawl finished" notification and its click-through
 - [ ] Quit and close the window mid-crawl, then resume from the Crawls screen
@@ -35,12 +36,25 @@ What is left after the first demo (phases P0 to P5 of `docs/PRD.md`). Known limi
 
 - [x] Rebrand `website/` as Yelling Toad's public site (home, download, docs, contact; copy in `website/src/config/`)
 - [ ] Deploy `website/` with the **Deploy website** workflow: Pages source, the Web3Forms secret, then run it (see `website/README.md`)
-- [ ] Publish a release so the site's download links and installer work (the `v0.1.0` item above)
-- [ ] Replace the placeholder icons in `build/` (`scripts/make-icons.mjs` generated them)
-- [ ] Harden the packaged app with Electron fuses (`@electron/fuses`): it still accepts `--remote-debugging-port` and similar switches
-- [ ] Release builds: cut `v0.1.0` with the `.deb` and `SHA256SUMS`, and run `pnpm dist:win` on Windows and `pnpm dist:mac` on a Mac
-- [ ] Find out why a SIGTERM to the app has been seen to end in a segfault after the shutdown work
+- [ ] Publish a release so the site's download links and installer work (push the tag `v0.1.1`; the release workflow drafts it)
+- [x] Replace the placeholder icons in `build/` (`scripts/make-icons.mjs` builds them from `shared/brand-assets/`)
+- [x] Harden the packaged app: fuses in `electron-builder.yml`, debug switches refused by `electron/switchGuard.ts`
+- [x] Release workflow: a `vX.Y.Z` tag drafts a release with the `.deb` and `SHA256SUMS` (`.github/workflows/release.yml`)
+- [ ] Run `pnpm dist:win` on Windows and `pnpm dist:mac` on a Mac
+- [ ] The SIGTERM segfault did not reproduce in 270 runs of the unpackaged build; try the installed `.deb`, close to tray, and a signal during analysis
 - [ ] Open questions for the owner are listed at the end of `docs/PRD.md` (licence, severity names, data export of crawls, and more)
+
+## Found by the 0.1.1 try-out, not fixed
+
+- [ ] A crawl whose start address never answers ends "Done" (CLI exit 0); it should read as failed, or at least say so on the Crawls list
+- [ ] Scheme-less addresses always get `https://`; consider `http://` for localhost and private addresses, or a retry over http
+- [ ] "Crawled" totals count URLs that were recorded but never fetched (skipped by `maxUrls`, unfetched images)
+- [ ] Export CSV through the real save dialog is still untried by a person (in the nested display the button stayed greyed and no dialog showed)
+- [ ] CLI rendered crawls need the Chromium sandbox: confirm on an installed `.deb` that they run without `YELLING_TOAD_NO_SANDBOX=1`
+- [ ] The CLI leaves an empty `-wal` and a `-shm` beside a finished crawl file
+- [ ] CSV: "Crawled" is epoch milliseconds and "Indexable" is 1 or 0; the grid shows a date and words
+- [ ] Source maps ship in the package (about 1.3 MB); the `.desktop` file lists its MIME type twice
+- [ ] Resuming logs one `crawl:overview: The crawl is still starting` error
 
 ## History blemish
 
