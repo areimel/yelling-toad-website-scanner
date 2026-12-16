@@ -6,7 +6,7 @@ It belongs to the same category as Screaming Frog SEO Spider. The difference is 
 
 **Public beta (0.1.1), Linux x64 only.** Its automated suites run it against a local test site, and it has had a small amount of real use. Expect rough edges. Windows and macOS builds are not available yet. If something breaks, please [open an issue](https://github.com/areimel/yelling-toad-website-scanner/issues) with what you did and what you saw (the log is `logs/main.log` in the data folder).
 
-<!-- screenshot: home -->
+![Yelling Toad's Home screen: the start form, the next queued crawl, a recent finished crawl and the 0.1.1 release news](docs/screenshots/home.png)
 
 Website: <https://areimel.github.io/yelling-toad-website-scanner/>
 
@@ -47,7 +47,7 @@ The build is not signed. There is no auto-update; the app only tells you when a 
 - **Settings** for concurrency (default 5), delay, robots.txt, user agent, maximum URLs and depth (0 means no limit), external checks, following nofollow links, subdomains, timeout and the render wait. By default there is no delay between requests, so set one (Settings > Crawling) before crawling a small or slow server.
 - **Six themes** (Toad by default, Blueprint, Graphite, Kraft, Gruvbox, Kojima), each soft or hard, light or dark, with an accent override. A CPU and memory readout for the whole app sits in the footer; switch it off in Settings > Behaviour.
 
-<!-- screenshot: crawler -->
+![The crawler workspace after a finished crawl: a grid of URLs, the Issues panel grouped by errors and warnings, and the details of the selected address](docs/screenshots/crawler.png)
 
 ## Your first crawl
 
@@ -72,7 +72,7 @@ Only one crawl runs at a time. The Jobs sheet (`Ctrl+3`) holds the rest.
 - **Schedules.** Run a crawl once at a date and time, or repeat it daily, weekly on chosen days, or monthly, with an optional end date. A scheduled run joins the queue like any other job.
 - **Only while the app is running.** Schedules fire only while Yelling Toad is open or in the tray (Settings > Behaviour, close to tray). A run missed because the app was closed or the machine slept is skipped, not caught up. There is no start at login.
 
-<!-- screenshot: jobs -->
+![The Jobs sheet, Schedules tab, listing nightly, weekly and monthly scheduled crawls with their next run times](docs/screenshots/jobs.png)
 
 ## Where your data lives
 
