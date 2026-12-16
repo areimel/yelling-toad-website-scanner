@@ -11,12 +11,8 @@
   <rect x="96" y="138" width="1008" height="2" fill="#d6cfb6"/>
 
   <g transform="translate(0 20)">
-  <g transform="translate(96 196)">
-    <rect width="300" height="300" rx="2" fill="#292b1f" stroke="#55593f" stroke-width="1"/>
-    <circle cx="150" cy="150" r="82" fill="none" stroke="#d6cfb6" stroke-width="14"/>
-    <path d="M150 38V86M150 214V262M38 150H86M214 150H262" stroke="#d6cfb6" stroke-width="14"/>
-    <circle cx="150" cy="150" r="30" fill="#d9922e"/>
-  </g>
+  <image x="96" y="196" width="300" height="300" href="favicon.png" image-rendering="pixelated"/>
+  <rect x="96" y="196" width="300" height="300" rx="2" fill="none" stroke="#55593f" stroke-width="1"/>
 
   <rect x="456" y="214" width="12" height="12" fill="#d9922e"/>
   <text x="456" y="302" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-weight="600" font-size="80" fill="#d6cfb6">A free website crawler</text>

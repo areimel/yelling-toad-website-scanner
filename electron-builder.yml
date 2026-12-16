@@ -18,6 +18,8 @@ extraResources:
     to: THIRD_PARTY_NOTICES.md
   - from: build/tray.png
     to: tray.png
+  - from: build/icon.png
+    to: icon.png
   # The command line tool's wrapper (docs/guides/cli-packaging.md); the deb's postinst links it as /usr/bin/yelling-toad-cli.
   - from: build/yelling-toad-cli.sh
     to: yelling-toad-cli

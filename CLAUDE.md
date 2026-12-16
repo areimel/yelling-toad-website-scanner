@@ -139,7 +139,7 @@ scripts/                  dev.mjs, build-electron.mjs (four bundles: main, prelo
                           covers crawlWorker and cli), capture.mjs + capture-seed.mjs,
                           check-release.mjs, theme-check.mjs, make-icons.mjs; lib/ display.mjs, seed.mjs, devPort.mjs,
                           fixtureSite.mjs + fixturePages.mjs (the local test site), themeCheckEntry.ts
-build/                    placeholder icons; linux/ and yelling-toad-cli.sh (the installed CLI wrapper, see cli-packaging.md).
+build/                    app and tray icons generated from shared/brand-assets/; linux/ and yelling-toad-cli.sh (the installed CLI wrapper, see cli-packaging.md).
                           electron-builder.yml (root) lists asarUnpack: dist-electron/crawlWorker.js*
 docs/                     PRD.md, superpowers/ (specs, plan), guides/ (cli.md is the command line tool's guide), reviews/ (dated reviews)
 ```
@@ -311,7 +311,7 @@ Measured or known limits:
 - Command line tool: the CLI cannot see the list of a SQLite-store app. Its totals count every URL found, including files recorded but not fetched (images, CSS, JavaScript and the like). Its `--pdfs --images --css --js --videos --fonts` flags can only switch a type on (as `--subdomains`); `--extensions ""` clears a list from settings.json.
 - Fetch types: Videos and Fonts cover only files reached by a link, iframe or redirect (the extractor does not read `<video>`, `<source>`, font preloads or CSS `url()`). A file whose address has no telling extension is still fetched once. With a type off there is no large-image check and no broken, slow or redirect checks for those files (a broken link to an unfetched PDF is not reported). Unfetched files count in "crawled" totals and show in Response codes with a blank status. The top bar's boxes show the saved settings, not those of the crawl on screen.
 - Update check: no release tag (`vX.Y.Z`) exists yet, so "Get it" and the 0.1.0 release notes link go to a 404 until a release is published. The check has never been run against the real GitHub API; only its pure parts are tested (`tests/main/updateCheckCore.test.ts`).
-- `website/` is rewritten for Yelling Toad but not deployed; its download links and installer need a published release, and its pictures of the app are HTML replicas with example data, not screenshots. Icons are generated placeholders. Not built: auto-update (only the check and the release link exist), multiple windows, translations, code signing (`docs/guides/not-built.md`); the later phases in `docs/PRD.md`.
+- `website/` is rewritten for Yelling Toad but not deployed; its download links and installer need a published release, and its pictures of the app are HTML replicas with example data, not screenshots. Not built: auto-update (only the check and the release link exist), multiple windows, translations, code signing (`docs/guides/not-built.md`); the later phases in `docs/PRD.md`.
 
 ## Commits
 

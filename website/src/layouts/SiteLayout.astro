@@ -30,7 +30,7 @@ const themeColors = (meta as { themeColors?: { light: string; dark: string } }).
         if (stored === "light" || stored === "dark") document.documentElement.dataset.theme = stored;
       } catch {}
     </script>
-    <link rel="icon" type="image/svg+xml" href={url("favicon.svg")} />
+    <link rel="icon" type="image/png" sizes="32x32" href={url("favicon.png")} />
     <link rel="canonical" href={canonical} />
     <link rel="sitemap" type="application/xml" href={url("sitemap-index.xml")} />
     <meta name="author" content={product.author.name} />

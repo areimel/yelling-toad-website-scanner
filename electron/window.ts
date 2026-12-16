@@ -4,6 +4,7 @@ import { brand } from "../shared/brand";
 import { windowBackground } from "../shared/settings";
 import { resolveVariant } from "../shared/theme";
 import { appUrl } from "./features/appProtocol";
+import { assetPath } from "./features/assets";
 import { emit } from "./ipc/handle";
 import { log } from "./features/logger";
 import { getSettings, onSettingsChanged } from "./store/settings";
@@ -59,6 +60,7 @@ export function createWindow(opts: { canHideToTray: () => boolean; onClosed?: ()
     ...(placed ? { x: b.x, y: b.y } : {}),
     minWidth: MIN.width, minHeight: MIN.height,
     title: brand.name,
+    ...(process.platform === "linux" ? { icon: assetPath("icon.png") } : {}),
     show: false,                                   // shown on ready-to-show: no white flash
     backgroundColor: windowBackground(settings, nativeTheme.shouldUseDarkColors),
     webPreferences: {
