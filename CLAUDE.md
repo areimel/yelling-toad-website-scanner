@@ -22,10 +22,12 @@ pnpm cli <args>     # the command line tool (run build:electron first); `pnpm cl
 pnpm build:release  # as build, without the styleguide; scripts/check-release.mjs fails if it leaked in
 pnpm dist           # build:release + .deb in release/ (Linux x64)
 pnpm dist:win | dist:mac   # configured, never run
+node scripts/check-fuses.mjs            # after pnpm dist: the packaged binary's fuses against what electron-builder.yml sets
+node scripts/release-notes.mjs 0.1.1 [--title]   # a version's release notes (or title) from CHANGELOG.md
 node scripts/capture.mjs --out shot.png --empty --fixture-site --crawl '{{SITE}}/'   # see "Verifying without a person"
 ```
 
-Run `pnpm typecheck && pnpm test` before every commit and check the exit status itself: piping a gate through `tail` or `grep` hides a failure. CI (`.github/workflows/ci.yml`, Node 24) runs the same two on pushes to `main` and on pull requests, plus an e2e job under Xvfb; it skips changes that touch only `docs/`, `website/` or `*.md` (so never make these checks required in branch protection), cancels a pull request's run when a newer push supersedes it, and caps the jobs at 10 and 20 minutes. The repo is public, so its GitHub-hosted minutes are free. No lint or format script; follow the surrounding style (two spaces, double quotes, semicolons). `website/` is Yelling Toad's public Astro site, a separate pnpm project with its own checks (`pnpm --dir website check|build|test:browser`, `website/README.md`); the root gates never see it. It imports `shared/brand.ts` (through `src/config/product.ts`), and `shared/crawl/` and `shared/format.ts` (the issue checks, views, columns, labels and formatting), so a change to those can break the site's build; run its checks after such a change. Build-script approval for dependencies is in `pnpm-workspace.yaml` (`allowBuilds`).
+Run `pnpm typecheck && pnpm test` before every commit and check the exit status itself: piping a gate through `tail` or `grep` hides a failure. CI (`.github/workflows/ci.yml`, Node 24) runs the same two on pushes to `main` and on pull requests, plus an e2e job under Xvfb; it skips changes that touch only `docs/`, `website/` or `*.md` (so never make these checks required in branch protection), cancels a pull request's run when a newer push supersedes it, and caps the jobs at 10 and 20 minutes. The repo is public, so its GitHub-hosted minutes are free. No lint or format script; follow the surrounding style (two spaces, double quotes, semicolons). **Releasing.** Set `version` in `package.json`, turn the changelog's top section into `## X.Y.Z - date` with a bold headline, merge, then push the tag `vX.Y.Z`. `.github/workflows/release.yml` checks the tag against `package.json`, runs the gates and `pnpm dist`, writes `SHA256SUMS` and creates a draft release with the `.deb` (notes and title from `shared/releaseNotes.ts`); check the draft's files, then publish it by hand. It is never a prerelease: the update check and the website's installer read `releases/latest`, which ignores those. `brand.stage` (`shared/brand.ts`, now "beta") is shown after the version in Settings > About. `website/` is Yelling Toad's public Astro site, a separate pnpm project with its own checks (`pnpm --dir website check|build|test:browser`, `website/README.md`); the root gates never see it. It imports `shared/brand.ts` (through `src/config/product.ts`), and `shared/crawl/` and `shared/format.ts` (the issue checks, views, columns, labels and formatting), so a change to those can break the site's build; run its checks after such a change. Build-script approval for dependencies is in `pnpm-workspace.yaml` (`allowBuilds`).
 
 ## Layout
 
@@ -48,6 +50,7 @@ cli/                      the command line tool (`yelling-toad`); plain Node, ne
                           plural.ts, progressBar.ts + progressModel.ts
   silenceWarnings.ts version.ts             drops only node:sqlite's ExperimentalWarning; the version from the build
 electron/                 main process (Node)
+  switchGuard.ts switchGuardCore.ts  a packaged build started with a remote debugging, inspect or js-flags switch exits 2 before anything starts
   main.ts appMain.ts renderHost.ts   main.ts picks the app (appMain.ts: startup, lifecycle and shutdown) or the render host
                           (renderHost.ts: a hidden Electron child of the CLI for rendered crawls; no window, store or IPC)
   window.ts menu.ts menuTemplate.ts  window + close guard; native menu
@@ -91,6 +94,7 @@ shared/                   imports neither electron nor React
                           crawlRecord.ts (sortCrawls, canResume, canDelete, isActive, crawlDuration, startedLabel)
   changelog.ts            parseChangelog: entries with headline (falls back to "Version X") and summary (first bullet)
   release.ts              VERSION_RE, isVersion, compareVersions, releaseUrl (the tag page), latestReleaseApiUrl
+  releaseNotes.ts         releaseNotes, releaseTitle, debFileName: a version's GitHub release text from the changelog
   ipc/                    define.ts, app.ts data.ts settings.ts crawl.ts jobs.ts, index.ts (IPC map + types), bridge.ts
   collections/            base.ts, heal.ts, crawls.ts (a display cache of the crawl files), jobs.ts (the queue), schedules.ts
                           (the schedules), index.ts (COLLECTIONS)
@@ -137,7 +141,7 @@ e2e/                      Playwright: app.ts (fixtures: launch, relaunch, backen
                           renderHost, shared (a live CLI crawl, the app's refusals, app.lock)
 scripts/                  dev.mjs, build-electron.mjs (four bundles: main, preload, crawlWorker, cli; the no-electron guard
                           covers crawlWorker and cli), capture.mjs + capture-seed.mjs,
-                          check-release.mjs, theme-check.mjs, make-icons.mjs; lib/ display.mjs, seed.mjs, devPort.mjs,
+                          check-release.mjs, check-fuses.mjs, release-notes.mjs, theme-check.mjs, make-icons.mjs; lib/ display.mjs, seed.mjs, devPort.mjs,
                           fixtureSite.mjs + fixturePages.mjs (the local test site), themeCheckEntry.ts
 build/                    app and tray icons generated from shared/brand-assets/; linux/ and yelling-toad-cli.sh (the installed CLI wrapper, see cli-packaging.md).
                           electron-builder.yml (root) lists asarUnpack: dist-electron/crawlWorker.js*
@@ -306,11 +310,12 @@ Measured or known limits:
 - `maxUrls` counts internal URLs fetched, not discovered URLs; external checks and robots requests are not counted.
 - The data export does not include crawl files, the crawl list or the queue (schedules are included).
 - Schedules run only while the app is open or in the tray; there is no start at login. A change of the system time zone is picked up only at the next save, run, startup or wake. The command line tool knows nothing of the queue or schedules. Crawls still run one at a time: the queue is sequential, not parallel.
-- A SIGTERM to the app has been seen to end in a segfault after the shutdown work had run (under investigation).
-- Not hardened: the packaged app still accepts Chromium switches such as `--remote-debugging-port`; turn them off with Electron fuses before shipping.
+- A SIGTERM to the app was once seen to end in a segfault after the shutdown work had run. 270 signalled runs of the unpackaged build did not reproduce it (idle, raw crawl and rendered crawl; SIGTERM and SIGINT; both store backends; with and without a debugger attached), so it is unexplained, not fixed.
+- Hardening: `electronFuses` in `electron-builder.yml` turns off Node's inspect arguments and `NODE_OPTIONS`, and `switchGuard.ts` refuses `--remote-debugging-*`, `--inspect*` and `--js-flags` (also with one dash) in a packaged build. `runAsNode` stays on because the installed CLI wrapper and the render host run through the app's binary, so that binary run with `ELECTRON_RUN_AS_NODE=1` is still plain Node (`docs/guides/cli-packaging.md`).
+- A crawl whose start address never answers (a wrong host, or https typed for a plain-http server) ends `done` with one error row, in the app and the CLI (exit 0 without `--fail-on error`). An address typed without a scheme always gets `https://`.
 - Command line tool: the CLI cannot see the list of a SQLite-store app. Its totals count every URL found, including files recorded but not fetched (images, CSS, JavaScript and the like). Its `--pdfs --images --css --js --videos --fonts` flags can only switch a type on (as `--subdomains`); `--extensions ""` clears a list from settings.json.
 - Fetch types: Videos and Fonts cover only files reached by a link, iframe or redirect (the extractor does not read `<video>`, `<source>`, font preloads or CSS `url()`). A file whose address has no telling extension is still fetched once. With a type off there is no large-image check and no broken, slow or redirect checks for those files (a broken link to an unfetched PDF is not reported). Unfetched files count in "crawled" totals and show in Response codes with a blank status. The top bar's boxes show the saved settings, not those of the crawl on screen.
-- Update check: no release tag (`vX.Y.Z`) exists yet, so "Get it" and the 0.1.0 release notes link go to a 404 until a release is published. The check has never been run against the real GitHub API; only its pure parts are tested (`tests/main/updateCheckCore.test.ts`).
+- Update check: the 0.1.0 entry in App news has no release tag, so its release notes link goes to a 404 (0.1.1 is the first published release).
 - `website/` is rewritten for Yelling Toad but not deployed; its download links and installer need a published release, and its pictures of the app are HTML replicas with example data, not screenshots. Not built: auto-update (only the check and the release link exist), multiple windows, translations, code signing (`docs/guides/not-built.md`); the later phases in `docs/PRD.md`.
 
 ## Commits
