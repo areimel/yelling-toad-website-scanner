@@ -17,6 +17,7 @@ The install folder has a space, so every path is quoted.
 
 ## How it fits together
 
+- The wrapper sets `YELLING_TOAD_BIN=yelling-toad-cli` so the tool's messages (usage, `Next:` and resume hints, error hints, help examples) quote the installed command name; `cli/bin.ts` accepts it only when it matches `^[a-z0-9][a-z0-9-]{0,40}$`, else the default `yelling-toad` is used.
 - `electron-builder.yml`: `asarUnpack` lists `dist-electron/cli.js*` next to `crawlWorker.js*` (plain Node cannot read inside an asar); `extraResources` copies `build/yelling-toad-cli.sh` to `resources/yelling-toad-cli`; `deb.afterInstall` and `deb.afterRemove` point at `build/linux/*.tpl`.
 - The wrapper finds the install folder from its own real path (`readlink -f`, so the `/usr/bin` link works) and runs `ELECTRON_RUN_AS_NODE=1 exec "<install>/yelling-toad" "<install>/resources/app.asar.unpacked/dist-electron/cli.js" "$@"`.
 - `cli.js` starts the crawl worker from its own directory (`workerBundlePath(__dirname)`), which is already `app.asar.unpacked/dist-electron`, so the worker loads without any path rewriting.

@@ -2,6 +2,7 @@
 // (commands/help.ts), the `schema` command, and the typed shape every command receives (ParsedCommand<N>).
 // To add a flag: add it here (reuse a shared flag const when another command has the same flag), then read it in the
 // command as `args.flags["<name>"]`; the typecheck knows its type from this table.
+import { BIN } from "./bin";
 import { CRAWL_MODES } from "../shared/crawl/status";
 import { COLUMNS, type ColumnId } from "../shared/crawl/columns";
 import { SEVERITY_IDS, SORT_DIRS } from "../shared/crawl/types";
@@ -115,7 +116,7 @@ export const COMMAND_TABLE = {
       { name: "export", type: "string", valueName: "file", description: "When the crawl ends, export a view to this file (- for stdout; that needs text output, so add --no-json, and cannot be combined with JSON events)." },
       VIEW, { ...FORMAT, description: "Format of --export." }, FAIL_ON,
     ],
-    examples: ["yelling-toad crawl example.com", "yelling-toad crawl https://example.com --max-urls 500 --export site.csv", "yelling-toad crawl example.com --json --fail-on error"],
+    examples: [`${BIN} crawl example.com`, `${BIN} crawl https://example.com --max-urls 500 --export site.csv`, `${BIN} crawl example.com --json --fail-on error`],
     writes: true,
   },
   resume: {
@@ -123,35 +124,35 @@ export const COMMAND_TABLE = {
     description: "The crawl's saved settings are used; config flags are refused.",
     positionals: [ID],
     flags: [],
-    examples: ["yelling-toad resume latest", "yelling-toad resume 3f9a"],
+    examples: [`${BIN} resume latest`, `${BIN} resume 3f9a`],
     writes: true,
   },
   list: {
     summary: "List the saved crawls, newest first.",
     positionals: [],
     flags: [],
-    examples: ["yelling-toad list", "yelling-toad list --json"],
+    examples: [`${BIN} list`, `${BIN} list --json`],
     writes: false,
   },
   show: {
     summary: "Show a crawl: status, settings, totals and issue counts.",
     positionals: [ID],
     flags: [],
-    examples: ["yelling-toad show latest"],
+    examples: [`${BIN} show latest`],
     writes: false,
   },
   delete: {
     summary: "Delete a crawl and its data.",
     positionals: [ID],
     flags: [{ name: "yes", type: "boolean", short: "y", description: "Do not ask (required when stdin is not a terminal)." }],
-    examples: ["yelling-toad delete 3f9a --yes"],
+    examples: [`${BIN} delete 3f9a --yes`],
     writes: true,
   },
   issues: {
     summary: "List the issues a crawl found, with counts.",
     positionals: [ID],
     flags: [{ name: "severity", type: "string", choices: SEVERITY_IDS, description: "Only issues of this severity." }],
-    examples: ["yelling-toad issues latest", "yelling-toad issues latest --severity error --json"],
+    examples: [`${BIN} issues latest`, `${BIN} issues latest --severity error --json`],
     writes: false,
   },
   rows: {
@@ -162,7 +163,7 @@ export const COMMAND_TABLE = {
       { name: "offset", type: "number", valueName: "n", default: 0, min: 0, max: 1_000_000_000, description: "Rows to skip." },
       { name: "limit", type: "number", valueName: "n", default: 50, min: 1, max: 500, description: "Rows to print (1..500)." },
     ],
-    examples: ["yelling-toad rows latest --view titles --filter title_missing", "yelling-toad rows latest --search /blog --limit 100 --json"],
+    examples: [`${BIN} rows latest --view titles --filter title_missing`, `${BIN} rows latest --search /blog --limit 100 --json`],
     writes: false,
   },
   export: {
@@ -172,35 +173,35 @@ export const COMMAND_TABLE = {
       VIEW, FILTER, SEARCH, FORMAT,
       { name: "output", type: "string", short: "o", valueName: "file", default: "-", description: "The file to write (- for stdout)." },
     ],
-    examples: ["yelling-toad export latest -o site.csv", "yelling-toad export latest --view response --filter 4xx --format jsonl"],
+    examples: [`${BIN} export latest -o site.csv`, `${BIN} export latest --view response --filter 4xx --format jsonl`],
     writes: false,
   },
   url: {
     summary: "Show one URL in full: fields, headers, issues, redirect chain.",
     positionals: [ID, { name: "address", required: true, description: "The URL's address, or its numeric url id." }],
     flags: [{ name: "links", type: "string", choices: ["inlinks", "outlinks", "images"], description: "Also list its inlinks, outlinks or images." }],
-    examples: ["yelling-toad url latest https://example.com/about", "yelling-toad url latest 42 --links inlinks"],
+    examples: [`${BIN} url latest https://example.com/about`, `${BIN} url latest 42 --links inlinks`],
     writes: false,
   },
   config: {
     summary: "Show the effective crawl settings and where each came from.",
     positionals: [],
     flags: [...CONFIG_FLAGS],
-    examples: ["yelling-toad config", "yelling-toad config --concurrency 10 --json"],
+    examples: [`${BIN} config`, `${BIN} config --concurrency 10 --json`],
     writes: false,
   },
   schema: {
     summary: "Print views, columns, filters, issues, statuses, error and exit codes as JSON.",
     positionals: [],
     flags: [],
-    examples: ["yelling-toad schema | jq '.views[].id'"],
+    examples: [`${BIN} schema | jq '.views[].id'`],
     writes: false,
   },
   help: {
     summary: "Show help for the CLI or one command.",
     positionals: [{ name: "command", required: false, description: "A command name." }],
     flags: [],
-    examples: ["yelling-toad help", "yelling-toad help crawl"],
+    examples: [`${BIN} help`, `${BIN} help crawl`],
     writes: false,
   },
 } as const satisfies Record<string, CommandDef>;

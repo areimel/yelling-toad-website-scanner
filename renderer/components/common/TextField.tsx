@@ -13,7 +13,7 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, "onChange"> & {
   ref?: Ref<HTMLInputElement>;
 };
 
-/** A URL is typed as-is: no spell check, no autocorrect or capitals. */
+/** A URL is typed as-is: no spell check, no autocorrect or capitals. It is a text input, not `type="url"`: the browser's own check would refuse `host:port` before the app's `parseStartUrl` could decide. */
 const URL_ATTRS = { spellCheck: false, inputMode: "url", autoCapitalize: "off", autoCorrect: "off" } as const;
 
 /** A single-line input with its label. `hideLabel` keeps the label for assistive tech only. */
@@ -24,7 +24,7 @@ export function TextField({ label, hideLabel, value, onChange, onEnter, invalid,
   return (
     <div className={`text-field ${className ?? ""}`.trim()}>
       <FieldLabel htmlFor={inputId} hidden={hideLabel}>{label}</FieldLabel>
-      <input {...(type === "url" ? URL_ATTRS : {})} {...rest} type={type} id={inputId} aria-invalid={invalid || error ? true : undefined}
+      <input {...(type === "url" ? URL_ATTRS : {})} {...rest} type={type === "url" ? "text" : type} id={inputId} aria-invalid={invalid || error ? true : undefined}
         aria-describedby={joinIds(rest["aria-describedby"], error && errorId)}
         value={value} onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => { rest.onKeyDown?.(e); if (e.key === "Enter") onEnter?.(); }} />

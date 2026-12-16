@@ -1,4 +1,2 @@
-// "1 URL", "2 URLs", "1,200 issues": a count and its noun.
-import { formatCount } from "../../shared/format";
-
-export const plural = (n: number, one: string, many = `${one}s`): string => `${formatCount(n)} ${n === 1 ? one : many}`;
+// "1 URL", "2 URLs", "1,200 issues": a count and its noun. The helper lives in shared/format.ts (the app uses it too).
+export { plural } from "../../shared/format";

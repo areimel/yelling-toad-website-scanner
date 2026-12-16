@@ -25,6 +25,8 @@ electronFuses:
 extraResources:
   - from: THIRD_PARTY_NOTICES.md
     to: THIRD_PARTY_NOTICES.md
+  - from: LICENSE
+    to: LICENSE
   - from: build/tray.png
     to: tray.png
   - from: build/icon.png
@@ -44,6 +46,10 @@ linux:
   category: Utility
   executableName: yelling-toad
   icon: build/icons
+  synopsis: A free website crawler for SEO audits
+  description: |-
+    Yelling Toad crawls a website and lists broken links, redirects, missing titles and other SEO problems, with no URL limit and no locked features.
+    Crawls stay on your computer. A command line tool, yelling-toad-cli, runs the same crawler from a terminal.
   maintainer: Alec Reimel <areimel@users.noreply.github.com>
   mimeTypes:
     - x-scheme-handler/yelling-toad

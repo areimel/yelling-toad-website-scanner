@@ -57,3 +57,11 @@ describe("parseStartUrl", () => {
     expect(ok("https://bücher.de/")).toBe("https://xn--bcher-kva.de/");
   });
 });
+
+describe("parseStartUrl host:port", () => {
+  it("keeps https and reads host:port, localhost and IPs", () => {
+    expect(ok("127.0.0.1:34025")).toBe("https://127.0.0.1:34025/");
+    expect(ok("localhost:8080")).toBe("https://localhost:8080/");
+    expect(ok("192.168.1.20")).toBe("https://192.168.1.20/");
+  });
+});

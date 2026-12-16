@@ -70,3 +70,6 @@ export function isoDateLabel(iso: string): string {
   const month = m ? MONTHS[Number(m[2]) - 1] : undefined;
   return m && month ? `${Number(m[3])} ${month} ${m[1]}` : iso;
 }
+
+/** "1 URL", "2 URLs", "1,200 issues": a count and its noun. */
+export const plural = (n: number, one: string, many = `${one}s`): string => `${formatCount(n)} ${n === 1 ? one : many}`;

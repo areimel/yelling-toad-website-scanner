@@ -19,7 +19,7 @@ pnpm cli crawl https://example.com
 node dist-electron/cli.js crawl https://example.com
 ```
 
-The examples in this guide use `yelling-toad`, the name the tool prints in its own help. From a checkout, put `pnpm cli` or `node dist-electron/cli.js` in its place. Both `pnpm cli <args>` and `pnpm cli -- <args>` work: pnpm passes the `--` on, and the tool drops one `--` when it is the first argument. A `--` anywhere else ends the flags, so what follows it is a plain argument (`crawl` refuses an address that starts with `-`).
+The examples in this guide use `yelling-toad`, the name the tool prints in its own help when run from a source checkout. The installed package (the `.deb`) names the command `yelling-toad-cli`, because `yelling-toad` there is the app; its wrapper sets `YELLING_TOAD_BIN=yelling-toad-cli` and every hint the tool prints uses that name (a value that is not a plain lowercase command name is ignored). From a checkout, put `pnpm cli` or `node dist-electron/cli.js` in its place. Both `pnpm cli <args>` and `pnpm cli -- <args>` work: pnpm passes the `--` on, and the tool drops one `--` when it is the first argument. A `--` anywhere else ends the flags, so what follows it is a plain argument (`crawl` refuses an address that starts with `-`).
 
 The installed app ships the same tool. How it is installed, and what it is called there, is in [cli-packaging.md](cli-packaging.md).
 

@@ -9,7 +9,7 @@ import { SectionHead } from "../../components/common/SectionHead";
 import { StatusDot } from "../../components/common/StatusDot";
 import { StartForm } from "../../components/crawl/StartForm";
 import { useCrawlActions } from "../../hooks/useCrawlActions";
-import { formatCount } from "../../utils/format";
+import { plural } from "../../utils/format";
 import { useShell } from "../ShellContext";
 import { HOME_TILES, type TileAction } from "./homeModel";
 
@@ -51,7 +51,7 @@ export function HomeActions({ active, resumable, next, openHelp }: Props) {
         <p className="home-strip">
           <StatusDot tone={crawlStatusTone(resumable.status)}>{crawlStatusLabel(resumable.status)}</StatusDot>
           <span className="home-strip-name">{resumable.name}</span>
-          <span className="home-strip-meta">{formatCount(resumable.urlCount)} URLs</span>
+          <span className="home-strip-meta">{plural(resumable.urlCount, "URL")}</span>
           <Button variant="quiet" icon="play" disabled={actions.pending} onClick={() => void actions.resume(resumable.id)}>Resume</Button>
         </p>
       )}
