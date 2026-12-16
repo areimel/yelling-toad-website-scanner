@@ -180,6 +180,14 @@ export function removeStaleProfiles(root: string, now: number = Date.now(), uid:
   return removed;
 }
 
+/**
+ * How the host runs with no window. On Linux `--headless` alone still sets up the X11 or Wayland backend, which crashed
+ * (SIGSEGV before ready) on a machine with no display; the headless backend needs none and never touches the desktop.
+ */
+export function headlessArgs(platform: string = process.platform): string[] {
+  return ["--headless", "--disable-gpu", ...(platform === "linux" ? ["--ozone-platform=headless"] : [])];
+}
+
 export async function startRenderHost(o: StartRenderHostOptions): Promise<RenderHost> {
   const spawn = o.spawn ?? nodeSpawn;
   const onLog = o.onLog ?? (() => {});
@@ -188,7 +196,7 @@ export async function startRenderHost(o: StartRenderHostOptions): Promise<Render
   const userData = mkdtempSync(join(root ?? tmpdir(), PROFILE_PREFIX));
   const env: NodeJS.ProcessEnv = { ...(o.env ?? process.env) };
   delete env.ELECTRON_RUN_AS_NODE;   // the host is the app's main process, not a Node runner
-  const args = [...(o.appPath !== undefined ? [o.appPath] : []), "--render-host", "--headless", "--disable-gpu", ...sandboxArgs(env), `--user-data-dir=${userData}`];
+  const args = [...(o.appPath !== undefined ? [o.appPath] : []), "--render-host", ...headlessArgs(), ...sandboxArgs(env), `--user-data-dir=${userData}`];
 
   let child: ChildProcess;
   try {

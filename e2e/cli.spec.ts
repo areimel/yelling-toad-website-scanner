@@ -32,19 +32,11 @@ test("cli crawl --mode rendered finds the script-built link and --mode raw does 
   test.setTimeout(120_000);
   const site = await startFixtureSite({ slowMs: 50 });
   const dir = mkdtempSync(join(tmpdir(), "yt-cli-e2e-"));
-  // The fixture site is ours. Electron's own logging is on so a host that dies before it is ready says why.
-  const env = { YELLING_TOAD_NO_SANDBOX: "1", ELECTRON_ENABLE_LOGGING: "1" };
+  const env = { YELLING_TOAD_NO_SANDBOX: "1" };   // the fixture site is ours
   try {
     const url = `${site.url}/js-page`;
-    const rendered = await cli(["crawl", url, "--mode", "rendered", "--render-wait", "800", "--max-depth", "1", "--data-dir", dir, "--verbose"], env);
-    if (rendered.code !== 0) {
-      // DIAGNOSTIC (temporary): does a second start of the host work on this machine?
-      const dirB = mkdtempSync(join(tmpdir(), "yt-cli-e2e-"));
-      const again = await cli(["crawl", url, "--mode", "rendered", "--render-wait", "800", "--max-depth", "1", "--data-dir", dirB, "--verbose"], env);
-      rmSync(dirB, { recursive: true, force: true });
-      rendered.stderr += `\n--- second try: exit ${again.code}\n${again.stderr.slice(-3000)}`;
-    }
-    expect(rendered.code, rendered.stderr.slice(-8000)).toBe(0);
+    const rendered = await cli(["crawl", url, "--mode", "rendered", "--render-wait", "800", "--max-depth", "1", "--data-dir", dir], env);
+    expect(rendered.code, rendered.stderr).toBe(0);
     expect(rendered.stdout.trim().split("\n").at(-1)).toContain('"status":"done"');
     expect(await found(dir, "js-only")).toContain("/js-only");
 

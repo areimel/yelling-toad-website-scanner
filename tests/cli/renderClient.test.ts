@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CliError } from "../../cli/errors";
-import { PROFILE_PREFIX, STALE_PROFILE_MS, outputTail, privateProfileRoot, removeStaleProfiles, resolveElectron, sandboxArgs, startRenderHost, type StartRenderHostOptions } from "../../cli/renderClient";
+import { PROFILE_PREFIX, STALE_PROFILE_MS, headlessArgs, outputTail, privateProfileRoot, removeStaleProfiles, resolveElectron, sandboxArgs, startRenderHost, type StartRenderHostOptions } from "../../cli/renderClient";
 
 class FakeChild extends EventEmitter {
   stdout = new EventEmitter();
@@ -34,6 +34,14 @@ function setup(extra: Partial<StartRenderHostOptions> = {}) {
 }
 
 afterEach(() => vi.useRealTimers());
+
+describe("headlessArgs", () => {
+  it("uses the headless display backend on Linux only", () => {
+    expect(headlessArgs("linux")).toEqual(["--headless", "--disable-gpu", "--ozone-platform=headless"]);
+    expect(headlessArgs("darwin")).toEqual(["--headless", "--disable-gpu"]);
+    expect(headlessArgs("win32")).toEqual(["--headless", "--disable-gpu"]);
+  });
+});
 
 describe("startRenderHost", () => {
   it("spawns with the host flags, a fresh user data dir and no ELECTRON_RUN_AS_NODE", async () => {

@@ -42,14 +42,6 @@ jobs:
       # Electron windows need a display: with CI set, scripts/lib/display.mjs starts Xvfb (and xauth makes its cookie).
       - run: sudo apt-get update && sudo apt-get install -y xvfb xauth x11-utils
       - run: pnpm install --frozen-lockfile
-      # TEMPORARY: why does the render host die with SIGSEGV here? Removed once known.
-      - name: Render host diagnostic
-        continue-on-error: true
-        run: |
-          pnpm build:electron
-          node scripts/ci-render-diag.mjs
-          echo "--- kernel log"; sudo dmesg | grep -i -B1 -A3 "segfault\|electron\|apparmor.*DENIED" | tail -60 || true
-          echo "--- limits"; ulimit -a; df -h /dev/shm /tmp | cat; cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null || true; nproc; free -m
       - run: pnpm test:e2e
         env:
           CI: "1"

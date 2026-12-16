@@ -18,6 +18,7 @@ The first public release: a Linux installer, a job queue and schedules, a new Ho
 - Performance monitor in the footer: CPU and memory for the whole app, with a breakdown by process; switch it off in Settings > Behaviour ("Show performance monitor")
 - Safer package: the installed app refuses remote debugging and inspector switches, and its Electron fuses are set
 - The installed command line tool names itself `yelling-toad-cli` in its help and hints; the start form accepts addresses such as `127.0.0.1:8080`
+- Rendered crawls from the command line now work on a machine with no display, such as a server; before, the hidden browser could crash at start
 - Faster, steadier crawls: a crawl with a URL limit no longer hangs when many pages are still waiting; crawling is about a third faster (a 30,000-page test site went from 71 s to 47 s); the tab and issue counts are read in two passes instead of one per view and less often on very large crawls, so the window stays responsive; the results grid no longer redraws every row on each progress update; and a finished crawl leaves no `-wal` file behind
 
 ## 0.1.0 - 2026-12-09
