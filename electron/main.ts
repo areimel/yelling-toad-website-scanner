@@ -2,5 +2,7 @@
 // so the host never takes the app's single-instance lock, store, window or protocol.
 import { startApp } from "./appMain";
 import { startRenderHost } from "./renderHost";
+import { refuseDebugSwitches } from "./switchGuard";
 
-if (process.argv.includes("--render-host")) startRenderHost(); else startApp();
+// First: a refused switch must not get as far as a window, a lock or the store.
+if (refuseDebugSwitches()) { /* app.exit(2) is under way */ } else if (process.argv.includes("--render-host")) startRenderHost(); else startApp();
