@@ -22,7 +22,7 @@ export function AboutSection() {
       <h2 id="set-about">About</h2>
       <Field label={brand.name} hint={brand.tagline}>
         <dl className="about-facts">
-          <dt>Version</dt><dd>{info?.version ?? CREDITS.version}</dd>
+          <dt>Version</dt><dd>{info?.version ?? CREDITS.version}{brand.stage ? ` (${brand.stage})` : ""}</dd>
           <dt>Electron</dt><dd>{info?.electron ?? "Not available"}</dd>
           <dt>Chrome</dt><dd>{info?.chrome ?? "Not available"}</dd>
         </dl>

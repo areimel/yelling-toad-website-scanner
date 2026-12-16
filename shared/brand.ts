@@ -12,6 +12,7 @@ export const brand = {
     issues: "https://github.com/areimel/yelling-toad-website-scanner/issues",
     source: "https://github.com/areimel/yelling-toad-website-scanner",
   },
+  stage: "beta" as string,             // shown after the version in Settings > About; "" for a stable release
   defaultTheme: "toad",
   defaultMode: "system",
 } as const;

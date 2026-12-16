@@ -44,7 +44,7 @@ The build is not signed. There is no auto-update; the app only tells you when a 
 - **Saved crawls.** Each crawl is one SQLite file. Reopen a crawl days later without network access; pause and resume; a crawl cut off by a quit or crash can be resumed too.
 - **CSV export** of the current view with its filter, search and sort (all matching rows, not just the loaded ones).
 - **Job queue and schedules** (see below).
-- **Settings** for concurrency (default 5), delay, robots.txt, user agent, maximum URLs and depth (0 means no limit), external checks, following nofollow links, subdomains, timeout and the render wait.
+- **Settings** for concurrency (default 5), delay, robots.txt, user agent, maximum URLs and depth (0 means no limit), external checks, following nofollow links, subdomains, timeout and the render wait. By default there is no delay between requests, so set one (Settings > Crawling) before crawling a small or slow server.
 - **Six themes** (Toad by default, Blueprint, Graphite, Kraft, Gruvbox, Kojima), each soft or hard, light or dark, with an accent override. A CPU and memory readout for the whole app sits in the footer; switch it off in Settings > Behaviour.
 
 <!-- screenshot: crawler -->
@@ -53,7 +53,7 @@ The build is not signed. There is no auto-update; the app only tells you when a 
 
 The app opens on Home: the start form, a strip to resume or watch a crawl, shortcut tiles, your recent crawls and App news. `Ctrl+Shift+H` brings you back to Home from anywhere.
 
-1. Type an address in the start form. `example.com` becomes `https://example.com/`. Only http and https work; local and private hosts (`localhost:8080`, `192.168.1.20`) are allowed on purpose, so staging sites can be crawled.
+1. Type an address in the start form. `example.com` becomes `https://example.com/`. Only http and https work; local and private hosts (`localhost:8080`, `192.168.1.20`) are allowed on purpose, so staging sites can be crawled. An address typed without a scheme gets `https://`, so for a server that only speaks plain http, type `http://` yourself (`http://localhost:8080`).
 2. Choose Raw or Rendered, tick any extra file types you want fetched, and press Start crawl. The crawler opens and rows appear as they are crawled.
 3. Pause keeps the queue so you can resume later. Stop ends the crawl and runs the end-of-crawl checks on what was crawled.
 4. Pick a check in the Issues panel to filter the table, select a row to see its detail, and use Export CSV (`Ctrl+E`) for a spreadsheet.

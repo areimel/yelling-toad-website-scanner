@@ -1,7 +1,7 @@
 {
   "name": "yelling-toad",
   "productName": "Yelling Toad",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A free website crawler for SEO audits",
   "main": "dist-electron/main.js",
   "bin": {
