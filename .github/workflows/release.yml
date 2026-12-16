@@ -50,6 +50,8 @@ jobs:
       # build:release (typecheck, release bundles, check-release) then electron-builder; --publish never so
       # electron-builder cannot upload anything itself.
       - run: pnpm dist --publish never
+      # The hardening must be in the binary that ships: fail if a fuse differs from electron-builder.yml.
+      - run: node scripts/check-fuses.mjs
       - name: Checksums
         working-directory: release
         run: sha256sum "yelling-toad_${VERSION}_amd64.deb" > SHA256SUMS && sha256sum -c SHA256SUMS
