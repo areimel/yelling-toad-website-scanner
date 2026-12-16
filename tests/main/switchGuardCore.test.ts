@@ -8,6 +8,13 @@ describe("refusedSwitch", () => {
       expect(refusedSwitch(["/opt/app/yelling-toad", a])).toBe(a);
     }
   });
+  it("reads the single-dash form everywhere and the slash form on Windows only", () => {
+    expect(refusedSwitch(["x", "-remote-debugging-port=1"], "linux")).toBe("-remote-debugging-port=1");
+    expect(refusedSwitch(["x", "-inspect"], "linux")).toBe("-inspect");
+    expect(refusedSwitch(["x", "/remote-debugging-port=1"], "win32")).toBe("/remote-debugging-port=1");
+    expect(refusedSwitch(["x", "/remote-debugging-port=1"], "linux")).toBeNull();
+    expect(refusedSwitch(["x", "-q", "-h"], "linux")).toBeNull();
+  });
   it("lets the switches the app and the CLI use through", () => {
     const ok = ["/opt/x/yelling-toad", "--no-sandbox", "--render-host", "--headless", "--disable-gpu", "--user-data-dir=/tmp/x", "yelling-toad://open/crawler/abc", "--enable-logging"];
     expect(refusedSwitch(ok)).toBeNull();

@@ -5,20 +5,28 @@
 /** Switch names (without the leading dashes) a packaged build refuses. A name also matches `name=value`. */
 const REFUSED_PREFIXES = ["remote-debugging-", "remote-allow-origins", "inspect", "debug-brk", "debugger", "js-flags"] as const;
 
-/** The first refused switch in `argv` (as written), or null. Only the part before a bare `--` ends the search. */
-export function refusedSwitch(argv: readonly string[]): string | null {
+/** Names Chromium's own parser is asked about as a second check (`app.commandLine.hasSwitch`). */
+export const REFUSED_CHROMIUM_SWITCHES = ["remote-debugging-port", "remote-debugging-pipe", "remote-debugging-address", "remote-allow-origins", "js-flags"] as const;
+
+/**
+ * The first refused switch in `argv` (as written), or null. Chromium takes a switch with `--` or a single `-`, and on
+ * Windows with `/` too, so all are matched. Only the part before a bare `--` is searched.
+ */
+export function refusedSwitch(argv: readonly string[], platform: string = process.platform): string | null {
   for (const arg of argv) {
     if (arg === "--") return null;
-    if (!arg.startsWith("--")) continue;
-    const name = arg.slice(2).split("=", 1)[0].toLowerCase();
+    const m = /^(--|-|\/)(.+)$/.exec(arg);
+    if (!m) continue;
+    if (m[1] === "/" && platform !== "win32") continue;
+    const name = m[2].split("=", 1)[0].toLowerCase();
     if (REFUSED_PREFIXES.some((p) => name.startsWith(p))) return arg;
   }
   return null;
 }
 
 /** What to do about argv: refuse only a packaged build (dev, e2e and capture runs use these switches freely). */
-export function switchGuardDecision(argv: readonly string[], packaged: boolean): { refuse: false } | { refuse: true; arg: string } {
+export function switchGuardDecision(argv: readonly string[], packaged: boolean, platform: string = process.platform): { refuse: false } | { refuse: true; arg: string } {
   if (!packaged) return { refuse: false };
-  const arg = refusedSwitch(argv);
+  const arg = refusedSwitch(argv, platform);
   return arg === null ? { refuse: false } : { refuse: true, arg };
 }
