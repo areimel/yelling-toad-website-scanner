@@ -8,7 +8,7 @@ export const brand = {
   author: "Alec Reimel",
   copyright: "Copyright © Alec Reimel. MIT licence.",
   links: {
-    website: "https://github.com/areimel/yelling-toad-website-scanner",
+    website: "https://areimel.github.io/yelling-toad-website-scanner/",
     issues: "https://github.com/areimel/yelling-toad-website-scanner/issues",
     source: "https://github.com/areimel/yelling-toad-website-scanner",
   },

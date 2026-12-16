@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { base, home, installCommand, navigation, notFound, origin, product, expectNoOverflow } from "./helpers.ts";
+import { base, debFileName, home, installCommand, navigation, notFound, origin, product, expectNoOverflow } from "./helpers.ts";
 
 for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844 }]) {
   test.describe(`${viewport.width}px layout`, () => {
@@ -34,8 +34,8 @@ test("navigation opens each route under the hosting base", async ({ page }) => {
 test("download copies the install command", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("download/");
-  await expect(page.locator("[data-command-block] code")).toHaveText(installCommand);
-  await page.getByRole("button", { name: /copy/i }).click();
+  await expect(page.locator("[data-command-block] code").first()).toHaveText(installCommand);
+  await page.getByRole("button", { name: /copy/i }).first().click();
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(installCommand);
 });
 
@@ -46,6 +46,18 @@ test("the install script is served beneath the hosting base", async ({ request }
   expect(body.startsWith("#!/usr/bin/env bash")).toBe(true);
   expect(body).toContain(`REPO="${product.repo}"`);
   expect(body.trimEnd().endsWith('main "$@"')).toBe(true);
+  expect(body).toContain("/releases/latest");
+  expect(body).toContain("SHA256SUMS");
+  expect(body).toContain("nothing was installed");
+  expect(body).toContain("set -euo pipefail");
+});
+
+test("download page states the beta and links the latest release", async ({ page }) => {
+  await page.goto("download/");
+  await expect(page.getByRole("heading", { name: "Public beta" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "latest release" })).toHaveAttribute("href", `${product.repositoryUrl}/releases/latest`);
+  await expect(page.getByText(`sudo apt install ./${debFileName()}`)).toBeVisible();
+  await expect(page.getByText("sha256sum -c --ignore-missing SHA256SUMS")).toBeVisible();
 });
 
 test("home page carries SoftwareApplication structured data and a sitemap link", async ({ page }) => {

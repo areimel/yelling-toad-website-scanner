@@ -45,7 +45,7 @@
     "wait-on": "^9.5.1"
   },
   "author": "Alec Reimel",
-  "homepage": "https://github.com/areimel/yelling-toad-website-scanner",
+  "homepage": "https://areimel.github.io/yelling-toad-website-scanner/",
   "repository": {
     "type": "git",
     "url": "https://github.com/areimel/yelling-toad-website-scanner.git"

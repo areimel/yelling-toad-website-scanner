@@ -21,7 +21,7 @@ sha256sum -c SHA256SUMS
 sudo apt install ./yelling-toad_0.1.1_amd64.deb
 ```
 
-**One line.** The website's installer finds the newest release (pre-releases included), downloads the `.deb`, checks it against that release's `SHA256SUMS`, and installs it with apt. It stops without installing if the checksum does not match. Read it first at `https://areimel.github.io/yelling-toad-website-scanner/install.sh` if you like.
+**One line.** The website's installer finds the latest release, downloads the `.deb`, checks it against that release's `SHA256SUMS`, and installs it with apt. It stops without installing if the checksum does not match. Read it first at `https://areimel.github.io/yelling-toad-website-scanner/install.sh` if you like.
 
 ```bash
 curl -fsSL https://areimel.github.io/yelling-toad-website-scanner/install.sh | bash
