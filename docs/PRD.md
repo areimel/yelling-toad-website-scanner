@@ -328,3 +328,4 @@ Machine checks back this up: the vitest crawl of the fixture site asserts the UR
 6. **Thresholds.** Title 30 to 60 characters, description 70 to 155, thin content under 200 words, slow over 1 second, large image over 100 KB, long URL over 115 characters. Keep these, or make them settings now?
 7. **Data export.** Should the app's export bundle include crawl files (they can be large), or stay settings only, as it is now?
 8. **Roadmap order.** Is the order of the later phases above the one you want?
+
