@@ -12,6 +12,9 @@ import { useCrawlActions } from "../../hooks/useCrawlActions";
 import { useNow } from "../../hooks/useNow";
 import { useCommandHandlers, useShell, useTitleInfo } from "../../shell/ShellContext";
 import { CrawlRow } from "./CrawlRow";
+import { MakeOutputsDialog } from "../reports/MakeOutputsDialog";
+import { hasOutputsFor } from "../reports/reportsModel";
+import { useOutputs } from "../reports/useOutputs";
 import { RenameCrawlDialog } from "./RenameCrawlDialog";
 import { countLabel, filterCrawls, SEARCH_FROM } from "./crawlsModel";
 import "./crawls.css";
@@ -21,6 +24,8 @@ export default function CrawlsApp() {
   const { navigate, confirm } = useShell();
   const [query, setQuery] = useState("");
   const [renaming, setRenaming] = useState<Crawl | null>(null);
+  const [making, setMaking] = useState<Crawl | null>(null);
+  const { manifests } = useOutputs();
   const now = useNow();
   const { resume } = useCrawlActions();
 
@@ -90,13 +95,15 @@ export default function CrawlsApp() {
         ) : (
           <ul className="crawls-list" aria-label="Crawls">
             {shown.map((c) => (
-              <CrawlRow key={c.id} crawl={c} now={now} onOpen={() => open(c.id)} onResume={() => void resume(c.id)}
+              <CrawlRow key={c.id} crawl={c} now={now} outputs={hasOutputsFor(manifests, c.id)} onMakeOutputs={() => setMaking(c)}
+                onViewOutputs={() => navigate({ type: "open", appId: "reports", recordId: c.id })} onOpen={() => open(c.id)} onResume={() => void resume(c.id)}
                 onRename={() => setRenaming(c)} onDelete={() => void remove(c)} />
             ))}
           </ul>
         )}
       </div>
 
+      {making && <MakeOutputsDialog crawlId={making.id} crawlName={making.name} onClose={() => setMaking(null)} />}
       {renaming && (
         <RenameCrawlDialog name={renaming.name} onClose={() => setRenaming(null)}
           onSave={(name) => attempt("rename the crawl", () => update(renaming.id, { name }))} />

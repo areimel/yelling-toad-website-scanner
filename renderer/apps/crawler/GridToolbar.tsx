@@ -24,6 +24,9 @@ interface Props {
   onFilter(filter: FilterId): void;
   onSearch(search: string): void;
   onExport(): void;
+  /** Outputs: null hides the button. */
+  onMakeOutputs: (() => void) | null;
+  onViewOutputs: (() => void) | null;
 }
 
 /** Filter, search (debounced), the row count and Export CSV. */
@@ -55,6 +58,8 @@ export function GridToolbar(p: Props) {
       end={(
         <>
           <span className="crawler-count" aria-live="polite">{countSummary(p.total, p.viewTotal)}</span>
+          {p.onViewOutputs && <Button variant="quiet" icon="report" onClick={p.onViewOutputs}>View outputs</Button>}
+          {p.onMakeOutputs && <Button variant="quiet" icon="plus" onClick={p.onMakeOutputs}>Make outputs…</Button>}
           <Button variant="quiet" icon="download" disabled={p.total === 0 || p.exporting} title={p.exportHint} onClick={p.onExport}>
             Export CSV
           </Button>

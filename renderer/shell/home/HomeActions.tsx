@@ -32,6 +32,7 @@ export function HomeActions({ active, resumable, next, openHelp }: Props) {
   const run = (action: TileAction) => {
     if (action === "crawls") navigate({ type: "open", appId: "crawls" });
     else if (action === "jobs") navigate({ type: "open", appId: "jobs" });
+    else if (action === "reports") navigate({ type: "open", appId: "reports" });
     else if (action === "settings") navigate({ type: "settings" });
     else if (action === "shortcuts") openHelp();
     else window.app.invoke("data:show-folder").catch(() => toast("error", "Could not open the data folder. Open it from your file manager instead."));

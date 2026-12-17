@@ -61,8 +61,8 @@ describe("update notice", () => {
 });
 
 describe("HOME_TILES", () => {
-  it("has the five tiles, each with a distinct action", () => {
-    expect(HOME_TILES.map((t) => t.action)).toEqual(["crawls", "jobs", "settings", "data-folder", "shortcuts"]);
+  it("has the six tiles, each with a distinct action", () => {
+    expect(HOME_TILES.map((t) => t.action)).toEqual(["crawls", "jobs", "reports", "settings", "data-folder", "shortcuts"]);
   });
 });
 

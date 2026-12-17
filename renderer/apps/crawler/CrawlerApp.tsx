@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import type { ColumnId } from "../../../shared/crawl/columns";
+import { hostOfUrl } from "../../../shared/crawl/startUrl";
 import { VIEWS } from "../../../shared/crawl/views";
 import { isSuperseded } from "../../../shared/superseded";
 import { Button } from "../../components/common/Button";
@@ -20,6 +21,9 @@ import { DetailPane } from "./DetailPane";
 import { GridToolbar } from "./GridToolbar";
 import { IssuesPanel } from "./IssuesPanel";
 import { ResultsGrid, useResultRows } from "./ResultsGrid";
+import { MakeOutputsDialog } from "../reports/MakeOutputsDialog";
+import { canMakeOutputs, hasOutputsFor } from "../reports/reportsModel";
+import { useOutputs } from "../reports/useOutputs";
 import { TopBar } from "./TopBar";
 import { useCrawlProgress, useCrawlRecord } from "./useCrawlProgress";
 import { useOverview } from "./useOverview";
@@ -94,6 +98,8 @@ function Workspace({ crawlId, summary, epoch }: { crawlId: string; summary: Craw
   const [detailH, setDetailH] = useState(initialDetailH);
   const [issuesW, setIssuesW] = useState(ISSUES_W);
   const [exporting, setExporting] = useState(false);
+  const [making, setMaking] = useState(false);
+  const { manifests } = useOutputs();
   const searchRef = useRef<HTMLInputElement>(null);
   const overview = useOverview(crawlId, epoch, summary.status);
   const rows = useResultRows(crawlId, query, epoch);
@@ -167,6 +173,8 @@ function Workspace({ crawlId, summary, epoch }: { crawlId: string; summary: Craw
         viewTotal={overview?.views[query.view] ?? null} exporting={exporting} searchRef={searchRef} exportHint={hint("crawler.export")}
         onFilter={(filter) => dispatch({ type: "filter", filter })} onSearch={(search) => dispatch({ type: "search", search })}
         onExport={() => void doExport()}
+        onMakeOutputs={canMakeOutputs(summary.status) ? () => setMaking(true) : null}
+        onViewOutputs={hasOutputsFor(manifests, crawlId) ? () => navigate({ type: "open", appId: "reports", recordId: crawlId }) : null}
       />
       <div className="crawler-panel" id="crawler-table-panel" role="tabpanel">
         <ResultsGrid
@@ -178,6 +186,8 @@ function Workspace({ crawlId, summary, epoch }: { crawlId: string; summary: Craw
   );
 
   return (
+    <>
+    {making && <MakeOutputsDialog crawlId={crawlId} crawlName={hostOfUrl(summary.startUrl) || summary.startUrl} onClose={() => setMaking(false)} />}
     <SplitPane
       className="crawler-split" orientation="column" fixed="end" size={query.selected ? detailH : DETAIL_EMPTY_H} onSizeChange={query.selected ? setDetailH : undefined} min={query.selected ? 120 : DETAIL_EMPTY_H}
       dividerLabel="Resize detail pane" label="Crawl workspace"
@@ -191,5 +201,6 @@ function Workspace({ crawlId, summary, epoch }: { crawlId: string; summary: Craw
       )}
       end={<DetailPane crawlId={crawlId} urlId={query.selected?.id ?? null} epoch={epoch} />}
     />
+    </>
   );
 }

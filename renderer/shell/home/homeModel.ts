@@ -24,13 +24,14 @@ export function upNext(jobs: readonly Job[]): { host: string; more: number } | n
   return { host: hostOfUrl(ok[0].startUrl) || ok[0].startUrl, more: ok.length - 1 };
 }
 
-export type TileAction = "crawls" | "jobs" | "settings" | "data-folder" | "shortcuts";
+export type TileAction = "crawls" | "jobs" | "reports" | "settings" | "data-folder" | "shortcuts";
 export interface HomeTile { action: TileAction; label: string; commandId?: string }
 
 /** The shortcut tiles. `commandId` names the command whose key is shown; the key itself comes from the command table. */
 export const HOME_TILES: readonly HomeTile[] = [
   { action: "crawls", label: "All crawls", commandId: "go.crawls" },
   { action: "jobs", label: "Jobs", commandId: "go.jobs" },
+  { action: "reports", label: "Reports", commandId: "go.reports" },
   { action: "settings", label: "Settings", commandId: "shell.settings" },
   { action: "data-folder", label: "Data folder" },
   { action: "shortcuts", label: "Keyboard shortcuts", commandId: "shell.shortcuts" },
