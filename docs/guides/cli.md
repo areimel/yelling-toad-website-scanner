@@ -109,6 +109,7 @@ Rows 1-1 of 1
 | `progress` | At most once a second. | `crawlId`, `status`, `crawled`, `queued`, `discovered`, `percent`, `perSecond`, `etaSeconds`, `errors`, `issues`, `elapsedMs` |
 | `status` | Each status change. | `status` |
 | `log` | Only with `--verbose`: the crawl's own log lines. | `level` (`info`, `warn`, `error`), `msg` |
+| `outputs` | Before `finished`, when the crawl ended `done` or `stopped` and made outputs (see [Outputs](#outputs)). | `crawlId`, `dir`, `entries` (each `{id, kind, formats, files, options, state, errors, createdAt, crawlStatus, urlCount}`) |
 | `finished` | Last, when the crawl ends. | `status`, `crawlId`, `file`, `durationMs`, `totals`, `issues`; `export: {file, rows}` with `--export` |
 
 One real line of each, with the host replaced by `example.com`:
@@ -133,8 +134,8 @@ A paused crawl ends with `"status":"paused"` in its `finished` event, and an int
 | Exit | Meaning |
 | --- | --- |
 | `0` | Success. |
-| `1` | The crawl failed, rendered mode could not start, or an unexpected error. |
-| `2` | Usage: an unknown command or flag, a bad value, or a crawl that cannot be resumed. |
+| `1` | The crawl failed, rendered mode could not start, a file could not be written, an output (a sitemap or report) could not be made, or an unexpected error. |
+| `2` | Usage: an unknown command or flag, a bad value, a crawl that cannot be resumed, or outputs asked of a crawl that has not ended. |
 | `3` | No crawl matches the id, or a prefix matches more than one. |
 | `4` | Busy: a crawl is already running, or the app is open on the same data folder. |
 | `5` | Data problem: the crawl file is damaged, missing, or from a newer version. |
@@ -155,6 +156,9 @@ A paused crawl ends with `"status":"paused"` in its `finished` event, and an int
 | `DATA_NEWER` | 5 | The crawl file was written by a newer version of the app. |
 | `DATA_MISSING` | 5 | The crawl's record exists but its file does not. |
 | `CRAWL_FAILED` | 1 | The crawl failed. Run again with `--verbose` for its log. |
+| `NOT_FINISHED` | 2 | `outputs --make` on a crawl that is not `done` or `stopped`. Only a finished crawl can make outputs. |
+| `OUTPUTS_FAILED` | 1 | The builder failed (a full disk, a read-only folder). The entries are recorded `failed` in the manifest. |
+| `PDF_UNAVAILABLE` | 1 | The PDF report could not be printed (no Electron, or the print failed). A warning with this hint is printed; the other outputs were made and the exit code is 1. |
 | `RENDER_UNAVAILABLE` | 1 | Rendered mode could not find or start Electron. See [Rendered mode](#rendered-mode). |
 | `WRITE_FAILED` | 1 | A file could not be written: `export -o` or `--export` to a folder that does not exist or is not writable, or the data folder is read-only or full. Its hint says to check the folder. |
 | `INTERNAL` | 1 | An unexpected error. Its hint asks for a bug report. |
@@ -180,6 +184,7 @@ Use it to find the values of `--view`, `--filter` and `--sort`. Those choices ar
 | --- | --- |
 | `crawl <url>` | Crawl a site and save the results. |
 | `resume <id>` | Resume a paused or interrupted crawl. |
+| `outputs <id>` | List a crawl's outputs (sitemaps and reports), or make them with `--make`. |
 | `list` | List the saved crawls, newest first. |
 | `show <id>` | Show a crawl: status, settings, totals and issue counts. |
 | `delete <id>` | Delete a crawl and its data. |
@@ -232,6 +237,11 @@ Starts a crawl, saves it, and runs it to its end. The address is `<url>`, and `h
 | `--subdomains` | off | Treat subdomains of the start host as internal. |
 | `--pdfs`, `--images`, `--css`, `--js`, `--videos`, `--fonts` | off | Also fetch files of that type. Each can only switch a type on; one switched on in `settings.json` stays on. See [What a crawl fetches](#what-a-crawl-fetches). |
 | `--extensions <list>` | none | Also fetch files with these extensions, comma separated (`zip, docx`; at most 50 entries of 1 to 10 letters or digits). Invalid entries are dropped with a warning. `--extensions ""` clears a list set in `settings.json`. |
+| `--sitemap` | off | When the crawl ends, write a sitemap. See [Outputs](#outputs). |
+| `--sitemap-formats <list>` | `xml, md` | Sitemap formats, comma separated: `xml`, `md`, `csv`, `json`. |
+| `--sitemap-all` | off | Also list non-indexable pages in the Markdown, CSV and JSON sitemaps (`sitemap.xml` only ever lists indexable pages of the site's own origin). |
+| `--report-md` | off | When the crawl ends, write a Markdown report. |
+| `--report-pdf` | off | When the crawl ends, write a PDF report. Needs Electron (it prints through the render host; see [Rendered mode](#rendered-mode)). |
 | `--export <file>` | none | When the crawl ends, export a view to this file (`-` for stdout; that needs text output, so add `--no-json`, and cannot be combined with JSON events). |
 | `--view <id>` | `internal` | The view to export with `--export`. |
 | `--format <csv\|json\|jsonl>` | `csv` | The format of `--export`. |
@@ -258,6 +268,16 @@ yelling-toad resume <id>
 Carries on a paused or interrupted crawl with the settings it started with. The start address, mode and settings come from the crawl file; `resume` does not take the config flags, and says so if they are given. A resumed crawl prints the same events as `crawl`, with `"resumed": true` in `started`.
 
 `resume` takes no options. JSON result: the `finished` event.
+
+### outputs
+
+```
+yelling-toad outputs <id> [--make [--sitemap] [--sitemap-formats <list>] [--sitemap-all] [--report-md] [--report-pdf]]
+```
+
+Without `--make`, lists what the crawl's outputs folder holds (its `manifest.json`): one entry per kind, `report` and `sitemap`, with formats, files and state (`pending`, `ready`, `partial`, `failed`). It only reads, so it works while the app is open. JSON result: `{ "crawlId", "dir", "entries" }`.
+
+With `--make`, builds the outputs from the crawl file: the same sitemaps and reports the app makes, with the flags above. With none of them given it uses the Output choices in `settings.json` (`outputReportMd`, `outputReportPdf`, `outputSitemap`, `outputSitemapFormats`, `outputSitemapAll`). Nothing chosen is `USAGE`; an output flag without `--make` is `USAGE`. Only a `done` or `stopped` crawl can make outputs (`NOT_FINISHED`). It is a write command: refused with `APP_RUNNING` while the app is open on the data folder and `ALREADY_RUNNING` while any crawl runs, and it holds `crawl.lock` while it builds. Making an output again replaces that kind's files. JSON result: one line, the `outputs` event `{ "event": "outputs", "crawlId", "dir", "entries" }`; text mode prints a line per entry and the folder.
 
 ### list
 
@@ -407,6 +427,12 @@ A resumed crawl continues from its saved queue, fetches the URLs that were in fl
 
 **Closing the output early.** If the reader of stdout or stderr goes away (for example `yelling-toad crawl ... | head -3`), the tool stops writing and treats it as a first Ctrl+C: the crawl pauses, the record reads `paused`, the lock is released and the exit code is 130. Resume it with `resume`. A command that only prints (`rows ... | head`) stops quietly with exit 0.
 
+## Outputs
+
+A crawl can make sitemaps and a report when it ends: `crawl --sitemap --sitemap-formats xml,md,csv,json --report-md --report-pdf`, or the same choices in `settings.json` (they are ordinary settings; flags win). A crawl keeps the choices it started with, so `resume` makes them too when the resumed crawl ends `done` or `stopped`; a paused crawl makes none. Files go to `<data folder>/outputs/<crawl id>/` (`sitemap.xml` or `sitemap.xml` plus `sitemap-1.xml...` when split, `sitemap.md`, `sitemap.csv`, `sitemap.json`, `report.md`, `report.pdf`) with a `manifest.json`; the app's Reports sheet reads the same folder. `outputs <id> --make` makes them later for a saved crawl.
+
+The `outputs` event comes after the crawl's analysis and before `finished`. In text mode a line per entry follows the result line. The PDF is printed by the render host, a hidden Electron started on demand (reused when the crawl was rendered). With no Electron, the PDF is skipped: a warning says so with the hint, the Markdown report and sitemaps are still made, the report entry reads `partial` (or `failed` when the PDF was all it had), and the exit code is 1 (`PDF_UNAVAILABLE`). `--fail-on` (6) takes precedence. If the builder itself fails the error is `OUTPUTS_FAILED` and the crawl stays saved.
+
 ## Crawl settings
 
 Each setting takes its value from, in order: the flag on the command line, the app's `settings.json` in the data folder, and the built-in default. The tool reads `settings.json` and never writes it. `config` prints the result with the source of each value.
@@ -426,6 +452,7 @@ Each setting takes its value from, in order: the flag on the command line, the a
 | fetch other extensions | `--extensions` | none |
 | request timeout | `--timeout` | 20000 ms |
 | render wait | `--render-wait` | 2000 ms |
+| outputs | `--sitemap`, `--sitemap-formats`, `--sitemap-all`, `--report-md`, `--report-pdf` | none |
 
 A value outside its range is clamped to the nearest allowed value, the same way the app does it: `--concurrency 99` runs with 20, `--concurrency 0` with 1, `--delay 99999` with 10000, and `--timeout 5` with 1000. `crawl` and `config` print one warning per clamped flag (`--concurrency 99 is above the limit; using 20`; in JSON mode the `{"warning":{...}}` line on stderr). `help crawl` and `schema` (the flag's `range`) show each range. A damaged or newer `settings.json` gives a warning and the defaults; the file is left alone.
 

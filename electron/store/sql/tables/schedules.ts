@@ -16,5 +16,6 @@ export const schedulesDef: TableDef = {
     { column: "next_run_at", path: "nextRunAt", type: "int" },
     { column: "last_run_at", path: "lastRunAt", type: "int" },
     { column: "last_missed_at", path: "lastMissedAt", type: "int" },
+    { column: "outputs", path: "outputs", type: "json" },
   ],
 };

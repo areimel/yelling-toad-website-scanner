@@ -6,6 +6,7 @@ import { Button } from "../common/Button";
 import { Segmented } from "../common/Segmented";
 import { TextField } from "../common/TextField";
 import { FetchTypes, type FetchTypesHandle } from "./FetchTypes";
+import { OutputRow, type OutputRowHandle } from "./OutputRow";
 import "./startForm.css";
 
 const QUEUE_NOTE = "A crawl is running. This one will start when it ends.";
@@ -37,6 +38,7 @@ export function StartForm({ initialUrl, initialMode, fromCrawl = false, blocked,
   const [error, setError] = useState<string | undefined>();
   const [starting, setStarting] = useState(false);
   const fetchTypes = useRef<FetchTypesHandle>(null);
+  const outputRow = useRef<OutputRowHandle>(null);
   const queueing = blocked && onQueue !== undefined;
   const refused = blocked && !queueing;
 
@@ -47,7 +49,7 @@ export function StartForm({ initialUrl, initialMode, fromCrawl = false, blocked,
     setError(undefined);
     setStarting(true);
     try {
-      await fetchTypes.current?.flush();   // main reads the settings when it launches, so they must be saved first
+      await Promise.all([fetchTypes.current?.flush(), outputRow.current?.flush()]);   // main reads the settings when it launches, so they must be saved first
       await (queueing ? onQueue : onStart)(parsed.url, mode);
     } finally { setStarting(false); }
   };
@@ -67,6 +69,7 @@ export function StartForm({ initialUrl, initialMode, fromCrawl = false, blocked,
         </Button>
       </div>
       <FetchTypes ref={fetchTypes} disabled={refused} />
+      <OutputRow ref={outputRow} disabled={refused} />
       {queueing && <p className="start-form-note">{QUEUE_NOTE}</p>}
     </form>
   );

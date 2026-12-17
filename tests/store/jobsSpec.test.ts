@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { jobs } from "../../shared/collections/jobs";
 
-const good = { startUrl: "https://example.com/", mode: "raw", source: "manual", scheduleId: null, lastError: "" };
+const good = { startUrl: "https://example.com/", mode: "raw", source: "manual", scheduleId: null, lastError: "", outputs: null };
 const SID = "0123456789abcdef";
 
 describe("jobs spec", () => {
@@ -33,5 +33,20 @@ describe("jobs spec", () => {
   });
   it("returns null for anything that is not an object", () => {
     for (const x of [undefined, null, 0, "x", true, [], [good]]) expect(jobs.heal(x)).toBeNull();
+  });
+});
+
+describe("jobs spec outputs", () => {
+  const spec = { reportMd: true, reportPdf: false, sitemap: { formats: ["xml"], all: false } };
+  it("heals a record saved before outputs to null (read the settings)", () => {
+    const { outputs: _o, ...old } = good;
+    expect(jobs.heal(old)).toMatchObject({ outputs: null });
+  });
+  it("keeps a valid spec and heals a damaged one", () => {
+    expect(jobs.heal({ ...good, outputs: spec })).toMatchObject({ outputs: spec });
+    expect(jobs.heal({ ...good, outputs: { reportMd: "yes", sitemap: { formats: ["zip"] } } })).toMatchObject({
+      outputs: { reportMd: false, reportPdf: false, sitemap: null },
+    });
+    expect(jobs.heal({ ...good, outputs: 5 })).toMatchObject({ outputs: null });
   });
 });

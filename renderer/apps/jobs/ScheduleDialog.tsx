@@ -5,6 +5,7 @@ import { CRAWL_MODE_OPTIONS } from "../../../shared/crawl/labels";
 import { whenLabel } from "../../../shared/format";
 import { upcoming } from "../../../shared/jobs/recurrence";
 import { REPEATS, SCHEDULE_LIMITS, type Repeat, type ScheduleInput } from "../../../shared/jobs/types";
+import { OutputChoices } from "../../components/crawl/OutputChoices";
 import { Dropdown } from "../../components/common/Dropdown";
 import { Field } from "../../components/common/Field";
 import { FormDialog } from "../../components/common/FormDialog";
@@ -89,6 +90,12 @@ export function ScheduleDialog({ schedule, onSave, onRemove, onClose }: Props) {
             : <span />}
         </>
       )}
+
+      <div className="form-wide">
+        <Field label="Output">
+          <OutputChoices value={form.outputs} showLabel={false} onChange={(v) => set("outputs", v)} />
+        </Field>
+      </div>
 
       <div className="form-wide jobs-preview" aria-live="polite">
         <span className="jobs-preview-title">Next runs</span>

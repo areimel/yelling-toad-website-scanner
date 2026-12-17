@@ -1,12 +1,13 @@
 // The job queue: starts the next waiting job through the crawl manager when nothing blocks. The manager knows nothing of
-// it (it only offers setCrawlEndListener); the queue is suspended at reset and shutdown, before the manager drains.
+// it (it only offers addCrawlEndListener); the queue is suspended at reset and shutdown, before the manager drains.
 import { parseStartUrl } from "../../../shared/crawl/startUrl";
+import type { OutputSpec } from "../../../shared/crawl/outputs";
 import type { CrawlMode } from "../../../shared/crawl/types";
 import type { HoldReason, JobSource, QueueStatus } from "../../../shared/jobs/types";
 import { emit } from "../../ipc/handle";
 import { collection } from "../../store/collection";
 import { cliLockRefusal } from "../crawl/crawlManagerCore";
-import { hasActiveCrawl, setCrawlEndListener, startCrawl } from "../crawl/crawlManager";
+import { hasActiveCrawl, addCrawlEndListener, startCrawl } from "../crawl/crawlManager";
 import { readCrawlLock } from "../crawl/dataFolder";
 import { asError } from "../crawl/crawlSession";
 import { log } from "../logger";
@@ -50,7 +51,7 @@ async function runPump(): Promise<void> {
     if (job === null) return;
     jobs().remove(job.id);
     try {
-      await startCrawl({ url: job.startUrl, mode: job.mode });
+      await startCrawl({ url: job.startUrl, mode: job.mode, outputs: job.outputs });
     } catch (e) {
       const message = asError(e).message;
       if (isBusyRefusal(message)) { putBack(job); return; }
@@ -76,12 +77,12 @@ export function pumpQueue(): void {
   })();
 }
 
-export function enqueueJob(args: { url: string; mode: CrawlMode; source: JobSource; scheduleId: string | null }): string {
+export function enqueueJob(args: { url: string; mode: CrawlMode; source: JobSource; scheduleId: string | null; outputs: OutputSpec | null }): string {
   const parsed = parseStartUrl(args.url);
   if (!parsed.ok) throw new Error(parsed.error);
   let id: string;
   try {
-    id = jobs().create({ startUrl: parsed.url, mode: args.mode, source: args.source, scheduleId: args.scheduleId, lastError: "" }).id;
+    id = jobs().create({ startUrl: parsed.url, mode: args.mode, source: args.source, scheduleId: args.scheduleId, lastError: "", outputs: args.outputs }).id;
   } catch (e) {
     const m = asError(e).message;
     throw new Error(m.startsWith("Limit reached") ? "The queue is full. Remove a job before adding another." : m);
@@ -120,7 +121,7 @@ export function startJobQueue(): void {
     log.error("jobs", "The queue could not be read at startup", e);   // an unreadable jobs file must not stop the app
   }
   publish();
-  setCrawlEndListener(({ status }) => {
+  addCrawlEndListener(({ status }) => {
     // Only when jobs wait: a hold nobody can see (an empty queue) would silently stall a schedule that comes due later.
     const hold = holdAfter(status);
     if (hold !== null && jobs().list().length > 0) { held = true; reason = hold; publish(); }

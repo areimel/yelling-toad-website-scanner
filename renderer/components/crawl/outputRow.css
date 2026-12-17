@@ -1,0 +1,10 @@
+/* What a crawl makes: a quiet line under Fetch, sharing its label column. Tokens only. */
+.output-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-3); min-width: 0; }
+.output-row-label, .output-row-sublabel { color: var(--text-muted); font-size: var(--fs-sm); }
+.output-row-label { flex: none; min-width: calc(var(--output-label-w) - var(--sp-3)); }
+.output-row .checkbox { flex: none; }
+.output-row-sub { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-3);
+  padding-inline-start: var(--output-label-w); }
+.output-row-sublabel { flex: none; }
+.settings-section .output-row-label { display: none; }
+.settings-section .output-row-sub { padding-inline-start: 0; }

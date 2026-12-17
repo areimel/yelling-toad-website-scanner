@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { crawlFileSet } from "../../electron/features/crawl/crawlFilesCore";
 import type { ParsedCommand } from "../args";
 import type { Context } from "../context";
+import { outputsDirOf } from "../dataDir";
 import { findCrawl } from "../crawlAccess";
 import { CliError, toCliError } from "../errors";
 import { safeText } from "../output/safeText";
@@ -45,6 +46,7 @@ export async function deleteCmd(ctx: Context, args: ParsedCommand<"delete">): Pr
   const lock = guard(record.id);   // checked again: a crawl or the app may have started while the prompt waited; held while deleting
   try {
     for (const f of crawlFileSet(join(ctx.dataDir, "crawls"), record.id)) rmSync(f, { force: true });
+    rmSync(outputsDirOf(ctx.dataDir, record.id), { recursive: true, force: true });
     try {
       ctx.records.remove(record.id);
     } catch (e) {

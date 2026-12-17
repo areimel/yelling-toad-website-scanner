@@ -9,8 +9,10 @@ import { queryOverview } from "../electron/features/crawl/crawlQuery";
 import { Worker } from "node:worker_threads";
 import { asError, startCrawlSession, type CrawlSession, type SessionEnd, type SpawnWorker } from "../electron/features/crawl/crawlSession";
 import type { RenderRequest, StartMessage } from "../shared/crawl/protocol";
+import { hasOutputs } from "../shared/crawl/outputs";
 import type { CrawlConfig, CrawlMode, CrawlStatus, Severity } from "../shared/crawl/types";
 import type { Context } from "./context";
+import { safeText } from "./output/safeText";
 import { withCrawl } from "./crawlAccess";
 import { createReporter, type Reporter } from "./crawlReporter";
 import {
@@ -18,6 +20,7 @@ import {
   nextLine, notStartedError, pausedLine, resultLine, signalAction, type RunSummary,
 } from "./crawlRunnerCore";
 import { ERROR_CODES, INTERRUPTED_EXIT, toCliError } from "./errors";
+import { outputLines, outputsEvent, hostLease, makeOutputs, type HostLease, type OutputsDeps, type OutputsOutcome } from "./outputsRun";
 import { NO_SANDBOX_ENV, resolveElectron, startRenderHost, type RenderHost, type StartRenderHostOptions } from "./renderClient";
 
 export interface RunSpec {
@@ -49,10 +52,19 @@ export interface RunDeps {
   signals?: SignalTarget;
   workerPath?: string;
   /** Totals and the `after` callback, read from the crawl file once the worker has exited. */
-  readSummary?: (ctx: Context, spec: RunSpec, signal: AbortSignal) => Promise<{ summary: RunSummary; exported: { file: string | null; rows: number } | null; exportError: Error | null }>;
+  readSummary?: (ctx: Context, spec: RunSpec, signal: AbortSignal, outputs?: OutputsStep) => Promise<SummaryRead>;
+  /** Overrides for the outputs step (the builder, the fonts, the print host); tests only. */
+  outputs?: Partial<Omit<OutputsDeps, "host">>;
 }
 
-type HostOptions = Omit<StartRenderHostOptions, "electronPath" | "appPath">;
+/** Makes the crawl's outputs on its read connection (set by `finish` when the crawl's config asks for some). */
+export type OutputsStep = (db: DatabaseSync) => Promise<OutputsOutcome>;
+export interface SummaryRead {
+  summary: RunSummary; exported: { file: string | null; rows: number } | null; exportError: Error | null;
+  outputs?: OutputsOutcome | null; outputsError?: Error | null;
+}
+
+export type HostOptions = Omit<StartRenderHostOptions, "electronPath" | "appPath">;
 
 /** The crawl worker is a thread of this process; its own node:sqlite load would print the ExperimentalWarning that main.ts silences here. */
 const spawnQuietWorker: SpawnWorker = (path, opts) =>
@@ -60,7 +72,7 @@ const spawnQuietWorker: SpawnWorker = (path, opts) =>
 
 const SIGNALS = ["SIGINT", "SIGTERM"] as const;
 
-export async function readCrawlSummary(ctx: Context, spec: RunSpec, withAfter: boolean, signal: AbortSignal) {
+export async function readCrawlSummary(ctx: Context, spec: RunSpec, withAfter: boolean, signal: AbortSignal, outputs?: OutputsStep): Promise<SummaryRead> {
   return withCrawl(ctx, spec.record.id, async ({ db }) => {
     const totals = queryOverview(db).totals;
     let exported: { file: string | null; rows: number } | null = null;
@@ -68,12 +80,17 @@ export async function readCrawlSummary(ctx: Context, spec: RunSpec, withAfter: b
     if (withAfter && spec.after) {
       try { exported = await spec.after(db, signal); } catch (e) { exportError = asError(e); }
     }
-    return { summary: { totals, issues: issueCounts(totals) }, exported, exportError };
+    let made: OutputsOutcome | null = null;
+    let outputsError: Error | null = null;
+    if (withAfter && outputs !== undefined && !signal.aborted) {
+      try { made = await outputs(db); } catch (e) { outputsError = asError(e); }
+    }
+    return { summary: { totals, issues: issueCounts(totals) }, exported, exportError, outputs: made, outputsError };
   });
 }
 
 /** The render host for a rendered crawl: Electron found from the environment, the app folder one level above the bundle. */
-function defaultStartHost(ctx: Context): (o: HostOptions) => Promise<RenderHost> {
+export function defaultStartHost(ctx: Context): (o: HostOptions) => Promise<RenderHost> {
   return (o) => {
     const electronPath = resolveElectron(ctx.io.env, { electronVersion: process.versions.electron, execPath: process.execPath, fromDir: __dirname });
     const appPath = process.versions.electron ? undefined : resolve(__dirname, "..");
@@ -170,10 +187,9 @@ export async function runCrawl(ctx: Context, spec: RunSpec, deps: RunDeps = {}):
     }
     reporter.started({ crawlId: record.id, url: record.startUrl, mode: record.mode, file: spec.file, config: spec.config, resumed: spec.resume });
     const end = await s.ended;
-    await (host as RenderHost | null)?.close();
-    host = null;
     reporter.stop();
-    return await finish(ctx, spec, end, signals > 0, deps, abort.signal);
+    // The crawl's render host stays up through the outputs step, so a PDF is printed by it; the finally below closes it.
+    return await finish(ctx, spec, end, signals > 0, deps, abort.signal, host);
   } finally {
     for (const sig of SIGNALS) target.off(sig, onSignal);
     reporter.stop();
@@ -183,14 +199,24 @@ export async function runCrawl(ctx: Context, spec: RunSpec, deps: RunDeps = {}):
   }
 }
 
-async function finish(ctx: Context, spec: RunSpec, end: SessionEnd, signalled: boolean, deps: RunDeps, abort: AbortSignal): Promise<number> {
+async function finish(ctx: Context, spec: RunSpec, end: SessionEnd, signalled: boolean, deps: RunDeps, abort: AbortSignal, crawlHost: RenderHost | null): Promise<number> {
   const { record } = spec;
   if (end.status === "failed") throw failureError(end.error);
   const resting = end.status === "paused" || end.status === "interrupted";
   const withAfter = !resting;
-  const read = deps.readSummary
-    ? await deps.readSummary(ctx, spec, abort)
-    : await readCrawlSummary(ctx, spec, withAfter, abort);
+  const lease: HostLease = hostLease(crawlHost, () => defaultStartHost(ctx)({
+    env: { ...ctx.io.env }, concurrency: 1, userAgent: spec.config.userAgent, onLog: cappedLines(MAX_HOST_LOG_LINES, (l) => ctx.out.warn(`render host: ${safeText(l)}`)),
+  }));
+  const step: OutputsStep | undefined = withAfter && hasOutputs(spec.config.outputs)
+    ? (db) => makeOutputs(ctx, db, record.id, end.status === "stopped" ? "stopped" : "done", spec.config.outputs, { host: lease, ...deps.outputs })
+    : undefined;
+  let read: SummaryRead;
+  try {
+    read = deps.readSummary ? await deps.readSummary(ctx, spec, abort, step) : await readCrawlSummary(ctx, spec, withAfter, abort, step);
+  } finally {
+    await lease.close();
+  }
+  if (read.outputs) ctx.out.event(outputsEvent(record.id, read.outputs));
   ctx.out.event(finishedEvent({
     status: end.status, crawlId: record.id, file: spec.file, durationMs: end.elapsedMs, summary: read.summary, exported: read.exported,
   }));
@@ -209,6 +235,8 @@ async function finish(ctx: Context, spec: RunSpec, end: SessionEnd, signalled: b
     if (read.exported) ctx.out.text(exportedLine(read.exported));
     if (!ctx.mode.quiet) ctx.out.text(ctx.out.ansi.dim(nextLine(record.id)));
   }
+  if (read.outputs) outputLines(ctx, read.outputs, spec.resultOnStderr === true);
+  if (read.outputsError) throw read.outputsError;
   if (read.exportError !== null) {
     if (abort.aborted) {
       // On stdout the reader may keep a half file: say so even with --quiet.
@@ -222,5 +250,6 @@ async function finish(ctx: Context, spec: RunSpec, end: SessionEnd, signalled: b
     ctx.out.info(`--fail-on ${spec.failOn}: the crawl found ${spec.failOn} issues or worse.`);
     return ERROR_CODES.FAIL_ON.exit;
   }
+  if (read.outputs?.pdfError) return ERROR_CODES.PDF_UNAVAILABLE.exit;
   return 0;
 }

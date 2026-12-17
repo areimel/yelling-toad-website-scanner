@@ -65,6 +65,15 @@ const FAIL_ON = { name: "fail-on", type: "string", choices: SEVERITY_IDS, descri
 /** "1..20 ms" from the app's own limits (the heal clamps to them), so help and `schema` never drift from the clamp. */
 const range = (key: keyof typeof CRAWL_LIMITS, unit = ""): string => `${CRAWL_LIMITS[key].min}..${CRAWL_LIMITS[key].max}${unit}`;
 
+/** The output choices as flags: `crawl` and `config` take them with the other settings, `outputs --make` takes them alone. */
+export const OUTPUT_FLAGS = [
+  { name: "report-md", type: "boolean", setting: "outputReportMd", settingValue: true, description: "When the crawl ends, write a Markdown report." },
+  { name: "report-pdf", type: "boolean", setting: "outputReportPdf", settingValue: true, description: "When the crawl ends, write a PDF report (needs Electron)." },
+  { name: "sitemap", type: "boolean", setting: "outputSitemap", settingValue: true, description: "When the crawl ends, write a sitemap." },
+  { name: "sitemap-formats", type: "string", valueName: "list", setting: "outputSitemapFormats", description: "Sitemap formats, comma separated: xml, md, csv, json (default xml, md)." },
+  { name: "sitemap-all", type: "boolean", setting: "outputSitemapAll", settingValue: true, description: "Also list non-indexable pages in the Markdown, CSV and JSON sitemaps." },
+] as const satisfies readonly FlagDef[];
+
 /** The crawl settings as flags. `crawl` and `config` take them; `resume` refuses them (the crawl file's config wins). */
 export const CONFIG_FLAGS = [
   { name: "concurrency", type: "number", valueName: "n", setting: "crawlConcurrency", description: `Requests in flight at once (${range("crawlConcurrency")}).` },
@@ -81,6 +90,7 @@ export const CONFIG_FLAGS = [
   { name: "videos", type: "boolean", setting: "crawlVideos", settingValue: true, description: "Also fetch video files." },
   { name: "fonts", type: "boolean", setting: "crawlFonts", settingValue: true, description: "Also fetch font files." },
   { name: "extensions", type: "string", valueName: "list", setting: "crawlExtensions", description: "Also fetch files with these extensions, comma separated (zip,docx)." },
+  ...OUTPUT_FLAGS,
   { name: "no-robots", type: "boolean", setting: "crawlRespectRobots", settingValue: false, description: "Ignore robots.txt." },
   { name: "no-external", type: "boolean", setting: "crawlCheckExternal", settingValue: false, description: "Do not check external links." },
   { name: "follow-nofollow", type: "boolean", setting: "crawlFollowNofollow", settingValue: true, description: "Follow links marked nofollow." },
@@ -125,6 +135,14 @@ export const COMMAND_TABLE = {
     positionals: [ID],
     flags: [],
     examples: [`${BIN} resume latest`, `${BIN} resume 3f9a`],
+    writes: true,
+  },
+  outputs: {
+    summary: "List a crawl's outputs (sitemaps and reports), or make them with --make.",
+    description: "Without --make, lists what the crawl's outputs folder holds. With --make, builds the outputs from the output flags, or from the app's settings when none is given (a crawl that has ended: done or stopped).",
+    positionals: [ID],
+    flags: [{ name: "make", type: "boolean", description: "Make the outputs now (refused while the app is open on this data folder)." }, ...OUTPUT_FLAGS],
+    examples: [`${BIN} outputs latest`, `${BIN} outputs latest --make --sitemap --report-md`, `${BIN} outputs 3f9a --make --report-pdf --json`],
     writes: true,
   },
   list: {

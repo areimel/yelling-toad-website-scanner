@@ -1,6 +1,6 @@
 // Declarative description of how a record maps to tables. The engine (tableEngine.ts) is generic; every entity
 // is a small TableDef (electron/store/mappers). Pure types, no imports.
-export type ColType = "text" | "int" | "bool";              // bool <-> 0/1; null passes through
+export type ColType = "text" | "int" | "bool" | "json";  // bool <-> 0/1; json <-> TEXT (JSON.stringify / parse); null passes through
 export interface Col { column: string; path: string; type: ColType }   // path: field in the record, dotted for nested ("site.client")
 export type Child =
   | { kind: "row"; table: string; path: string; cols: Col[] }                  // one row; cols' paths relative to `path`

@@ -36,9 +36,15 @@ function setPath(obj: Rec, path: string, value: unknown): void {
 const toDb = (type: ColType, v: unknown): Cell => {
   if (v === null || v === undefined) return null;
   if (type === "bool") return v ? 1 : 0;
+  if (type === "json") return JSON.stringify(v);
   return v as string | number;
 };
-const fromDb = (type: ColType, v: unknown): unknown => (v === null || v === undefined ? null : type === "bool" ? v === 1 || v === 1n : v);
+function parseJson(v: unknown): unknown {
+  if (typeof v !== "string") return null;
+  try { return JSON.parse(v); } catch { return null; }   // unreadable text reads as absent; the collection's heal() decides
+}
+const fromDb = (type: ColType, v: unknown): unknown =>
+  v === null || v === undefined ? null : type === "bool" ? v === 1 || v === 1n : type === "json" ? parseJson(v) : v;
 
 const marks = (n: number): string => Array.from({ length: n }, () => "?").join(", ");
 

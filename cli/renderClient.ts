@@ -67,6 +67,8 @@ export function sandboxArgs(env: Record<string, string | undefined>, platform: s
 
 export interface RenderHost {
   render(req: RenderRequest): Promise<RenderOutcome>;
+  /** Prints a report's HTML to a PDF. Rejects when the host is gone or the print fails. */
+  print(html: string): Promise<Buffer>;
   close(): Promise<void>;
   /** The host's process id (for diagnostics and tests). */
   readonly pid: number | undefined;
@@ -211,12 +213,14 @@ export async function startRenderHost(o: StartRenderHostOptions): Promise<Render
   let closed: Promise<void> | null = null;
   let nextId = 1;
   const pending = new Map<number, (r: RenderOutcome) => void>();
+  const printing = new Map<number, { ok: (b: Buffer) => void; fail: (e: Error) => void }>();
   let onReady: (() => void) | null = null;
   let onEarlyFail: ((why: string) => void) | null = null;
 
   const failAll = (): void => {
     dead = true;
     for (const [id, resolve] of [...pending]) { pending.delete(id); resolve(failure(UNAVAILABLE)); }
+    for (const [id, p] of [...printing]) { printing.delete(id); p.fail(new Error(UNAVAILABLE)); }
   };
   const lastResort = (): void => {
     if (!exited) { try { child.kill("SIGKILL"); } catch { /* already gone */ } }
@@ -240,6 +244,13 @@ export async function startRenderHost(o: StartRenderHostOptions): Promise<Render
     if (m === null) { onLog("render host: ignored an invalid message"); return; }
     if (m.t === "ready") { onReady?.(); return; }
     if (m.t === "error") { onLog(`render host: ${m.message}`); onEarlyFail?.(m.message); return; }
+    if (m.t === "printed") {
+      const p = printing.get(m.id);
+      if (p === undefined) return;
+      printing.delete(m.id);
+      if ("pdf" in m) p.ok(Buffer.from(m.pdf, "base64")); else p.fail(new Error(m.error));
+      return;
+    }
     const resolve = pending.get(m.id);
     if (resolve === undefined) return;
     pending.delete(m.id);
@@ -289,6 +300,14 @@ export async function startRenderHost(o: StartRenderHostOptions): Promise<Render
       return new Promise<RenderOutcome>((resolve) => {
         pending.set(id, resolve);
         if (!send({ t: "render", id, req })) { pending.delete(id); resolve(failure(UNAVAILABLE)); }
+      });
+    },
+    print(html) {
+      if (dead) return Promise.reject(new Error(UNAVAILABLE));
+      const id = nextId++;
+      return new Promise<Buffer>((ok, fail) => {
+        printing.set(id, { ok, fail });
+        if (!send({ t: "print", id, html })) { printing.delete(id); fail(new Error(UNAVAILABLE)); }
       });
     },
     close,

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { defaultCrawlSettings, toCrawlConfig } from "../../shared/crawl/crawlSettings";
 import { ALL_FETCH_TYPES } from "../../shared/crawl/fetchTypes";
+import { NO_OUTPUTS } from "../../shared/crawl/outputs";
 import { healSavedConfig, isCrawlConfig, isMainMessage, isWorkerMessage, type MainToWorker, type WorkerToMain } from "../../shared/crawl/protocol";
 
 const counters = { crawled: 1, queued: 2, discovered: 3, errors: 0, issues: 4 };
@@ -67,6 +68,15 @@ describe("saved configs", () => {
     expect(healed?.fetchTypes).not.toBe(ALL_FETCH_TYPES);
     expect(healed?.fetchTypes.extensions).not.toBe(ALL_FETCH_TYPES.extensions);
     expect(isCrawlConfig(healed)).toBe(true);
+  });
+
+  it("a config saved before outputs existed resumes making nothing; a bad outputs is refused by the guard", () => {
+    const full = toCrawlConfig(defaultCrawlSettings());
+    const { outputs: _o, ...old } = full;
+    expect(healSavedConfig(old)?.outputs).toEqual(NO_OUTPUTS);
+    expect(isCrawlConfig(old)).toBe(false);
+    expect(isCrawlConfig({ ...full, outputs: {} })).toBe(false);
+    expect(healSavedConfig({ ...full, outputs: "x" })?.outputs).toEqual(NO_OUTPUTS);
   });
 
   it("healSavedConfig keeps a valid fetchTypes and refuses garbage and an invalid fetchTypes", () => {

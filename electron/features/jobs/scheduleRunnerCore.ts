@@ -73,7 +73,7 @@ export function buildScheduleFields(input: ScheduleInput, now: number, existing:
   if (!parsed.ok) throw new Error(parsed.error);
   const name = (typeof input.name === "string" ? input.name.trim() : "") || hostName(parsed.url);
   const candidate = {
-    name, startUrl: parsed.url, mode: input.mode, enabled: input.enabled === true,
+    name, startUrl: parsed.url, mode: input.mode, enabled: input.enabled === true, outputs: input.outputs,
     date: input.date, time: input.time, repeat: input.repeat, every: input.every, weekdays: input.weekdays, endDate: input.endDate,
     nextRunAt: null, lastRunAt: existing?.lastRunAt ?? null, lastMissedAt: null,
   };

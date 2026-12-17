@@ -1,3 +1,4 @@
+import { NO_OUTPUTS } from "../../shared/crawl/outputs";
 import { describe, expect, it } from "vitest";
 import type { Schedule } from "../../shared/collections/schedules";
 import type { ScheduleInput, ScheduleRule } from "../../shared/jobs/types";
@@ -23,7 +24,7 @@ const fakeNext: NextFn = (rule: ScheduleRule, after) => {
 
 const make = (over: Partial<Schedule> = {}): Schedule => ({
   id: "s1", createdAt: 0, updatedAt: 0,
-  name: "Site", startUrl: "https://example.com/", mode: "raw", enabled: true,
+  name: "Site", startUrl: "https://example.com/", mode: "raw", enabled: true, outputs: { ...NO_OUTPUTS },
   date: "2026-12-10", time: "09:00", repeat: "daily", every: 24, weekdays: 0, endDate: null,
   nextRunAt: T0, lastRunAt: null, lastMissedAt: null, ...over,
 });
@@ -101,7 +102,7 @@ describe("reconcilePlan", () => {
 
 describe("buildScheduleFields", () => {
   const input = (over: Partial<ScheduleInput> = {}): ScheduleInput => ({
-    name: "  ", url: "example.com", mode: "raw", enabled: true,
+    name: "  ", url: "example.com", mode: "raw", enabled: true, outputs: { ...NO_OUTPUTS },
     date: "2026-12-10", time: "09:00", repeat: "daily", every: 1, weekdays: 0, endDate: null, ...over,
   });
   it("uses the host for an empty name and sets nextRunAt", () => {
@@ -109,6 +110,10 @@ describe("buildScheduleFields", () => {
     expect(f.name).toBe("example.com");
     expect(f.startUrl).toBe("https://example.com/");
     expect(f.nextRunAt).toBe(T0);
+  });
+  it("copies the outputs onto the record", () => {
+    const outputs = { reportMd: true, reportPdf: false, sitemap: { formats: ["xml" as const], all: false } };
+    expect(buildScheduleFields(input({ outputs }), T0 - H, null, fakeNext).outputs).toEqual(outputs);
   });
   it("refuses a bad address with the parser's words", () => {
     expect(() => buildScheduleFields(input({ url: "ftp://x.org" }), T0, null, fakeNext)).toThrow(/http/);

@@ -1,6 +1,7 @@
 // The crawl settings: scalar keys meant to sit beside the app settings (shared/settings.ts wires them in later).
 // A crawl snapshots them into its meta.config as a CrawlConfig when it starts.
 import { cleanExtensions, parseExtensions } from "./fetchTypes";
+import { cleanSitemapFormats, outputSpecOf } from "./outputs";
 import type { CrawlConfig } from "./types";
 
 export interface CrawlSettings {
@@ -22,12 +23,18 @@ export interface CrawlSettings {
   crawlVideos: boolean;
   crawlFonts: boolean;
   crawlExtensions: string;     // "zip, docx": other file types to fetch, canonical form
+  outputReportMd: boolean;     // outputs a crawl makes when it ends (shared/crawl/outputs.ts)
+  outputReportPdf: boolean;
+  outputSitemap: boolean;
+  outputSitemapAll: boolean;   // list every internal page, not only the indexable ones
+  outputSitemapFormats: string; // "xml, md": canonical form
 }
 
 export const CRAWL_SETTING_KEYS = [
   "crawlConcurrency", "crawlDelayMs", "crawlRespectRobots", "crawlUserAgent", "crawlMaxUrls", "crawlMaxDepth",
   "crawlCheckExternal", "crawlFollowNofollow", "crawlSubdomains", "crawlTimeoutMs", "crawlRenderWaitMs",
   "crawlPdfs", "crawlImages", "crawlCss", "crawlJs", "crawlVideos", "crawlFonts", "crawlExtensions",
+  "outputReportMd", "outputReportPdf", "outputSitemap", "outputSitemapAll", "outputSitemapFormats",
 ] as const satisfies readonly (keyof CrawlSettings)[];
 
 type NumericKey = { [K in keyof CrawlSettings]: CrawlSettings[K] extends number ? K : never }[keyof CrawlSettings];
@@ -51,6 +58,7 @@ const NUMERIC_KEYS = Object.keys(CRAWL_LIMITS) as NumericKey[];
 const BOOLEAN_KEYS: readonly BooleanKey[] = [
   "crawlRespectRobots", "crawlCheckExternal", "crawlFollowNofollow", "crawlSubdomains",
   "crawlPdfs", "crawlImages", "crawlCss", "crawlJs", "crawlVideos", "crawlFonts",
+  "outputReportMd", "outputReportPdf", "outputSitemap", "outputSitemapAll",
 ];
 
 export function defaultCrawlSettings(): CrawlSettings {
@@ -73,6 +81,11 @@ export function defaultCrawlSettings(): CrawlSettings {
     crawlVideos: false,
     crawlFonts: false,
     crawlExtensions: "",
+    outputReportMd: false,
+    outputReportPdf: false,
+    outputSitemap: false,
+    outputSitemapAll: false,
+    outputSitemapFormats: "xml, md",
   };
 }
 
@@ -104,6 +117,8 @@ export function healCrawlSettingsPatch(raw: Record<string, unknown>): Partial<Cr
   }
   const ext = raw.crawlExtensions;
   if (typeof ext === "string") out.crawlExtensions = cleanExtensions(ext);
+  const fm = raw.outputSitemapFormats;
+  if (typeof fm === "string") out.outputSitemapFormats = cleanSitemapFormats(fm);
   return out;
 }
 
@@ -124,5 +139,6 @@ export function toCrawlConfig(s: CrawlSettings): CrawlConfig {
       pdf: s.crawlPdfs, image: s.crawlImages, css: s.crawlCss, js: s.crawlJs, video: s.crawlVideos, font: s.crawlFonts,
       extensions: parseExtensions(s.crawlExtensions),
     },
+    outputs: outputSpecOf(s),
   };
 }

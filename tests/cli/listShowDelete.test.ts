@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { run } from "../../cli/run";
@@ -140,6 +140,14 @@ describe("show", () => {
 });
 
 describe("delete", () => {
+  it("--yes also removes the crawl's outputs folder and leaves the others", async () => {
+    const d = makeDataDir({ crawls: [{ name: "a" }, { name: "b" }] });
+    for (const id of d.ids) { mkdirSync(join(d.dataDir, "outputs", id), { recursive: true }); writeFileSync(join(d.dataDir, "outputs", id, "report.md"), "x"); }
+    expect((await cli(d.dataDir, ["delete", d.ids[0], "--yes"])).code).toBe(0);
+    expect(existsSync(join(d.dataDir, "outputs", d.ids[0]))).toBe(false);
+    expect(existsSync(join(d.dataDir, "outputs", d.ids[1]))).toBe(true);
+  });
+
   it("--yes removes the record and the files", async () => {
     const d = makeDataDir({ crawls: [{ name: "a" }, { name: "b" }] });
     const r = await cli(d.dataDir, ["delete", d.ids[0], "--yes"]);

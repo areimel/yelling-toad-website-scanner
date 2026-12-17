@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { CRAWL_LIMITS, defaultCrawlSettings, type CrawlSettings } from "../../shared/crawl/crawlSettings";
 import { Button } from "../components/common/Button";
 import { FetchTypes } from "../components/crawl/FetchTypes";
+import { OutputRow } from "../components/crawl/OutputRow";
 import { Field } from "../components/common/Field";
 import { Switch } from "../components/common/Switch";
 import { TextField } from "../components/common/TextField";
@@ -73,6 +74,9 @@ export function CrawlSection() {
       <SwitchSetting k="crawlCheckExternal" label="Check external links" hint="Request each link to another site once, to see whether it works." />
       <Field label="What to fetch" hint="Pages are always fetched. Everything else is found and listed, but only fetched when ticked.">
         <FetchTypes />
+      </Field>
+      <Field label="Output" hint="Made when a crawl finishes or is stopped. Scheduled crawls use their own choice.">
+        <OutputRow showLabel={false} />
       </Field>
       <SwitchSetting k="crawlFollowNofollow" label="Follow nofollow links" hint="Crawl links marked rel=nofollow as if they were normal links." />
       <SwitchSetting k="crawlSubdomains" label="Include subdomains" hint="Treat pages on subdomains of the start site as part of the crawl." />

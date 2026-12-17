@@ -9,6 +9,7 @@ import { exportCmd } from "./exportCmd";
 import { help } from "./help";
 import { issues } from "./issues";
 import { list } from "./list";
+import { outputsCmd } from "./outputs";
 import { resume } from "./resume";
 import { rows } from "./rows";
 import { schema } from "./schema";
@@ -23,7 +24,7 @@ import { url } from "./url";
 export type Command<N extends CommandName = CommandName> = (ctx: Context, args: ParsedCommand<N>) => Promise<number>;
 
 export const COMMANDS: { [N in CommandName]: Command<N> } = {
-  crawl, resume, list, show, delete: deleteCmd, issues, rows, export: exportCmd, url, config, schema, help,
+  crawl, resume, outputs: (ctx, args) => outputsCmd(ctx, args), list, show, delete: deleteCmd, issues, rows, export: exportCmd, url, config, schema, help,
 };
 
 /** Runs the command `args` names (TypeScript cannot correlate the union with the registry, hence the one cast). */

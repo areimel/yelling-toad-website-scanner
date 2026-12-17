@@ -12,6 +12,7 @@ files:
 # The crawl worker and the command line tool run as separate files, so they must sit outside the asar archive.
 asarUnpack:
   - dist-electron/crawlWorker.js*
+  - dist-electron/outputWorker.js*
   - dist-electron/cli.js*
 # Electron fuses, flipped into the binary at pack time (docs/guides/cli-packaging.md, "Electron fuses").
 # runAsNode stays ON: the installed CLI wrapper runs cli.js through this binary with ELECTRON_RUN_AS_NODE=1.

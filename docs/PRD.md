@@ -91,14 +91,14 @@ Phases P0 to P5 were built in the first session and make up the first demo (vers
 | Crawl configuration profiles | Include/exclude patterns, URL rewriting, cookies, authentication, custom headers, proxy; saved as profiles | Later |
 | Windows and macOS builds | Tested installers, code signing, auto-update | Later |
 | List mode | Crawl a pasted or uploaded list of URLs instead of following links | Later |
-| XML sitemaps | Audit existing sitemaps against the crawl; generate a sitemap from it | Later |
+| XML sitemaps | Generate: sitemaps (XML, Markdown tree, CSV, JSON) from a crawl. Audit: check existing sitemaps against the crawl | Built in part |
 | Custom search and extraction | Find pages containing text; extract values by CSS selector, XPath or regex into columns | Later |
 | Crawl comparison | Diff two crawls of the same site | Later |
 | Structured data | Extract JSON-LD and microdata; validate against schema.org types | Later |
 | Duplicate content | Exact and near-duplicate page detection | Later |
 | SERP checks | Pixel-width title and description checks and a search result preview | Later |
 | hreflang | Audit language and region alternates | Later |
-| Reports | PDF or HTML summary of a crawl | Later |
+| Reports | Markdown and PDF report of a crawl, read in a Reports sheet | Built |
 | Scheduling and CLI | Job queue and schedules built (in the app, while it runs); a headless CLI for scheduled runs still to come | Built in part |
 | Visualisations | Crawl tree, directory tree, force-directed link graph | Later |
 | Integrations | Search Console, PageSpeed Insights, analytics, with the user's own keys | Later |
@@ -252,7 +252,7 @@ Crawl a pasted or uploaded list of URLs, without following links, to check a mig
 
 ### XML sitemaps
 
-Two jobs. Audit: read `robots.txt` sitemap lines and `/sitemap.xml` (including sitemap indexes and gzip), and report URLs in the sitemap but not found by the crawl (orphans), URLs found but not in the sitemap, and sitemap URLs that are non-200, non-indexable or canonicalised. Generate: write a sitemap (split at 50,000 URLs) from the indexable 200 pages of a crawl.
+Built in part. Generate: built. A crawl writes a sitemap of its indexable 200 pages on the start URL's origin (XML, split at 50,000 URLs or 50 MB), a Markdown tree, and CSV and JSON lists; see `CLAUDE.md`, "Crawl outputs". Audit, still to come: read `robots.txt` sitemap lines and `/sitemap.xml` (including sitemap indexes and gzip), and report URLs in the sitemap but not found by the crawl (orphans), URLs found but not in the sitemap, and sitemap URLs that are non-200, non-indexable or canonicalised.
 
 ### Custom search and custom extraction
 
@@ -280,7 +280,7 @@ Read hreflang from HTML, headers and (later) sitemaps; check return links, self 
 
 ### Reports
 
-A one-file HTML (and PDF through Electron's print-to-PDF) summary of a crawl: totals, issues by severity with counts and examples, top problem pages. Templated, so an agency can add its own heading and notes. Generated locally.
+Built: a Markdown and a PDF (printed by Electron) summary of a crawl: totals, issues by severity with counts and examples, top problem pages. Read and saved from the Reports sheet. Generated locally. Not built yet: a one-file HTML report, and templates, so an agency can add its own heading and notes.
 
 ### Scheduling and a headless command line
 

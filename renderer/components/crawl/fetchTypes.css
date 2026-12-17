@@ -1,6 +1,6 @@
 /* What to fetch: a quiet line of options under the address. Tokens only. */
 .fetch-types { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-3); min-width: 0; }
-.fetch-types-label { color: var(--text-muted); font-size: var(--fs-sm); }
+.fetch-types-label { flex: none; min-width: calc(var(--output-label-w) - var(--sp-3)); color: var(--text-muted); font-size: var(--fs-sm); }
 .fetch-types .checkbox { flex: none; }
 .fetch-types-ext { flex: 0 1 180px; min-width: 120px; }
 .fetch-types-ext input { height: calc(var(--control-h) - var(--sp-2)); }

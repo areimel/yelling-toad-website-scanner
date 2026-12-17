@@ -1,4 +1,5 @@
 import { CRAWL_MODES, type CrawlMode } from "../crawl/status";
+import { healOutputSpec, type OutputSpec } from "../crawl/outputs";
 import { parseStartUrl } from "../crawl/startUrl";
 import { JOB_SOURCES, type JobSource } from "../jobs/types";
 import { isRecordId, type CollectionSpec, type RecordBase } from "./base";
@@ -10,6 +11,7 @@ export interface JobFields {
   source: JobSource;
   scheduleId: string | null;   // the schedule that queued it, when source is "schedule"
   lastError: string;           // <= 200; why it could not start ("" = it has not been tried, or it is waiting)
+  outputs: OutputSpec | null;  // a scheduled job's own outputs; null (manual) = read the settings when it starts
 }
 export type Job = RecordBase & JobFields;
 
@@ -32,6 +34,7 @@ export const jobs: CollectionSpec<JobFields> = {
       startUrl, mode, scheduleId,
       source: scheduleId === null ? "manual" : (oneOf(JOB_SOURCES, raw.source) ?? "schedule"),
       lastError: str(raw.lastError, 200),
+      outputs: isObject(raw.outputs) ? healOutputSpec(raw.outputs) : null,
     };
   },
 };

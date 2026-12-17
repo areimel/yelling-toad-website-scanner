@@ -42,7 +42,7 @@
   font-family: var(--font-display); font-size: var(--fs-2xl); font-weight: var(--fw-medium);
 }
 .home-form .start-form-main .segmented, .home-form .start-form-main .btn { height: 56px; }
-.home-form .fetch-types { padding-inline: var(--sp-3); }
+.home-form .fetch-types, .home-form .output-row { padding-inline: var(--sp-3); }
 .home-form .segmented > button { height: auto; align-self: stretch; padding: 0 var(--sp-3); }
 .home-form .start-form-main .btn { padding: 0 var(--sp-4); font-size: var(--fs-lg); }
 @media (max-width: 1099px) {

@@ -32,3 +32,11 @@ export async function confirmReplace(path: string): Promise<boolean> {
   const r = parent ? await dialog.showMessageBox(parent, opts) : await dialog.showMessageBox(opts);
   return r.response === 0;
 }
+
+/** A folder chosen by the person, in a dialog main owns; null when cancelled. The page never supplies the path. */
+export async function pickFolder(title: string): Promise<string | null> {
+  const parent = getWindow();
+  const opts = { title, defaultPath: app.getPath("documents"), properties: ["openDirectory" as const, "createDirectory" as const] };
+  const r = parent ? await dialog.showOpenDialog(parent, opts) : await dialog.showOpenDialog(opts);
+  return r.canceled ? null : (r.filePaths[0] ?? null);
+}

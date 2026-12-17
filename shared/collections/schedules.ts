@@ -1,3 +1,4 @@
+import { healOutputSpec, type OutputSpec } from "../crawl/outputs";
 import { CRAWL_MODES, type CrawlMode } from "../crawl/status";
 import { ALL_WEEKDAYS, REPEATS, SCHEDULE_LIMITS, type ScheduleRule } from "../jobs/types";
 import type { CollectionSpec, RecordBase } from "./base";
@@ -9,6 +10,7 @@ export interface ScheduleFields extends ScheduleRule {
   startUrl: string;              // <= 2048, passed parseStartUrl
   mode: CrawlMode;
   enabled: boolean;
+  outputs: OutputSpec;           // what each run makes when it ends; a record saved before outputs reads as none
   nextRunAt: number | null;      // ms since epoch; set by main only. null: off, or no run is left
   lastRunAt: number | null;      // when it last put a job in the queue
   lastMissedAt: number | null;   // the time of the last run that was skipped because the app was not running
@@ -32,7 +34,7 @@ export const schedules: CollectionSpec<ScheduleFields> = {
     if (name === "" || startUrl === null || mode === null || date === null || time === null || repeat === null) return null;
     const { min, max } = SCHEDULE_LIMITS.every;
     return {
-      name, startUrl, mode, enabled: bool(raw.enabled, true),
+      name, startUrl, mode, enabled: bool(raw.enabled, true), outputs: healOutputSpec(raw.outputs),
       date, time, repeat,
       every: Math.min(max, Math.max(min, count(raw.every, min))),
       weekdays: count(raw.weekdays) & ALL_WEEKDAYS,

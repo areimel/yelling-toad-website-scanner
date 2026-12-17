@@ -2,6 +2,7 @@
 // isWorkerMessage; the worker checks main's with isMainMessage. A worker that exits without a final status
 // (done, stopped, paused or failed) counts as failed.
 import { ALL_FETCH_TYPES, isFetchTypes } from "./fetchTypes";
+import { healOutputSpec, isOutputSpec, NO_OUTPUTS } from "./outputs";
 import { CRAWL_MODES } from "./status";
 import type { CrawlConfig, CrawlCounters, CrawlMode, CrawlStatus } from "./types";
 
@@ -72,16 +73,19 @@ export function isCrawlConfig(x: unknown): x is CrawlConfig {
   return isObj(x)
     && isCount(x.concurrency) && isCount(x.delayMs) && isBool(x.respectRobots) && isStr(x.userAgent)
     && isCount(x.maxUrls) && isCount(x.maxDepth) && isBool(x.checkExternal) && isBool(x.followNofollow)
-    && isBool(x.subdomains) && isCount(x.timeoutMs) && isCount(x.renderWaitMs) && isFetchTypes(x.fetchTypes);
+    && isBool(x.subdomains) && isCount(x.timeoutMs) && isCount(x.renderWaitMs) && isFetchTypes(x.fetchTypes)
+    && isOutputSpec(x.outputs);
 }
 
 /**
  * A config read from a crawl file. One saved before fetchTypes existed fetched everything, so it gets ALL_FETCH_TYPES
- * and resumes as it began; a present but invalid fetchTypes is not healed.
+ * and resumes as it began; a present but invalid fetchTypes is not healed. A missing `outputs` is NO_OUTPUTS.
  */
 export function healSavedConfig(raw: unknown): CrawlConfig | null {
   if (!isObj(raw)) return null;
-  const healed = "fetchTypes" in raw ? raw : { ...raw, fetchTypes: { ...ALL_FETCH_TYPES, extensions: [...ALL_FETCH_TYPES.extensions] } };
+  const withTypes = "fetchTypes" in raw ? raw : { ...raw, fetchTypes: { ...ALL_FETCH_TYPES, extensions: [...ALL_FETCH_TYPES.extensions] } };
+  // A file saved before outputs existed resumes making nothing; a present spec is healed.
+  const healed = { ...withTypes, outputs: "outputs" in withTypes ? healOutputSpec(withTypes.outputs) : { ...NO_OUTPUTS } };
   return isCrawlConfig(healed) ? healed : null;
 }
 

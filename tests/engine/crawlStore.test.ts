@@ -8,12 +8,13 @@ import { CRAWL_MIGRATIONS } from "../../electron/engine/schema";
 import { configure, migrate } from "../../electron/store/sql/dbCore";
 import { openDatabase } from "../../electron/store/sql/dbOpen";
 import { ALL_FETCH_TYPES } from "../../shared/crawl/fetchTypes";
+import { NO_OUTPUTS } from "../../shared/crawl/outputs";
 import type { CrawlConfig, UrlFacts } from "../../shared/crawl/types";
 import { LINK_TYPE } from "../../shared/crawl/types";
 
 const config: CrawlConfig = {
   concurrency: 5, delayMs: 0, respectRobots: true, userAgent: "ua", maxUrls: 0, maxDepth: 0, checkExternal: true,
-  followNofollow: false, subdomains: false, timeoutMs: 20000, renderWaitMs: 2000, fetchTypes: { ...ALL_FETCH_TYPES },
+  followNofollow: false, subdomains: false, timeoutMs: 20000, renderWaitMs: 2000, fetchTypes: { ...ALL_FETCH_TYPES }, outputs: NO_OUTPUTS,
 };
 const mem = (): DatabaseSync => {
   const db = new DatabaseSync(":memory:");

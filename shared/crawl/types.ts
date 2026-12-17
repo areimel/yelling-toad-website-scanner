@@ -3,6 +3,7 @@ import type { ColumnId } from "./columns";
 import type { FetchTypes } from "./fetchTypes";
 import type { FetchErrorKind, IndexReason, LinkTypeName, ResourceKind, UrlStateValue } from "./facts";
 import type { IssueId } from "./issues";
+import type { OutputSpec } from "./outputs";
 import type { CrawlMode, CrawlStatus } from "./status";
 import type { FilterId, ViewId } from "./views";
 
@@ -33,6 +34,7 @@ export interface CrawlConfig {
   timeoutMs: number;        // per request
   renderWaitMs: number;     // rendered mode: settle time after load
   fetchTypes: FetchTypes;   // which non-page files are fetched (shared/crawl/fetchTypes.ts)
+  outputs: OutputSpec;      // what the crawl makes when it ends (shared/crawl/outputs.ts)
 }
 
 /** Counts the worker reports. `errors`: URLs that got no response or a 4xx/5xx. `issues`: issue rows. */

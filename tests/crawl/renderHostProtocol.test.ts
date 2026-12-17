@@ -56,3 +56,18 @@ describe("parseHostMessage", () => {
     expect(m?.t === "error" && m.message.length).toBe(2000);
   });
 });
+
+describe("print messages", () => {
+  it("parses a print within the cap and rejects the rest", () => {
+    expect(parseParentMessage({ t: "print", id: 1, html: "x" })).toEqual({ t: "print", id: 1, html: "x" });
+    expect(parseParentMessage({ t: "print", id: 1, html: "x".repeat(2_000_001) })).toBeNull();
+    expect(parseParentMessage({ t: "print", id: -1, html: "x" })).toBeNull();
+    expect(parseParentMessage({ t: "print", id: 1, html: 5 })).toBeNull();
+  });
+  it("parses printed with a pdf or an error", () => {
+    expect(parseHostMessage({ t: "printed", id: 2, pdf: "JVBERg==" })).toEqual({ t: "printed", id: 2, pdf: "JVBERg==" });
+    expect(parseHostMessage({ t: "printed", id: 2, error: "no" })).toEqual({ t: "printed", id: 2, error: "no" });
+    expect(parseHostMessage({ t: "printed", id: 2, pdf: "x".repeat(70_000_001) })).toBeNull();
+    expect(parseHostMessage({ t: "printed", id: 2 })).toBeNull();
+  });
+});

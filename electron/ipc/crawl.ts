@@ -7,6 +7,7 @@ import { readerFor } from "../features/crawl/crawlReader";
 import { createOverviewCache, type OverviewStamp } from "../features/crawl/overviewCacheCore";
 import { exportCsv } from "../features/crawl/csvExport";
 import { setQueueHold } from "../features/jobs/jobQueue";
+import { cancelOutputsOf } from "../features/outputs/outputJobs";
 import type { Overview } from "../../shared/crawl/types";
 import { META_KEYS } from "../engine/schema";
 import { handle } from "./handle";
@@ -41,7 +42,8 @@ export function register(): void {
   handle("crawl:pause", a.id, (id) => pauseCrawl(id));
   handle("crawl:resume", a.id, async (id) => { await resumeCrawl(id); setQueueHold(false); });
   handle("crawl:stop", a.id, (id) => stopCrawl(id));
-  handle("crawl:delete", a.id, (id) => deleteCrawl(id));
+  // A build of this crawl's outputs stops first, so it cannot write into a folder that is about to go.
+  handle("crawl:delete", a.id, async (id) => { await cancelOutputsOf(id); deleteCrawl(id); });
   handle("crawl:active", a.none, () => activeProgress());
   handle("crawl:rows", a.rows, (q) => queryRows(reader(q.crawlId), q, epochOf(q.crawlId)));
   handle("crawl:overview", a.id, (id) => overview(id));
