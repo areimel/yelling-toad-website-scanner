@@ -10,10 +10,16 @@ export const ALREADY_RUNNING = "A crawl is already running. Stop it before start
 /** Shown when the command line tool holds the crawl lock and the app is asked to start, resume, delete or rename. */
 export const CLI_CRAWL_RUNNING = "A crawl is running in the command line tool. Wait for it to finish, or stop it there.";
 export const WORKER_FILE = "crawlWorker.js";
+export const OUTPUT_WORKER_FILE = "outputWorker.js";
 
 /** Where the worker bundle is: next to main.js, and outside the asar archive when packaged (a worker cannot load from inside it). */
 export function workerBundlePath(dir: string): string {
   return join(dir.replace(/app\.asar(?=[\\/]|$)/, "app.asar.unpacked"), WORKER_FILE);
+}
+
+/** The output worker bundle, next to main.js and outside the asar archive when packaged, as the crawl worker is. */
+export function outputWorkerBundlePath(dir: string): string {
+  return join(dir.replace(/app\.asar(?=[\\/]|$)/, "app.asar.unpacked"), OUTPUT_WORKER_FILE);
 }
 
 /** Statuses after which the worker has nothing more to say (it exits). */

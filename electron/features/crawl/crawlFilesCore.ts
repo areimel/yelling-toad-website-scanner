@@ -16,6 +16,15 @@ export function crawlFileSet(dir: string, crawlId: string): string[] {
   return [name, `${name}-wal`, `${name}-shm`].map((n) => join(dir, n));
 }
 
+/** `<dataDir>/outputs`: one folder per crawl inside it. */
+export const outputsFolder = (dataDir: string): string => join(dataDir, "outputs");
+
+/** `<dataDir>/outputs/<crawlId>`; throws "Invalid crawl id" unless the id is 16 lowercase hex characters. */
+export function outputsDirFor(dataDir: string, crawlId: string): string {
+  crawlFileName(crawlId);
+  return join(outputsFolder(dataDir), crawlId);
+}
+
 /** The crawl id a file name belongs to (.db, -wal or -shm), or null for any other name. */
 export function crawlIdOfFile(name: string): string | null {
   const m = FILE.exec(name);

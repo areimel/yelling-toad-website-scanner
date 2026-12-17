@@ -16,7 +16,7 @@ import { notify } from "../notifications";
 import { setPreventSleep } from "../powerSave";
 import { setTrayStatus } from "../tray";
 import { crawlIdOfFile } from "./crawlFilesCore";
-import { crawlFileExists, crawlPath, deleteCrawlFiles, listCrawlFiles } from "./crawlFiles";
+import { crawlFileExists, crawlPath, deleteCrawlFiles, listCrawlFiles, removeAllOutputs } from "./crawlFiles";
 import { ALREADY_RUNNING, cliLockRefusal, finishedNotice, hostName, recordPatch, resumeError, trayMenuText, trayText, workerBundlePath } from "./crawlManagerCore";
 import { closeAllReaders, closeReader } from "./crawlReader";
 import { renderPage } from "./crawlRender";
@@ -197,4 +197,5 @@ export async function resetCrawls(): Promise<void> {
     const id = crawlIdOfFile(name);
     if (id !== null) deleteCrawlFiles(id);
   }
+  removeAllOutputs();   // folders of crawls whose file is already gone too
 }

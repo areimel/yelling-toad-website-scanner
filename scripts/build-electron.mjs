@@ -4,10 +4,10 @@ import { build, context } from "esbuild";
 // Two builds sharing one set of options: the app (main, preload, crawlWorker) and the CLI (cli.js, which needs a
 // shebang banner, and esbuild's banner applies to every output of a build).
 //
-// crawlWorker runs in a worker thread and cli runs under plain Node: neither may ever import electron (it would load
+// crawlWorker and outputWorker run in worker threads and cli runs under plain Node: neither may ever import electron (it would load
 // nothing useful there and break the guarantee that the engine and the CLI run without it). htmlparser2 is bundled
 // like any dependency; only electron and node:sqlite stay external.
-const GUARDED = ["dist-electron/crawlWorker.js", "dist-electron/cli.js"];
+const GUARDED = ["dist-electron/crawlWorker.js", "dist-electron/outputWorker.js", "dist-electron/cli.js"];
 
 const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 
@@ -57,8 +57,8 @@ const shared = {
 
 const appOptions = {
   ...shared,
-  entryPoints: { main: "electron/main.ts", preload: "electron/preload.ts", crawlWorker: "electron/engine/worker.ts" },
-  plugins: [electronGuard(["dist-electron/crawlWorker.js"])],
+  entryPoints: { main: "electron/main.ts", preload: "electron/preload.ts", crawlWorker: "electron/engine/worker.ts", outputWorker: "electron/features/outputs/outputWorker.ts" },
+  plugins: [electronGuard(["dist-electron/crawlWorker.js", "dist-electron/outputWorker.js"])],
 };
 
 const cliOptions = {

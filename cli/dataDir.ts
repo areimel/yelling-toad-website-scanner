@@ -2,7 +2,7 @@
 import { mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { brand } from "../shared/brand";
-import { crawlFileName } from "../electron/features/crawl/crawlFilesCore";
+import { crawlFileName, outputsDirFor } from "../electron/features/crawl/crawlFilesCore";
 
 export const DATA_DIR_ENV = "YELLING_TOAD_DATA_DIR";
 
@@ -48,3 +48,6 @@ export function crawlsDirOf(dataDir: string): string {
 export function crawlPathOf(dataDir: string, id: string): string {
   return join(dataDir, "crawls", crawlFileName(id));
 }
+
+/** `<dataDir>/outputs/<id>`: where the crawl's sitemaps and report live. Creates nothing; throws on an invalid id. */
+export const outputsDirOf = (dataDir: string, id: string): string => outputsDirFor(dataDir, id);
