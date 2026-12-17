@@ -65,6 +65,8 @@ Style: two spaces, double quotes and semicolons. Follow the surrounding code. Th
 
 Use small commits, one workstream per commit. Each commit should pass `pnpm typecheck && pnpm test` on its own. The subject line is imperative and may start with an area, such as `Engine:`, `Crawler:`, `Jobs:`, `Settings:`, `Tests:` or `Docs:`. The body says what changed and why.
 
+Open pull requests against the `staging` branch, not `main`. `main` takes changes only from `staging`, when a release is ready; a pull request from any other branch into `main` fails the `source-is-staging` check and cannot be merged.
+
 Before you open a pull request, read [.github/PULL_REQUEST_TEMPLATE.md](.github/PULL_REQUEST_TEMPLATE.md). If a change alters behaviour, update the docs that describe it.
 
 ## Reporting a bug
