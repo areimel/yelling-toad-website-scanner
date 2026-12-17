@@ -10,7 +10,7 @@ describe("command table", () => {
   });
 
   it("has exactly the design's commands", () => {
-    expect(COMMAND_NAMES).toEqual(["crawl", "resume", "list", "show", "delete", "issues", "rows", "export", "url", "config", "schema", "help"]);
+    expect(COMMAND_NAMES).toEqual(["crawl", "resume", "outputs", "list", "show", "delete", "issues", "rows", "export", "url", "config", "schema", "help"]);
   });
 
   it("flag names and short names are unique per command, global flags included", () => {
@@ -53,8 +53,8 @@ describe("command table", () => {
     }
   });
 
-  it("only crawl, resume and delete write", () => {
-    expect(COMMAND_NAMES.filter((n) => commandDef(n).writes)).toEqual(["crawl", "resume", "delete"]);
+  it("only crawl, resume, outputs and delete write", () => {
+    expect(COMMAND_NAMES.filter((n) => commandDef(n).writes)).toEqual(["crawl", "resume", "outputs", "delete"]);
   });
 
   it("resume takes no config flags", () => {

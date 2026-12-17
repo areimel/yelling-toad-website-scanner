@@ -263,4 +263,58 @@ describe("runCrawl", () => {
     expect(s.t.stdout.text).toBe("");
     expect(s.signals.listenerCount("SIGINT")).toBe(0);
   });
+
+  describe("outputs step", () => {
+    const WITH = { ...TEST_CONFIG, outputs: { reportMd: true, reportPdf: false, sitemap: null } };
+    const OUTCOME = { dir: "/d/outputs/x", entries: [{ id: "report", kind: "report", formats: ["md"], files: ["report.md"], options: { all: false }, state: "ready", errors: [], createdAt: 1, crawlStatus: "done", urlCount: 3 }], pdfError: null };
+    const finishWith = (s: ReturnType<typeof setup>) => { s.worker.send({ t: "ready" }); s.worker.send(statusMsg("done")); s.worker.emit("exit", 0); };
+
+    it("hands readSummary a step only when the crawl's config asks for outputs, and emits `outputs` before `finished`", async () => {
+      const s = setup();
+      s.spec.config = WITH;
+      let step: unknown;
+      s.deps.readSummary = async (_c, _s, _a, st) => { step = st; return { ...SUMMARY, outputs: OUTCOME as never }; };
+      const p = runCrawl(s.ctx, s.spec, s.deps);
+      finishWith(s);
+      expect(await p).toBe(0);
+      expect(typeof step).toBe("function");
+      const names = s.events().map((e) => e.event);
+      expect(names.slice(-2)).toEqual(["outputs", "finished"]);
+      expect(s.events().find((e) => e.event === "outputs")).toMatchObject({ crawlId: s.record.id, dir: OUTCOME.dir });
+      const none = setup();
+      let noStep: unknown = "unset";
+      none.deps.readSummary = async (_c, _s, _a, st) => { noStep = st; return SUMMARY; };
+      const q = runCrawl(none.ctx, none.spec, none.deps);
+      finishWith(none);
+      await q;
+      expect(noStep).toBeUndefined();
+    });
+
+    it("a PDF that failed exits 1 after the result; an outputs error is thrown after the result line", async () => {
+      const s = setup();
+      s.spec.config = WITH;
+      s.deps.readSummary = async () => ({ ...SUMMARY, outputs: { ...OUTCOME, pdfError: "no electron" } as never });
+      const p = runCrawl(s.ctx, s.spec, s.deps);
+      finishWith(s);
+      expect(await p).toBe(1);
+      const e = setup();
+      e.spec.config = WITH;
+      e.deps.readSummary = async () => ({ ...SUMMARY, outputsError: new CliError("OUTPUTS_FAILED", "boom") });
+      const q = runCrawl(e.ctx, e.spec, e.deps);
+      finishWith(e);
+      await expect(q).rejects.toMatchObject({ code: "OUTPUTS_FAILED" });
+      expect(e.events().at(-1)?.event).toBe("finished");
+    });
+
+    it("a paused crawl makes no outputs", async () => {
+      const s = setup();
+      s.spec.config = WITH;
+      let step: unknown = "unset";
+      s.deps.readSummary = async (_c, _s, _a, st) => { step = st; return SUMMARY; };
+      const p = runCrawl(s.ctx, s.spec, s.deps);
+      s.worker.send({ t: "ready" }); s.worker.send(statusMsg("paused")); s.worker.emit("exit", 0);
+      await p;
+      expect(step).toBeUndefined();
+    });
+  });
 });

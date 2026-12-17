@@ -26,6 +26,9 @@ export const ERROR_CODES = {
   CRAWL_FAILED: { exit: 1, hint: "Run it again with --verbose to see the crawl's log." },
   FAIL_ON: { exit: 6, hint: `The crawl finished; run \`${BIN} issues <id>\` to see what was found.` },
   WRITE_FAILED: { exit: 1, hint: "Check that the folder exists and is writable." },
+  OUTPUTS_FAILED: { exit: 1, hint: "Check that the data folder is writable, then run `outputs <id> --make` again." },
+  PDF_UNAVAILABLE: { exit: 1, hint: "Install Electron or set YELLING_TOAD_ELECTRON; the other outputs were made." },
+  NOT_FINISHED: { exit: 2, hint: "Wait for the crawl to end, or resume it, then make the outputs." },
   RENDER_UNAVAILABLE: { exit: 1, hint: "Rendered mode needs the Electron binary: set YELLING_TOAD_ELECTRON, or use --mode raw." },
   INTERNAL: { exit: 1, hint: `This is a bug; please report it at ${brand.links.issues}.` },
 } as const satisfies Record<string, { exit: number; hint: string }>;
@@ -38,8 +41,8 @@ export const ERROR_CODE_IDS = Object.keys(ERROR_CODES) as ErrorCode[];
 /** Every exit code the CLI uses and what it means. Every `exit` in ERROR_CODES appears here (tests/cli/errors.test.ts). */
 export const EXIT_CODES = [
   { exit: 0, meaning: "Success." },
-  { exit: 1, meaning: "The crawl failed, rendered mode could not start, a file could not be written, or an unexpected error." },
-  { exit: 2, meaning: "Usage: an unknown command or flag, a bad value, or a crawl that cannot be resumed." },
+  { exit: 1, meaning: "The crawl failed, rendered mode could not start, a file could not be written, an output (a sitemap or report) could not be made, or an unexpected error." },
+  { exit: 2, meaning: "Usage: an unknown command or flag, a bad value, a crawl that cannot be resumed, or outputs asked of a crawl that has not ended." },
   { exit: 3, meaning: "No crawl matches the id, or a prefix matches more than one." },
   { exit: 4, meaning: "Busy: a crawl is already running, or the app is open on the same data folder." },
   { exit: 5, meaning: "Data problem: the crawl file is damaged, missing, or from a newer version." },

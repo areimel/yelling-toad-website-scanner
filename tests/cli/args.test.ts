@@ -142,3 +142,16 @@ describe("resolveCrawlId", () => {
     }
   });
 });
+
+describe("output flags", () => {
+  it("crawl and outputs map them; resume refuses them", () => {
+    const c = parseCli(["crawl", "example.com", "--sitemap", "--sitemap-formats", "xml,json", "--sitemap-all", "--report-md", "--report-pdf"]);
+    expect(c.command.name).toBe("crawl");
+    if (c.command.name === "crawl") expect(c.command.flags).toMatchObject({ sitemap: true, "sitemap-formats": "xml,json", "sitemap-all": true, "report-md": true, "report-pdf": true });
+    const o = parseCli(["outputs", "latest", "--make", "--sitemap"]);
+    expect(o.command.name).toBe("outputs");
+    if (o.command.name === "outputs") expect(o.command.flags).toMatchObject({ make: true, sitemap: true, "report-md": false });
+    expect(usageError(["resume", "latest", "--sitemap"]).message).toContain("resume does not take --sitemap");
+    expect(usageError(["outputs", "latest", "--max-urls", "5"]).code).toBe("USAGE");
+  });
+});

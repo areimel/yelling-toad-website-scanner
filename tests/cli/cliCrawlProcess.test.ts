@@ -19,7 +19,7 @@ beforeAll(async () => {
   site = await startFixtureSite({ slowMs: 50, bigBytes: 60_000 });
   slow = await startFixtureSite({ slowMs: 3000 });
   outdir = mkdtempSync(join(tmpdir(), "yt-cli-"));
-  const shared = { outdir, bundle: true, platform: "node" as const, format: "cjs" as const, target: "node22", external: ["electron", "node:sqlite"], logLevel: "silent" as const };
+  const shared = { outdir, bundle: true, platform: "node" as const, format: "cjs" as const, target: "node22", external: ["electron", "node:sqlite"], logLevel: "silent" as const, loader: { ".woff2": "base64" as const } };
   const version = (JSON.parse(readFileSync("package.json", "utf8")) as { version: string }).version;
   await Promise.all([
     build({ ...shared, entryPoints: { cli: "cli/main.ts" }, define: { __APP_VERSION__: JSON.stringify(version) } }),
@@ -64,6 +64,24 @@ describe("crawl process", () => {
     expect(recs[0].status).toBe("done");
     expect(existsSync(join(dir, "crawl.lock"))).toBe(false);
   }, 30_000);
+
+  it("--sitemap and --report-md write outputs when the crawl ends: files, manifest, and an outputs event before finished", async () => {
+    const dir = profile();
+    const r = await cli(["crawl", `${site.url}/`, "--data-dir", dir, "--sitemap", "--sitemap-formats", "xml,json", "--report-md"]);
+    expect(r.code).toBe(0);
+    const ev = events(r);
+    const names = ev.map((e) => e.event);
+    expect(names.indexOf("outputs")).toBeGreaterThan(-1);
+    expect(names.indexOf("outputs")).toBeLessThan(names.indexOf("finished"));
+    const id = records(dir)[0]!.id;
+    const out = join(dir, "outputs", id);
+    expect(readdirSync(out).sort()).toEqual(["manifest.json", "report.md", "sitemap.json", "sitemap.xml"]);
+    expect(readFileSync(join(out, "sitemap.xml"), "utf8")).toContain("<loc>");
+    const outputs = ev.find((e) => e.event === "outputs")!;
+    expect(outputs.entries.map((e: { id: string; state: string }) => [e.id, e.state])).toEqual([["report", "ready"], ["sitemap", "ready"]]);
+    const listed = await cli(["outputs", id, "--data-dir", dir]);
+    expect(JSON.parse(listed.stdout).entries).toHaveLength(2);
+  });
 
   it("--max-urls 5 ends with fewer URLs", async () => {
     const r = await cli(["crawl", `${site.url}/`, "--max-urls", "5", "--data-dir", profile()]);
