@@ -145,7 +145,10 @@ scripts/                  dev.mjs, build-electron.mjs (four bundles: main, prelo
                           fixtureSite.mjs + fixturePages.mjs (the local test site), themeCheckEntry.ts
 build/                    app and tray icons generated from shared/brand-assets/; linux/ and yelling-toad-cli.sh (the installed CLI wrapper, see cli-packaging.md).
                           electron-builder.yml (root) lists asarUnpack: dist-electron/crawlWorker.js*
-docs/                     PRD.md, superpowers/ (specs, plan), guides/ (cli.md is the command line tool's guide), reviews/ (dated reviews)
+docs/                     PRD.md, superpowers/ (specs, plan), guides/ (cli.md is the command line tool's guide), reviews/ (dated reviews),
+                          screenshots/ (the README's pictures, made with scripts/capture.mjs)
+README.md README-DEV.md   README.md is for people who install and use the app (no build or internals); README-DEV.md is the short
+                          technical introduction (build, how a crawl works, data, CLI, limits, releasing). Keep both in step with a change.
 ```
 
 ## How a crawl works
