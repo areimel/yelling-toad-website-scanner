@@ -103,7 +103,7 @@ One crawl runs at a time. The Jobs screen (`Ctrl+3`) holds the rest.
 
 ## For developers
 
-Yelling Toad also installs a command line tool, `yelling-toad-cli`, that runs the same crawler from a terminal or a script; its guide is [docs/guides/cli.md](docs/guides/cli.md). Building from source, how the crawler works, the technical limits and how releases are made are in [README-DEV.md](README-DEV.md). To contribute, see [CONTRIBUTING.md](CONTRIBUTING.md).
+Yelling Toad also installs a command line tool, `yelling-toad-cli`, that runs the same crawler from a terminal or a script; its guide is [docs/guides/cli.md](docs/guides/cli.md). Building from source, how the crawler works, the technical limits and how releases are made are in [README-DEV.md](README-DEV.md). To contribute, see [CONTRIBUTING.md](CONTRIBUTING.md); pull requests go to the `staging` branch, not `main`.
 
 ## Licence
 
