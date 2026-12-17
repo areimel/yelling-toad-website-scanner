@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+Sitemaps and reports for each crawl, with a Reports sheet to read them.
+
+- Output row under the address field, on Home and in the crawler, and in Settings > Crawling: tick Markdown report, PDF report or Sitemap; the outputs are made when the crawl finishes, including queued and scheduled crawls
+- Sitemap in XML for search engines: the indexable pages on the start address's site, split into several files above 50,000 pages; also a Markdown tree of the site, and CSV or JSON with one row for each page (non-indexable pages can be included)
+- Report in Markdown or PDF: a crawl's totals, its problems with example addresses, and the pages with the most problems
+- Reports sheet (`Ctrl+4`): lists each crawl's sitemaps and reports; read one in the app, save a copy to a folder, show it on disk or delete it; Make outputs… builds them for any finished crawl
+- Schedules and queued crawls keep their own output choices
+- Command line tool: `crawl` takes `--report-md`, `--report-pdf`, `--sitemap`, `--sitemap-formats` and `--sitemap-all`; `outputs <crawl>` lists a crawl's outputs and `--make` makes them
+
 ## 0.1.1 - 2026-12-16
 
 **Public beta**

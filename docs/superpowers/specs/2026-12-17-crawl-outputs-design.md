@@ -197,3 +197,17 @@ Subagent teams (per /core:subagent-teams) may run steps 3–5 and 7–9 in paral
 - `pnpm build:electron && node dist-electron/cli.js crawl <fixture> --data-dir <tmp> --sitemap --sitemap-formats xml,md,csv,json --report-md --report-pdf`; check files.
 - `node scripts/capture.mjs --empty --fixture-site --crawl '{{SITE}}/'` with outputs ticked, then `--link yelling-toad://open/reports` screenshot.
 - `pnpm test:e2e` including the new outputs spec; `pnpm --dir website check` (shared/crawl changed).
+
+## As built
+
+Where the build departs from this spec, the code wins. These are the departures:
+
+- **Model types.** The types the page reads (`ReportModel`, `SitemapModel`, `SitemapPage`, tree rows, `SitemapOrigin`) live in `shared/crawl/outputModel.ts`, so the renderer imports them without electron. The code that reads a crawl file into them is `electron/features/outputs/outputModel.ts`. The manifest types are in `shared/crawl/outputManifest.ts`.
+- **Extra channel.** `outputs:sitemap-origins` returns the tree's roots, one per origin, so the tree can start from them. The spec listed only `outputs:sitemap-tree` and `outputs:sitemap-rows`.
+- **Pending entries.** Entries are written `pending` when a build is requested (when the crawl ends, on `outputs:make`, or at a rebuild at startup), not when the worker starts. A queued build therefore shows as pending while it waits.
+- **Build file names.** The builder is `buildOutputs.ts` (the spec's `outputRunner.ts` is not a file). The XML index is `sitemap.xml`; the other sitemap files are `sitemap.md`, `sitemap.csv` and `sitemap.json`.
+- **CLI event.** `outputs --make` prints one JSON line `{ "event": "outputs", crawlId, dir, entries }`. A list prints `{ crawlId, dir, entries }`.
+- **Notification.** The second notification's title is "Outputs ready", with the body "<crawl name>: <kinds>" (for example "Report and sitemap"), not "Report and sitemap ready".
+- **Save as.** `outputs:save-as` asks for a folder (main's folder dialog) and copies the output's files into it, asking before it replaces a file. It does not write one file to a path the user picks.
+- **Schedule outputs.** A schedule's `outputs` is stored as a JSON text column. The `TableDef` types gained a `"json"` column type (`electron/store/sql/tableDef.ts`), and migration 004 adds `outputs` to `jobs` (null for a manual job) and to `schedules` (never null; existing rows get "make nothing").
+- **Output flags are config flags.** The output flags (`--report-md`, `--report-pdf`, `--sitemap`, `--sitemap-formats`, `--sitemap-all`) each name a settings key, so `config` and `crawl` take them with the other settings, and `outputs --make` takes them alone.

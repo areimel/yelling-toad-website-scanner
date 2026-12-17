@@ -44,6 +44,7 @@ Then open Yelling Toad from your app launcher.
 - **Saves every crawl.** Reopen one days later without an internet connection. Pause a crawl and carry on later, even after closing the app.
 - **Exports to CSV**, for a spreadsheet: the view you are looking at, with its filter, search and sort.
 - **Queues and schedules crawls**, so several sites can run one after another, or on a timetable.
+- **Makes sitemaps and reports.** A finished crawl can produce a sitemap for search engines (XML), a tree of the site (Markdown), or a CSV or JSON list of its pages, and a report of the crawl in Markdown or PDF.
 - **Six colour themes**, each in light and dark.
 
 ![The crawler workspace after a finished crawl: a grid of URLs, the Issues panel grouped by errors and warnings, and the details of the selected address](docs/screenshots/crawler.png)
@@ -78,11 +79,23 @@ One crawl runs at a time. The Jobs screen (`Ctrl+3`) holds the rest.
 
 ![The Jobs sheet, Schedules tab, listing nightly, weekly and monthly scheduled crawls with their next run times](docs/screenshots/jobs.png)
 
+## Sitemaps and reports
+
+The **Output** row under the address field (on Home, and in the crawl's top bar) chooses what a crawl makes when it ends. Tick **Markdown report** or **PDF report** for a summary of the crawl: its totals, its problems with example addresses, and the pages with the most problems. Tick **Sitemap** and choose its formats:
+
+- **XML** is for search engines. It lists the pages that can be indexed, on the site's main address. A site over 50,000 pages is split into several files, with an index file that points to them.
+- **Markdown** is a tree of the site by its addresses, with each page's title.
+- **CSV** and **JSON** list one row for each page, for a spreadsheet or another tool.
+
+Outputs are made when a crawl finishes, including queued and scheduled crawls. A crawl that was paused or failed makes none. You can also make them later for any finished crawl with **Make outputs…**, in the crawler, on the Crawls screen or in the Reports sheet.
+
+The **Reports** sheet (`Ctrl+4`) lists every crawl's sitemaps and reports, newest first. Pick one to read it in the app, or use **Save as** to copy its files to a folder you choose, or **Show** to open where they are kept. Deleting a crawl also deletes its outputs.
+
 ## Your data and privacy
 
 - **Everything stays on your computer**, in the app's data folder. Settings > Data > Show data folder opens it.
-- **Back up or move your setup** with Settings > Data: export and import cover your settings and schedules. Saved crawls are not part of that export.
-- **Reset** (also in Settings > Data) deletes everything, saved crawls included.
+- **Back up or move your setup** with Settings > Data: export and import cover your settings and schedules. Saved crawls, and their sitemaps and reports, are not part of that export.
+- **Reset** (also in Settings > Data) deletes everything, saved crawls, sitemaps and reports included.
 - **No tracking, no account.** Apart from the sites you crawl, the app contacts the internet once when it starts: it asks GitHub whether a newer version exists. Switch that off in Settings > Behaviour ("Check for new versions").
 
 ## Known limits
@@ -93,7 +106,7 @@ One crawl runs at a time. The Jobs screen (`Ctrl+3`) holds the rest.
 - Rendered mode is slow and does not scroll or click.
 - One crawl at a time, and schedules only run while the app is open.
 - On very large crawls (hundreds of thousands of pages), sorting and searching the table get slow.
-- Sitemaps are not read. When a file type is switched off, links to files of that type are not checked.
+- A site's own sitemap file is not read, so the app cannot yet compare it with the crawl. The sitemaps it makes are new and have only been tried on a small test site. When a file type is switched off, links to files of that type are not checked.
 - Linux only for now, and the installer is not signed.
 
 ## Getting help

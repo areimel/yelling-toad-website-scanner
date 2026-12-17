@@ -55,6 +55,18 @@ pnpm theme:check                # contrast of every theme variant
 
 The 40 checks, ten views and their columns are declared once in `shared/crawl/` (`issues.ts`, `views.ts`, `columns.ts`); the SQL for each lives in tables keyed by those ids, so a missing entry fails the typecheck. Adding a check, column or view is described in `CLAUDE.md`.
 
+## Outputs
+
+Sitemaps and reports are made from a finished crawl (`done` or `stopped`), by a build that runs in its own worker, so a large crawl does not block the window.
+
+1. **Trigger.** The crawl manager's end listener queues a build when the crawl's config (a snapshot of the Output settings) asks for one; `outputs:make` queues one on demand. Builds run one at a time, first in, first out, in `outputWorker.js` (a `worker_threads` Worker, a fifth esbuild bundle under the same no-Electron guard as the crawl worker), killed after 10 minutes.
+2. **Model.** `electron/features/outputs/outputModel.ts` reads the crawl file once into a report model and a sitemap model (SQL from constants in `outputSql.ts`; crawled text clipped in SQL). The types are in `shared/crawl/outputModel.ts`, so the page can use them too.
+3. **Writers.** Pure functions turn the model into files: `sitemapXml.ts` (the search-engine set, one origin, split at 50,000 URLs or 50 MB), `sitemapText.ts` (Markdown tree, CSV, JSON) and `reportMd.ts`. Crawled text goes through `escape.ts`.
+4. **PDF.** `reportHtml.ts` writes the report as escaped HTML with its fonts embedded. The app prints it in a hidden window of the render session (`printPdf.ts`, JavaScript off, every request but `data:` cancelled). The command line tool asks the render host for the same print.
+5. **Manifest.** `outputs/<crawlId>/manifest.json` (`shared/crawl/outputManifest.ts`, `manifestStore.ts`) holds one entry per kind with its state (`pending`, `ready`, `partial`, `failed`). Entries are written `pending` when a build is requested, and any left pending are rebuilt at startup. Files are written atomically.
+
+The Reports sheet reads all of this through `outputs:*` channels that take `(crawlId, outputId)`, never a path. The output files are not part of a data export; Reset and deleting a crawl remove them.
+
 ## Where data is stored
 
 Everything is in Electron's `userData` folder (on Linux under `~/.config/`; Settings > Data > Show data folder opens it).
@@ -65,6 +77,7 @@ Everything is in Electron's `userData` folder (on Linux under `~/.config/`; Sett
 | The list of crawls | `crawls.json` (a display cache; each crawl file is the truth) |
 | Crawl results | `crawls/<crawlId>.db`, one SQLite file per crawl (WAL mode), readable with any SQLite tool |
 | Job queue and schedules | `jobs.json`, `schedules.json` |
+| Sitemaps and reports | `outputs/<crawlId>/`: `manifest.json` and the files (`sitemap.*`, `report.md`, `report.pdf`) |
 | Log | `logs/main.log`, rotated at 1 MB |
 | Locks | `app.lock` while the app runs, `crawl.lock` while a crawl runs (app or CLI) |
 
@@ -78,6 +91,8 @@ The `.deb` installs `yelling-toad-cli`, a wrapper that runs the bundled `cli.js`
 
 ```bash
 yelling-toad-cli crawl https://example.com --export site.csv
+yelling-toad-cli crawl https://example.com --sitemap --report-md
+yelling-toad-cli outputs <crawlId> --make --report-pdf   # sitemaps and reports for a saved crawl
 yelling-toad-cli list
 yelling-toad-cli schema     # every command, flag, error code and exit code, as JSON
 ```
@@ -85,7 +100,7 @@ yelling-toad-cli schema     # every command, flag, error code and exit code, as 
 - Results go to stdout, as JSON when stdout is not a terminal; progress, warnings and errors go to stderr.
 - It shares the data folder with the app. While the app is open, commands that write (`crawl`, `resume`, `delete`) refuse to run; while the CLI crawls, the app refuses its own crawl actions.
 - Rendered crawls start a hidden Electron process, the render host, on the headless display backend, so they work on a machine with no display.
-- It knows nothing of the queue or schedules.
+- It knows nothing of the queue or schedules. It does make outputs, with the same builder as the app; `outputs --make` is refused while the app is open.
 
 The full guide is [docs/guides/cli.md](docs/guides/cli.md); how it is packaged is in [docs/guides/cli-packaging.md](docs/guides/cli-packaging.md).
 
@@ -99,13 +114,14 @@ The full guide is [docs/guides/cli.md](docs/guides/cli.md); how it is packaged i
 - robots.txt Sitemap lines are parsed but not used for discovery.
 - With a file type off, files of that type get no broken, slow or redirect checks.
 - The render pool uses at most two windows whatever the concurrency.
+- Outputs are built one at a time. A PDF needs Electron: the command line tool prints it through the render host and fails that one output without it.
 - Schedules run only while the app is open or in the tray; there is no start at login.
 
 The complete list, including what no person has tried yet, is under "Known gaps" in `CLAUDE.md`. Near-term work is in `TODO.md`.
 
 ## Packaging and releasing
 
-- **Package.** `electron-builder.yml` builds a `.deb` for Linux x64. The crawl worker and `cli.js` sit outside the asar archive because they run as separate files.
+- **Package.** `electron-builder.yml` builds a `.deb` for Linux x64. The crawl worker, the output worker and `cli.js` sit outside the asar archive because they run as separate files.
 - **Hardening.** Electron fuses turn off Node's inspect arguments and `NODE_OPTIONS`, and turn on cookie encryption and asar-only loading. `runAsNode` stays on because the CLI wrapper depends on it. A packaged build started with a remote debugging, inspect or `--js-flags` switch exits with code 2 (`electron/switchGuard.ts`). `node scripts/check-fuses.mjs` reads a built binary's fuses. The build is not code-signed.
 - **Release.** On `staging`, set `version` in `package.json` and give the changelog's top section its `## X.Y.Z - date` heading and a bold headline. Merge the staging -> main pull request (merge commit), push the tag `vX.Y.Z` on `main`, then fast-forward `staging` to `main` (`git push origin origin/main:staging`). `.github/workflows/release.yml` checks the tag against `package.json`, runs the typecheck and tests, builds the `.deb`, checks the fuses, writes `SHA256SUMS` and creates a draft release with notes taken from `CHANGELOG.md`. Check the draft's files, then publish it by hand. Never mark it as a pre-release: the app's update check and the website's installer read GitHub's "latest release", which ignores those.
 - **Website.** After publishing, run the **Deploy website** workflow (manual only; pick `main` as the branch, since the form offers `staging`). The site is at <https://areimel.github.io/yelling-toad-website-scanner/>; see `website/README.md`.
@@ -114,7 +130,7 @@ There is no auto-update: the app makes one request to GitHub's API at startup an
 
 ## Roadmap
 
-`docs/PRD.md` lists what is built and the later phases, roughly in order: a column chooser and saved filters, crawl configuration profiles (include and exclude patterns, cookies, authentication, proxy), Windows and macOS builds, list mode, XML sitemaps, custom search and extraction, crawl comparison, and more.
+`docs/PRD.md` lists what is built and the later phases, roughly in order: a column chooser and saved filters, crawl configuration profiles (include and exclude patterns, cookies, authentication, proxy), Windows and macOS builds, list mode, the sitemap audit (reading a site's own sitemap against the crawl), custom search and extraction, crawl comparison, and more.
 
 ## Contributing and security
 
