@@ -15,7 +15,7 @@ pnpm install
 pnpm dev          # Vite, the main-process build in watch mode, and Electron
 ```
 
-The root `README.md` describes the app. [CLAUDE.md](CLAUDE.md) is the full guide to the code: its layout, how a crawl runs, the commands and the rules.
+The root `README.md` describes the app for people who use it, and [README-DEV.md](README-DEV.md) is the short technical introduction. [CLAUDE.md](CLAUDE.md) is the full guide to the code: its layout, how a crawl runs, the commands and the rules.
 
 ## Checks before a commit
 

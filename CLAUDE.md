@@ -145,7 +145,10 @@ scripts/                  dev.mjs, build-electron.mjs (four bundles: main, prelo
                           fixtureSite.mjs + fixturePages.mjs (the local test site), themeCheckEntry.ts
 build/                    app and tray icons generated from shared/brand-assets/; linux/ and yelling-toad-cli.sh (the installed CLI wrapper, see cli-packaging.md).
                           electron-builder.yml (root) lists asarUnpack: dist-electron/crawlWorker.js*
-docs/                     PRD.md, superpowers/ (specs, plan), guides/ (cli.md is the command line tool's guide), reviews/ (dated reviews)
+docs/                     PRD.md, superpowers/ (specs, plan), guides/ (cli.md is the command line tool's guide), reviews/ (dated reviews),
+                          screenshots/ (the README's pictures, made with scripts/capture.mjs)
+README.md README-DEV.md   README.md is for people who install and use the app (no build or internals); README-DEV.md is the short
+                          technical introduction (build, how a crawl works, data, CLI, limits, releasing). Keep both in step with a change.
 ```
 
 ## How a crawl works
@@ -297,7 +300,7 @@ Each list is an `as const` table whose ids key exhaustive `Record`s elsewhere, s
 
 ## Known gaps
 
-Never exercised by a person (tests and capture runs against the local fixture site cover the logic and the screens, not these): essentially all interactive use; a crawl of a real site at scale; CSV through the real save dialog (the e2e test stubs it); the tray text while crawling and the "Crawl finished" notification and its click; close to tray during a crawl; a schedule firing on a real clock hours later; the machine sleeping through a run; close to tray while a schedule comes due; keyboard-only use of the grid, tabs and Issues panel; the installed `.deb` and its deep links; the command line tool in a real terminal (the progress bar, colours, the delete prompt, Ctrl+C during a real crawl); Windows and macOS builds (configured only).
+Never exercised by a person (tests and capture runs against the local fixture site cover the logic and the screens, not these): essentially all interactive use; a crawl of a real site at scale; CSV through the real save dialog (the e2e test stubs it); the tray text while crawling and the "Crawl finished" notification and its click; close to tray during a crawl; a schedule firing on a real clock hours later; the machine sleeping through a run; close to tray while a schedule comes due; keyboard-only use of the grid, tabs and Issues panel; the installed `.deb` and its deep links (the published 0.1.1 package was unpacked and run, never installed with apt); the command line tool in a real terminal (the progress bar, colours, the delete prompt, Ctrl+C during a real crawl); Windows and macOS builds (configured only).
 
 Measured or known limits:
 
@@ -315,8 +318,8 @@ Measured or known limits:
 - A crawl whose start address never answers (a wrong host, or https typed for a plain-http server) ends `done` with one error row, in the app and the CLI (exit 0 without `--fail-on error`). An address typed without a scheme always gets `https://`.
 - Command line tool: the CLI cannot see the list of a SQLite-store app. Its totals count every URL found, including files recorded but not fetched (images, CSS, JavaScript and the like). Its `--pdfs --images --css --js --videos --fonts` flags can only switch a type on (as `--subdomains`); `--extensions ""` clears a list from settings.json.
 - Fetch types: Videos and Fonts cover only files reached by a link, iframe or redirect (the extractor does not read `<video>`, `<source>`, font preloads or CSS `url()`). A file whose address has no telling extension is still fetched once. With a type off there is no large-image check and no broken, slow or redirect checks for those files (a broken link to an unfetched PDF is not reported). Unfetched files count in "crawled" totals and show in Response codes with a blank status. The top bar's boxes show the saved settings, not those of the crawl on screen.
-- Update check: the 0.1.0 entry in App news has no release tag, so its release notes link goes to a 404 (0.1.1 is the first published release).
-- `website/` is rewritten for Yelling Toad but not deployed; its download links and installer need a published release, and its pictures of the app are HTML replicas with example data, not screenshots. Not built: auto-update (only the check and the release link exist), multiple windows, translations, code signing (`docs/guides/not-built.md`); the later phases in `docs/PRD.md`.
+- Update check: it has answered from the real GitHub API once (`current`, 0.1.1); the "newer version" notice has only been seen in tests. The 0.1.0 entry in App news has no release tag, so its release notes link goes to a 404 (0.1.1 is the first published release).
+- `website/` is live at https://areimel.github.io/yelling-toad-website-scanner/ (GitHub Pages, deployed only by running the **Deploy website** workflow by hand, so a change to `website/` is not live until then); its pictures of the app are HTML replicas with example data, not screenshots, and its two forms have never been submitted. Not built: auto-update (only the check and the release link exist), multiple windows, translations, code signing (`docs/guides/not-built.md`); the later phases in `docs/PRD.md`.
 
 ## Commits
 

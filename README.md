@@ -1,10 +1,10 @@
 # Yelling Toad
 
-A free, open-source desktop website crawler for SEO audits. Give it a start address and it fetches the page, follows the links it finds on the same site, and records what it sees about every address: status, redirects, titles, meta descriptions, headings, canonicals, robots directives, images, response times and the links between pages. The result is a table of every URL plus a list of problems to fix.
+A free, open-source desktop app that crawls a website and lists what needs fixing for search engines. Give it an address and it visits the page, follows the links to the rest of the site, and notes what it finds on every page: whether it loads, where it redirects, its title and description, its headings, its images and the links between pages. You get a table of every address and a list of problems to fix.
 
-It belongs to the same category as Screaming Frog SEO Spider. The difference is that nothing is held back: no URL cap, no locked features, no account, no licence key and no telemetry. Its limits are the machine it runs on and the politeness rules it follows. Crawl data stays on your machine, and a local app can crawl a staging site on a private network.
+It does the same job as Screaming Frog SEO Spider, with nothing held back: no page limit, no locked features, no account, no licence key and no tracking. Your crawls stay on your computer.
 
-**Public beta (0.1.1), Linux x64 only.** Its automated suites run it against a local test site, and it has had a small amount of real use. Expect rough edges. Windows and macOS builds are not available yet. If something breaks, please [open an issue](https://github.com/areimel/yelling-toad-website-scanner/issues) with what you did and what you saw (the log is `logs/main.log` in the data folder).
+**Public beta (0.1.1), Linux only for now.** It has been tested by its automated checks and a small amount of real use, so expect rough edges. Windows and macOS versions are not available yet. If something breaks, please [report it](#getting-help).
 
 ![Yelling Toad's Home screen: the start form, the next queued crawl, a recent finished crawl and the 0.1.1 release news](docs/screenshots/home.png)
 
@@ -12,115 +12,99 @@ Website: <https://areimel.github.io/yelling-toad-website-scanner/>
 
 ## Install
 
-You need a Debian-based Linux on x86_64 (Debian, Ubuntu, Pop!_OS, Mint and the like).
+You need a 64-bit PC running Debian, Ubuntu, Pop!_OS, Mint or a similar Linux.
 
-**From the release.** Download `yelling-toad_0.1.1_amd64.deb` and `SHA256SUMS` from the [latest release](https://github.com/areimel/yelling-toad-website-scanner/releases/latest), then:
+**The quick way.** Paste this into a terminal. It downloads the latest version, checks the download is intact and installs it:
+
+```bash
+curl -fsSL https://areimel.github.io/yelling-toad-website-scanner/install.sh | bash
+```
+
+**By hand.** Download `yelling-toad_0.1.1_amd64.deb` and `SHA256SUMS` from the [latest release](https://github.com/areimel/yelling-toad-website-scanner/releases/latest) into the same folder, then run these there:
 
 ```bash
 sha256sum -c SHA256SUMS
 sudo apt install ./yelling-toad_0.1.1_amd64.deb
 ```
 
-**One line.** The website's installer finds the latest release, downloads the `.deb`, checks it against that release's `SHA256SUMS`, and installs it with apt. It stops without installing if the checksum does not match. Read it first at `https://areimel.github.io/yelling-toad-website-scanner/install.sh` if you like.
+Then open Yelling Toad from your app launcher.
 
-```bash
-curl -fsSL https://areimel.github.io/yelling-toad-website-scanner/install.sh | bash
-```
+**Updates.** The app tells you on its Home screen when a newer version is out. It does not update itself: install the new version the same way.
 
-Then open Yelling Toad from your app launcher, or run `yelling-toad`.
-
-**Uninstall** with `sudo apt remove yelling-toad`. Your crawls and settings stay in your data folder (see "Where your data lives"); delete it by hand if you want them gone.
-
-The build is not signed. There is no auto-update; the app only tells you when a newer release exists.
+**Uninstall** with `sudo apt remove yelling-toad`. Your crawls and settings are kept; see [Your data and privacy](#your-data-and-privacy) to remove them too.
 
 ## What it does
 
-- **Crawling.** Breadth-first from a start URL, internal links followed, external links checked once each (HEAD, then GET when HEAD is refused). robots.txt is respected by default (Allow, Disallow, `*` and `$` wildcards, Crawl-delay up to 10 s). Redirects are recorded hop by hop, never followed silently.
-- **Fetch types.** Pages are always crawled. PDFs, images, CSS, JavaScript, videos, fonts and file extensions you type (for example `zip, docx`) are off by default; turn them on under the address field or in Settings > Crawling. Unfetched images still list in the Images tab.
-- **Two modes.** Raw fetches the HTML the server sends. Rendered also loads each internal HTML page in a hidden, locked-down browser window, runs its scripts and reads the result, so links added by JavaScript are found.
-- **Ten views**, as tabs: Internal, External, Response codes, URL, Page titles, Meta description, Headings, Canonicals, Directives, Images. Each has its own columns, filters, sort and search.
-- **40 checks** in three severities (6 errors, 15 warnings, 19 notices), in an Issues panel with counts. Clicking a check filters the table to the URLs that have it. Some checks run per page while crawling; the rest (duplicates, broken links, redirect chains and loops, broken canonicals, and similar) run when the crawl ends.
-- **URL detail**: every recorded field with the indexability reason, the URL's issues and redirect chain, then its inlinks, outlinks, images and response headers.
-- **Saved crawls.** Each crawl is one SQLite file. Reopen a crawl days later without network access; pause and resume; a crawl cut off by a quit or crash can be resumed too.
-- **CSV export** of the current view with its filter, search and sort (all matching rows, not just the loaded ones).
-- **Job queue and schedules** (see below).
-- **Settings** for concurrency (default 5), delay, robots.txt, user agent, maximum URLs and depth (0 means no limit), external checks, following nofollow links, subdomains, timeout and the render wait. By default there is no delay between requests, so set one (Settings > Crawling) before crawling a small or slow server.
-- **Six themes** (Toad by default, Blueprint, Graphite, Kraft, Gruvbox, Kojima), each soft or hard, light or dark, with an accent override. A CPU and memory readout for the whole app sits in the footer; switch it off in Settings > Behaviour.
+- **Crawls a whole site** from one address. It follows the links inside the site and checks each link to other sites once. It obeys the site's robots.txt rules unless you tell it not to.
+- **Finds problems.** 40 checks in three levels (errors, warnings and notices): broken links, redirect chains and loops, missing or duplicate titles and descriptions, missing headings, images without alt text, pages search engines cannot index, and more. Click a problem to see the pages that have it.
+- **Shows every page in a table**, with ten views: Internal, External, Response codes, URL, Page titles, Meta description, Headings, Canonicals, Directives and Images. Each can be filtered, sorted and searched.
+- **Explains each address.** Select a row to see everything recorded about it, why it can or cannot be indexed, the pages that link to it, the links it contains, its images and the server's response headers.
+- **Reads pages built by JavaScript.** Rendered mode loads each page as a browser would, so links and content added by scripts are found.
+- **Lets you choose what to fetch.** Pages are always crawled. PDFs, images, CSS, JavaScript, videos, fonts and other file types are off by default and can be switched on.
+- **Saves every crawl.** Reopen one days later without an internet connection. Pause a crawl and carry on later, even after closing the app.
+- **Exports to CSV**, for a spreadsheet: the view you are looking at, with its filter, search and sort.
+- **Queues and schedules crawls**, so several sites can run one after another, or on a timetable.
+- **Six colour themes**, each in light and dark.
 
 ![The crawler workspace after a finished crawl: a grid of URLs, the Issues panel grouped by errors and warnings, and the details of the selected address](docs/screenshots/crawler.png)
 
 ## Your first crawl
 
-The app opens on Home: the start form, a strip to resume or watch a crawl, shortcut tiles, your recent crawls and App news. `Ctrl+Shift+H` brings you back to Home from anywhere.
+The app opens on Home. `Ctrl+Shift+H` brings you back there from anywhere.
 
-1. Type an address in the start form. `example.com` becomes `https://example.com/`. Only http and https work; local and private hosts (`localhost:8080`, `192.168.1.20`) are allowed on purpose, so staging sites can be crawled. An address typed without a scheme gets `https://`, so for a server that only speaks plain http, type `http://` yourself (`http://localhost:8080`).
-2. Choose Raw or Rendered, tick any extra file types you want fetched, and press Start crawl. The crawler opens and rows appear as they are crawled.
-3. Pause keeps the queue so you can resume later. Stop ends the crawl and runs the end-of-crawl checks on what was crawled.
-4. Pick a check in the Issues panel to filter the table, select a row to see its detail, and use Export CSV (`Ctrl+E`) for a spreadsheet.
+1. Type an address in the start form, such as `example.com`.
+2. Choose Raw or Rendered (see below), tick any extra file types you want fetched, and press **Start crawl**. Rows appear as pages are crawled.
+3. **Pause** keeps your place so you can resume later. **Stop** ends the crawl and runs the final checks on what was crawled so far.
+4. Pick a problem in the Issues panel to filter the table, select a row to see its details, and use **Export CSV** (`Ctrl+E`) for a spreadsheet.
 
-Each crawl keeps a copy of the settings it started with, and a resumed crawl uses that copy. The Crawls sheet (`Ctrl+1`) lists every saved crawl.
+Every saved crawl is listed on the Crawls screen (`Ctrl+1`).
+
+**Crawling a test or staging site.** Local and private addresses such as `localhost:8080` or `192.168.1.20` work. An address typed without `http://` or `https://` is treated as https, so for a server without https, type `http://` yourself (`http://localhost:8080`).
+
+**Be kind to small servers.** By default the app asks for up to 5 pages at once with no pause between them. For a small or slow site, set a delay in Settings > Crawling first.
 
 ### Raw or rendered
 
-Raw is fast and is what most crawls need. Rendered does the raw request first (status, headers and redirects always come from it), then loads each internal HTML page that answered 2xx in a hidden browser window, waits for the render wait (2 s by default) and reads the page. It finds links that only exist after scripts run, but it is much slower: on the local test site it took about 18 times as long as a raw crawl. It uses at most two hidden windows, which have no access to the app, deny every permission and download nothing. It never scrolls or clicks, so content that loads on scroll or interaction is missed.
+- **Raw** reads the page as the server sends it. It is fast and right for most sites.
+- **Rendered** also loads each page in a hidden browser and runs its scripts. Use it when a site builds its pages or menus with JavaScript. It is much slower (about 18 times slower in our tests), and it does not scroll or click, so content that only appears after scrolling is missed.
 
 ## Queue and schedules
 
-Only one crawl runs at a time. The Jobs sheet (`Ctrl+3`) holds the rest.
+One crawl runs at a time. The Jobs screen (`Ctrl+3`) holds the rest.
 
-- **Queue.** While a crawl runs, the start form's button reads "Add to queue". Queued crawls run one after another. You can move them up or down, remove them, or retry one that could not start. If a crawl is paused or the app was closed with jobs waiting, the queue waits for "Continue queue".
-- **Schedules.** Run a crawl once at a date and time, or repeat it daily, weekly on chosen days, or monthly, with an optional end date. A scheduled run joins the queue like any other job.
-- **Only while the app is running.** Schedules fire only while Yelling Toad is open or in the tray (Settings > Behaviour, close to tray). A run missed because the app was closed or the machine slept is skipped, not caught up. There is no start at login.
+- **Queue.** While a crawl is running, the start button reads **Add to queue**. Queued crawls run one after another. You can reorder them, remove them, or retry one that could not start. If you pause a crawl, or reopen the app with crawls still waiting, the queue waits until you press **Continue queue**.
+- **Schedules.** Run a crawl once at a set date and time, or repeat it daily, weekly on chosen days, or monthly, with an optional end date.
+- **The app must be running.** Schedules only run while Yelling Toad is open, or closed to the tray if you have switched that on (Settings > Behaviour). A run that was missed because the app was closed or the computer was asleep is skipped. The app does not start by itself when you log in.
 
 ![The Jobs sheet, Schedules tab, listing nightly, weekly and monthly scheduled crawls with their next run times](docs/screenshots/jobs.png)
 
-## Where your data lives
+## Your data and privacy
 
-Everything is in the app's data folder (Settings > Data > Show data folder opens it; on Linux it is under `~/.config/`). The list of crawls is `crawls.json`; each crawl's results are `crawls/<id>.db`, an SQLite file you can open with any SQLite tool. Settings > Data can export and import your settings and schedules (crawl files and the queue are not part of that export) and can reset everything, which deletes the crawls too.
-
-**Privacy and network.** There is no telemetry, no account and no fonts or scripts from a CDN. Besides the crawl itself, the app makes one request at startup: it asks GitHub's API for the latest release so Home can say when a newer version exists. It reads only the version name. Turn it off in Settings > Behaviour ("Check for new versions").
-
-## Command line
-
-The installed package also provides `yelling-toad-cli`, which shares the crawl engine and the data folder with the app, so a script or an agent can crawl, list, read and export without a window. It needs no separate Node install.
-
-```bash
-yelling-toad-cli crawl https://example.com --export site.csv
-yelling-toad-cli list
-yelling-toad-cli schema     # every command, flag, error code and exit code, as JSON
-```
-
-Results go to stdout as JSON when stdout is not a terminal. While the app is open on the same data folder, commands that write (`crawl`, `resume`, `delete`) refuse to run. The CLI knows nothing of the queue or schedules. Commands, flags and the sharing rules are in [docs/guides/cli.md](docs/guides/cli.md).
+- **Everything stays on your computer**, in the app's data folder. Settings > Data > Show data folder opens it.
+- **Back up or move your setup** with Settings > Data: export and import cover your settings and schedules. Saved crawls are not part of that export.
+- **Reset** (also in Settings > Data) deletes everything, saved crawls included.
+- **No tracking, no account.** Apart from the sites you crawl, the app contacts the internet once when it starts: it asks GitHub whether a newer version exists. Switch that off in Settings > Behaviour ("Check for new versions").
 
 ## Known limits
 
-- Raw mode uses Node's `fetch`: no proxy support, no HTTP/2, no option to accept invalid TLS certificates, no cookies, login or custom headers. Pages behind a login cannot be crawled yet.
-- Inlink counts and the checks that need the whole crawl (duplicates, broken links, redirect chains) appear only when the crawl ends. While crawling, or in a paused crawl, inlinks read 0.
-- Rendered mode is about 18 times slower than raw and does not scroll or click.
-- One crawl at a time. Schedules run only while the app is open or in the tray.
-- Very large crawls: sorting a deep page of a non-indexed column is slow (about 1.3 s at row 125,000 of 250,000), and search scans the whole table. A 30,000-page test site crawled in 47 s, with memory flat across the run.
-- Sitemaps are not used for discovery. With a file type off, files of that type are not checked for broken links.
-- Linux x64 `.deb` only, unsigned. The installed `.deb`, the tray, notifications and long schedules have had little hands-on use.
+- It cannot log in to a site, so pages behind a login cannot be crawled yet. It cannot use a proxy either.
+- Some results appear only when a crawl ends: the count of links pointing at each page, and checks that need the whole site (duplicates, broken links, redirect chains). While a crawl is running or paused, those read as empty.
+- If the start address cannot be reached at all, the crawl still ends as "Done" with a single error row. Check the address, and whether the site needs `http://`.
+- Rendered mode is slow and does not scroll or click.
+- One crawl at a time, and schedules only run while the app is open.
+- On very large crawls (hundreds of thousands of pages), sorting and searching the table get slow.
+- Sitemaps are not read. When a file type is switched off, links to files of that type are not checked.
+- Linux only for now, and the installer is not signed.
 
-The full list is under "Known gaps" in `CLAUDE.md`.
+## Getting help
 
-## Run from source
+- **Something broke, or you have an idea:** [open an issue](https://github.com/areimel/yelling-toad-website-scanner/issues). Say what you did and what you saw, and which version you have (Settings > About). The app's log is `logs/main.log` in the data folder; remove any private addresses before you share it.
+- **A security problem:** please report it privately, as described in [SECURITY.md](SECURITY.md).
 
-You need Linux, Node 24 and pnpm 11 (the exact pnpm version is pinned in `package.json`; `corepack enable` provides it).
+## For developers
 
-```bash
-pnpm install
-pnpm dev          # Vite, the main-process build in watch mode, and Electron
-pnpm build        # type-check and build everything
-pnpm dist         # build the .deb in release/
-```
-
-Before every commit: `pnpm typecheck && pnpm test`. `pnpm test:e2e` runs the Playwright suite on the built app and needs Xephyr or Xvfb. `CLAUDE.md` is the full guide to the code: layout, how a crawl runs end to end, the rules and the security model. See [CONTRIBUTING.md](CONTRIBUTING.md) for how to contribute and [SECURITY.md](SECURITY.md) to report a vulnerability. `website/` is the public Astro site, a separate pnpm project; see `website/README.md`.
-
-## Roadmap
-
-`docs/PRD.md` lists what is built and the later phases, roughly in order: a column chooser and saved filters, crawl configuration profiles (include and exclude patterns, cookies, authentication, proxy), Windows and macOS builds, list mode, XML sitemaps, custom search and extraction, crawl comparison, and more. `TODO.md` has the near-term work and the known gaps.
+Yelling Toad also installs a command line tool, `yelling-toad-cli`, that runs the same crawler from a terminal or a script; its guide is [docs/guides/cli.md](docs/guides/cli.md). Building from source, how the crawler works, the technical limits and how releases are made are in [README-DEV.md](README-DEV.md). To contribute, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licence
 
-MIT; see `LICENSE`.
+MIT; see [LICENSE](LICENSE).

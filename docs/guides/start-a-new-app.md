@@ -34,7 +34,7 @@ One source file, three places that must agree with it. `tests/brand.test.ts` fai
 3. Edit `electron-builder.yml` to match: `appId`, `productName`, `copyright`, the `protocols` scheme and the `x-scheme-handler/<scheme>` mime type, `linux.executableName` and the `artifactName` prefix (both = `packageName`), and `linux.maintainer`. `protocols.name` is not tested; set it to the product name.
 4. Replace `shared/brand-assets/toad-logo.png` with a square transparent logo and run `node scripts/make-icons.mjs` (requires ImageMagick's `convert`). This updates the display logo, desktop and tray icons, and website favicon. Re-render the website social image as described in `website/README.md`.
 5. Set the real links in `shared/brand.ts` (`website` is a placeholder, the repository URL is a guess) and the same URLs in `package.json`.
-6. Replace `LICENSE`, `README.md`, `CHANGELOG.md` (keep its format, see `README.md`), `THIRD_PARTY_NOTICES.md` and the names in `AGENTS.md` and `CLAUDE.md`.
+6. Replace `LICENSE`, `README.md`, `README-DEV.md`, `CHANGELOG.md` (keep its format: `## X.Y.Z - date`, an optional bold headline, then bullets; see "Releasing" in `CLAUDE.md`), `THIRD_PARTY_NOTICES.md` and the names in `AGENTS.md` and `CLAUDE.md`.
 7. The website has its own config: `website/src/config/product.ts`, `deploy.ts` and the rest (see `website/README.md`).
 
 Changing `scheme` also changes the scheme the packaged page is served from (`<scheme>-app`, in `shared/csp.ts`). Nothing else needs editing for that.
@@ -55,4 +55,4 @@ pnpm build
 pnpm dist        # .deb in release/ (Linux). pnpm dist:win and pnpm dist:mac are configured but have never been run.
 ```
 
-Read "Known gaps" in `README.md` before you trust the installed build: tray, notifications, file dialogs, deep links on an installed copy and the Windows and macOS builds have not been tried by a person.
+Read "Known gaps" in `CLAUDE.md` before you trust the installed build: tray, notifications, file dialogs, deep links on an installed copy and the Windows and macOS builds have not been tried by a person.

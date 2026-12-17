@@ -9,5 +9,5 @@
 ## Checklist
 
 - [ ] `pnpm typecheck && pnpm test` pass.
-- [ ] If the behaviour changed, the docs that describe it are updated (README, CLAUDE.md, the guides in `docs/`, CHANGELOG.md).
+- [ ] If the behaviour changed, the docs that describe it are updated (README.md for users, README-DEV.md, CLAUDE.md, the guides in `docs/`, CHANGELOG.md).
 - [ ] If the change touches `shared/brand.ts`, `shared/crawl/`, `shared/format.ts` or the website, `pnpm --dir website check` passes.

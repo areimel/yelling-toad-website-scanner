@@ -10,7 +10,8 @@ What is left after the 0.1.1 public beta (phases P0 to P5 of `docs/PRD.md`). Kno
 - [ ] Tray status text while a crawl runs, and the "Crawl finished" notification and its click-through
 - [ ] Quit and close the window mid-crawl, then resume from the Crawls screen
 - [ ] Keyboard-only use: grid selection and sort, tabs, the Issues panel, the palette, focus order
-- [ ] Install the `.deb` (`pnpm dist`), then the `yelling-toad://` deep links
+- [ ] Install the published `.deb` with apt (or the site's one-line installer), then try the launcher entry, the `yelling-toad://` deep links and `yelling-toad-cli`
+- [ ] Submit the website's two forms once (release signup and contact) to see the mail arrive
 - [ ] Each theme variant on a real screen (Toad first); `pnpm theme:check` covers only the contrast numbers
 
 ## Performance and the grid
@@ -35,8 +36,8 @@ What is left after the 0.1.1 public beta (phases P0 to P5 of `docs/PRD.md`). Kno
 ## Release and housekeeping
 
 - [x] Rebrand `website/` as Yelling Toad's public site (home, download, docs, contact; copy in `website/src/config/`)
-- [ ] Deploy `website/` with the **Deploy website** workflow: Pages source, the Web3Forms secret, then run it (see `website/README.md`)
-- [ ] Publish a release so the site's download links and installer work (push the tag `v0.1.1`; the release workflow drafts it)
+- [x] Deploy `website/` with the **Deploy website** workflow (live at https://areimel.github.io/yelling-toad-website-scanner/ since 17 December 2026; run the workflow again after a change to `website/`)
+- [x] Publish a release so the site's download links and installer work (`v0.1.1`, 17 December 2026)
 - [x] Replace the placeholder icons in `build/` (`scripts/make-icons.mjs` builds them from `shared/brand-assets/`)
 - [x] Harden the packaged app: fuses in `electron-builder.yml`, debug switches refused by `electron/switchGuard.ts`
 - [x] Release workflow: a `vX.Y.Z` tag drafts a release with the `.deb` and `SHA256SUMS` (`.github/workflows/release.yml`)
