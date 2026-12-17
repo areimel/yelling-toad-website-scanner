@@ -1,0 +1,29 @@
+name: Staging gate
+
+# main is changed only through a pull request from this repository's `staging` branch. The `main` ruleset
+# (.github/rulesets/main.json) requires the job below, so a pull request from any other branch, or from a fork's
+# branch that happens to be named staging, cannot be merged. No path filters: a required check must always report.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited]
+
+permissions: {}
+
+jobs:
+  source-is-staging:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check the pull request comes from staging
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          THIS_REPO: ${{ github.repository }}
+        run: |
+          if [ "$HEAD_REF" != "staging" ] || [ "$HEAD_REPO" != "$THIS_REPO" ]; then
+            echo "main takes pull requests only from $THIS_REPO's staging branch (this one is from $HEAD_REPO:$HEAD_REF)." >&2
+            echo "Merge your branch into staging, then open a pull request from staging to main." >&2
+            exit 1
+          fi
+          echo "From $THIS_REPO:staging."
