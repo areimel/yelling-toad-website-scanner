@@ -1,12 +1,12 @@
 // The job queue: starts the next waiting job through the crawl manager when nothing blocks. The manager knows nothing of
-// it (it only offers setCrawlEndListener); the queue is suspended at reset and shutdown, before the manager drains.
+// it (it only offers addCrawlEndListener); the queue is suspended at reset and shutdown, before the manager drains.
 import { parseStartUrl } from "../../../shared/crawl/startUrl";
 import type { CrawlMode } from "../../../shared/crawl/types";
 import type { HoldReason, JobSource, QueueStatus } from "../../../shared/jobs/types";
 import { emit } from "../../ipc/handle";
 import { collection } from "../../store/collection";
 import { cliLockRefusal } from "../crawl/crawlManagerCore";
-import { hasActiveCrawl, setCrawlEndListener, startCrawl } from "../crawl/crawlManager";
+import { hasActiveCrawl, addCrawlEndListener, startCrawl } from "../crawl/crawlManager";
 import { readCrawlLock } from "../crawl/dataFolder";
 import { asError } from "../crawl/crawlSession";
 import { log } from "../logger";
@@ -120,7 +120,7 @@ export function startJobQueue(): void {
     log.error("jobs", "The queue could not be read at startup", e);   // an unreadable jobs file must not stop the app
   }
   publish();
-  setCrawlEndListener(({ status }) => {
+  addCrawlEndListener(({ status }) => {
     // Only when jobs wait: a hold nobody can see (an empty queue) would silently stall a schedule that comes due later.
     const hold = holdAfter(status);
     if (hold !== null && jobs().list().length > 0) { held = true; reason = hold; publish(); }

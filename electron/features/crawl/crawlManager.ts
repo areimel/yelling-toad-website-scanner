@@ -28,14 +28,19 @@ let current: CrawlSession | null = null;
 const crawls = () => collection("crawls");
 
 export interface CrawlEnd { crawlId: string; status: CrawlStatus | null }   // null: the worker never got ready
-let endListener: ((end: CrawlEnd) => void) | null = null;
-/** The job queue listens here (it imports this module, not the other way round). */
-export function setCrawlEndListener(cb: ((end: CrawlEnd) => void) | null): void { endListener = cb; }
+const endListeners: ((end: CrawlEnd) => void)[] = [];
+/** The job queue and the output jobs listen here (they import this module, not the other way round). Returns the remover. */
+export function addCrawlEndListener(cb: (end: CrawlEnd) => void): () => void {
+  endListeners.push(cb);
+  return () => { const at = endListeners.indexOf(cb); if (at >= 0) endListeners.splice(at, 1); };
+}
 
-/** After the lock is released and `current` is cleared, on a later tick; a throwing listener is logged, never propagated. */
+/** After the lock is released and `current` is cleared, on a later tick; a throwing listener is logged and the rest still hear it. */
 function announceEnd(crawlId: string, status: CrawlStatus | null): void {
   setImmediate(() => {
-    try { endListener?.({ crawlId, status }); } catch (e) { log.warn("crawl", `A crawl end listener failed: ${asError(e).message}`); }
+    for (const cb of [...endListeners]) {
+      try { cb({ crawlId, status }); } catch (e) { log.warn("crawl", `A crawl end listener failed: ${asError(e).message}`); }
+    }
   });
 }
 

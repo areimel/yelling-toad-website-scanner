@@ -6,6 +6,7 @@ import { BUNDLE_EXCLUDED } from "../features/crawl/crawlDataPolicy";
 import { resetCrawls } from "../features/crawl/crawlManager";
 import { pickOpenFile, pickSaveFile } from "../features/files";
 import { resumeQueue, suspendQueue } from "../features/jobs/jobQueue";
+import { resumeOutputs, suspendOutputs } from "../features/outputs/outputJobs";
 import { switchOffSchedules } from "../features/jobs/scheduleRunner";
 import { getWindow } from "../window";
 import { getBackend } from "./backend";
@@ -55,6 +56,7 @@ export async function importData(): Promise<{ imported: boolean; counts: Record<
 export async function resetData(): Promise<void> {
   suspendQueue();                            // nothing may start while the crawls are stopped and the data goes
   try {
+    await suspendOutputs();                  // a build of outputs stops before their folders are deleted
     await resetCrawls();                     // stop a running crawl and delete the crawl files before the records go
     const store = getBackend();
     if (store.isNewer()) store.resetNewer(); // data from a newer version is moved aside, not deleted
@@ -62,5 +64,6 @@ export async function resetData(): Promise<void> {
     resetSettings();
   } finally {
     resumeQueue();                           // the app lives on
+    resumeOutputs();
   }
 }

@@ -1,25 +1,18 @@
 // Reads a crawl file into the models the sitemap and report writers use. Never imports electron.
 import type { DatabaseSync } from "node:sqlite";
-import { ISSUE_BY_ID, ISSUE_IDS, SEVERITIES, type IssueId } from "../../../shared/crawl/issues";
+import { ISSUE_BY_ID, ISSUE_IDS, SEVERITIES } from "../../../shared/crawl/issues";
+import type { CrawlFacts, ReportModel, SitemapPage, StatusClass } from "../../../shared/crawl/outputModel";
 import { healSavedConfig } from "../../../shared/crawl/protocol";
-import { CRAWL_MODES, CRAWL_STATUSES, type CrawlMode, type CrawlStatus } from "../../../shared/crawl/status";
-import type { CrawlConfig, OverviewTotals, Severity } from "../../../shared/crawl/types";
+import { CRAWL_MODES, CRAWL_STATUSES } from "../../../shared/crawl/status";
+import type { CrawlConfig } from "../../../shared/crawl/types";
+
+export type { CrawlFacts, ReportModel, SitemapPage, StatusClass };
 import { META_KEYS } from "../../engine/schema";
 import { queryOverview } from "../crawl/crawlQuery";
 import {
   EXAMPLES_SQL, FIRST_ROW_SQL, INDEXABLE_SQL, META_ROWS_SQL, PAGES_ALL_SQL, PAGES_INDEXABLE_SQL, ROW_BY_ID_SQL,
   START_ROW_SQL, STATUS_CLASSES_SQL, TOP_PAGES_SQL,
 } from "./outputSql";
-
-export interface SitemapPage {
-  id: number; url: string; origin: string; path: string; depth: number; title: string | null; status: number | null;
-  indexable: boolean; indexReason: string | null; inlinks: number; lastModified: string | null;
-}
-
-export interface CrawlFacts {
-  crawlId: string; startUrl: string; siteOrigin: string; mode: CrawlMode; status: CrawlStatus;
-  startedAt: number | null; finishedAt: number | null; config: CrawlConfig;
-}
 
 export const EXAMPLES_PER_ISSUE = 5;
 export const TOP_PAGES = 10;
@@ -73,7 +66,7 @@ function isoDate(header: string | null): string | null {
   return Number.isNaN(t) ? null : new Date(t).toISOString().slice(0, 10);
 }
 
-function toPage(r: Raw): SitemapPage | null {
+export function toPage(r: Raw): SitemapPage | null {
   const url = strOrNull(r.url);
   if (url === null) return null;
   let u: URL;
@@ -94,16 +87,6 @@ export function selectSitemapPages(db: DatabaseSync, facts: CrawlFacts, o: { all
       if (p !== null && (!o.xmlOnly || p.origin === facts.siteOrigin)) yield p;
     }
   })();
-}
-
-export type StatusClass = "2xx" | "3xx" | "4xx" | "5xx" | "none";
-export interface ReportModel {
-  facts: CrawlFacts; generatedAt: number; totals: OverviewTotals;
-  statusClasses: { cls: StatusClass; count: number }[];
-  indexable: { yes: number; no: number };
-  issues: { id: IssueId; label: string; severity: Severity; count: number; examples: string[] }[];
-  topPages: { url: string; issueCount: number; errors: number }[];
-  otherOriginPages: number; sitemapFiles: string[];
 }
 
 const CLASS_ORDER: StatusClass[] = ["2xx", "3xx", "4xx", "5xx", "none"];

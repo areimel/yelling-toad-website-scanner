@@ -24,7 +24,7 @@ export interface RowsSql { sql: string; countSql: string; params: Param[]; count
 const ISSUE_EXISTS = "EXISTS (SELECT 1 FROM issues i WHERE i.issue = ? AND i.url_id = u.id)";
 
 /** Escapes % _ and \ so a search term matches literally under `LIKE ? ESCAPE '\'`. */
-const escapeLike = (term: string): string => term.replace(/[\\%_]/g, (c) => `\\${c}`);
+export const escapeLike = (term: string): string => term.replace(/[\\%_]/g, (c) => `\\${c}`);
 
 /**
  * Text sorts ignore case; NULLs come last in both directions; the id breaks ties. NOT NULL columns skip the IS NULL

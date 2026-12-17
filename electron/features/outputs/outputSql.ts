@@ -14,8 +14,8 @@ export const ROW_BY_ID_SQL = "SELECT redirect_to, status, url FROM urls WHERE id
 const LAST_MODIFIED = `CASE WHEN json_valid(r.headers) THEN (SELECT json_extract(h.value, '$[1]') FROM json_each(r.headers) h
   WHERE lower(json_extract(h.value, '$[0]')) = 'last-modified' LIMIT 1) END`;
 
-const PAGES_BASE = "u.internal = 1 AND u.kind = 'html' AND u.state = 2";
-const PAGES_SELECT = `SELECT u.id AS id, ${clip("u.url")} AS url, ${clip("u.title")} AS title, u.status AS status, u.indexable AS indexable,
+export const PAGES_BASE = "u.internal = 1 AND u.kind = 'html' AND u.state = 2";
+export const PAGES_SELECT = `SELECT u.id AS id, ${clip("u.url")} AS url, ${clip("u.title")} AS title, u.status AS status, u.indexable AS indexable,
   u.index_reason AS index_reason, u.inlinks AS inlinks, ${clip(LAST_MODIFIED)} AS last_modified
   FROM urls u LEFT JOIN responses r ON r.url_id = u.id`;
 export const PAGES_ALL_SQL = `${PAGES_SELECT} WHERE ${PAGES_BASE} ORDER BY u.url`;
