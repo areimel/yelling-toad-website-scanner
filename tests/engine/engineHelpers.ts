@@ -4,6 +4,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
+import { NO_OUTPUTS } from "../../shared/crawl/outputs";
 import { DEFAULT_FETCH_TYPES } from "../../shared/crawl/fetchTypes";
 import type { CrawlConfig } from "../../shared/crawl/types";
 import { CRAWL_MIGRATIONS } from "../../electron/engine/schema";
@@ -11,7 +12,7 @@ import { openDatabase } from "../../electron/store/sql/dbOpen";
 
 export const TEST_CONFIG: CrawlConfig = {
   concurrency: 4, delayMs: 0, respectRobots: true, userAgent: "YellingToad-test", maxUrls: 0, maxDepth: 0,
-  checkExternal: true, followNofollow: false, subdomains: false, timeoutMs: 5000, renderWaitMs: 0, fetchTypes: { ...DEFAULT_FETCH_TYPES, extensions: [] },
+  checkExternal: true, followNofollow: false, subdomains: false, timeoutMs: 5000, renderWaitMs: 0, fetchTypes: { ...DEFAULT_FETCH_TYPES, extensions: [] }, outputs: NO_OUTPUTS,
 };
 
 /** Internal URLs a default crawl fetches (state done). */

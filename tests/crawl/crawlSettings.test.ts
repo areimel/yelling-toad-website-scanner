@@ -55,7 +55,17 @@ describe("crawl settings", () => {
       concurrency: 5, delayMs: 0, respectRobots: true, userAgent: DEFAULT_USER_AGENT, maxUrls: 0, maxDepth: 0,
       checkExternal: true, followNofollow: false, subdomains: false, timeoutMs: 20000, renderWaitMs: 2000,
       fetchTypes: { pdf: false, image: false, css: false, js: false, video: false, font: false, extensions: [] },
+      outputs: { reportMd: false, reportPdf: false, sitemap: null },
     });
     expect(isCrawlConfig(c)).toBe(true);
+  });
+
+  it("output keys default off, heal their formats and map to the config", () => {
+    const d = defaultCrawlSettings();
+    expect(d).toMatchObject({ outputSitemapFormats: "xml, md", outputReportMd: false, outputReportPdf: false, outputSitemap: false, outputSitemapAll: false });
+    expect(healCrawlSettingsPatch({ outputSitemapFormats: "csv,CSV,zip" }).outputSitemapFormats).toBe("csv");
+    expect(toCrawlConfig({ ...d, outputSitemap: true }).outputs.sitemap).toEqual({ formats: ["xml", "md"], all: false });
+    expect(toCrawlConfig(d).outputs.sitemap).toBeNull();
+    expect(toCrawlConfig({ ...d, outputSitemap: true, outputSitemapFormats: "" }).outputs.sitemap).toBeNull();
   });
 });
