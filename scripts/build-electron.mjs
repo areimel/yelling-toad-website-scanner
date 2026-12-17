@@ -49,6 +49,7 @@ const shared = {
   format: "cjs",
   target: "node22",
   external: ["electron", "node:sqlite"],
+  loader: { ".woff2": "base64" },   // the report's fonts (electron/features/outputs/reportFonts.ts)
   sourcemap: true,
   metafile: true,
   logLevel: "warning",

@@ -7,6 +7,7 @@ import { destroyRenderPool, prepareRenderPool, renderWithPool } from "./features
 import { sanitizeRenderRequest, failure } from "./features/crawl/renderCore";
 import { parseParentMessage, type HostToParent } from "./features/crawl/renderHostProtocol";
 import { isRenderContents, lockDownRenderContents } from "./features/crawl/renderSession";
+import { printPdf } from "./features/outputs/printPdf";
 import { log } from "./features/logger";
 
 export function startRenderHost(): void {
@@ -52,6 +53,13 @@ export function startRenderHost(): void {
     if (m.t === "prepare") {
       prepareRenderPool({ concurrency: m.concurrency, userAgent: m.userAgent });
       prepared = true;
+      return;
+    }
+    if (m.t === "print") {   // a report to PDF: needs only the render session, not a prepared pool
+      const pid = m.id;
+      printPdf(m.html).then((pdf) => post({ t: "printed", id: pid, pdf: pdf.toString("base64") }), (e: unknown) => {
+        post({ t: "printed", id: pid, error: e instanceof Error ? e.message : String(e) });
+      });
       return;
     }
     const id = m.id;
