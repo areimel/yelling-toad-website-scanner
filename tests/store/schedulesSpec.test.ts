@@ -5,6 +5,7 @@ const good = {
   name: "Weekly", startUrl: "https://example.com/", mode: "raw", enabled: true,
   date: "2026-12-14", time: "09:30", repeat: "weekly", every: 2, weekdays: 0b0101010, endDate: "2027-01-31",
   nextRunAt: 1_800_000_000_000, lastRunAt: 1_700_000_000_000, lastMissedAt: null,
+  outputs: { reportMd: false, reportPdf: false, sitemap: null },
 };
 
 describe("schedules spec", () => {
@@ -48,5 +49,17 @@ describe("schedules spec", () => {
   });
   it("returns null for anything that is not an object", () => {
     for (const x of [undefined, null, 0, "x", [], [good]]) expect(schedules.heal(x)).toBeNull();
+  });
+});
+
+describe("schedules spec outputs", () => {
+  it("heals a record saved before outputs to none", () => {
+    const { outputs: _o, ...old } = good;
+    expect(schedules.heal(old)).toEqual(good);
+  });
+  it("keeps a valid spec and heals a damaged one to none", () => {
+    const outputs = { reportMd: true, reportPdf: true, sitemap: { formats: ["xml", "csv"], all: true } };
+    expect(schedules.heal({ ...good, outputs })?.outputs).toEqual(outputs);
+    expect(schedules.heal({ ...good, outputs: "x" })?.outputs).toEqual(good.outputs);
   });
 });

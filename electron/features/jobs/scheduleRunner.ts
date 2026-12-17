@@ -30,7 +30,7 @@ function check(): void {
         if (a.action === "run") {
           const s = schedules().get(a.id);
           try {
-            if (s) enqueueJob({ url: s.startUrl, mode: s.mode, source: "schedule", scheduleId: s.id });
+            if (s) enqueueJob({ url: s.startUrl, mode: s.mode, source: "schedule", scheduleId: s.id, outputs: s.outputs });
           } catch (e) {
             log.warn("jobs", "A scheduled run could not be queued", { id: a.id, error: (e as Error).message });
             const { lastRunAt: _lastRunAt, ...rest } = patch;
@@ -103,6 +103,6 @@ export function runScheduleNow(scheduleId: string): void {
   const s = schedules().get(scheduleId);
   if (!s) throw new Error("That schedule no longer exists.");
   if (waitingScheduleIds().has(scheduleId)) throw new Error("This schedule already has a job waiting in the queue.");
-  enqueueJob({ url: s.startUrl, mode: s.mode, source: "schedule", scheduleId: s.id });
+  enqueueJob({ url: s.startUrl, mode: s.mode, source: "schedule", scheduleId: s.id, outputs: s.outputs });
   schedules().update(scheduleId, { lastRunAt: Date.now() }, BOOKKEEPING);
 }

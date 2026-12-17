@@ -1,6 +1,7 @@
 // The job queue: starts the next waiting job through the crawl manager when nothing blocks. The manager knows nothing of
 // it (it only offers addCrawlEndListener); the queue is suspended at reset and shutdown, before the manager drains.
 import { parseStartUrl } from "../../../shared/crawl/startUrl";
+import type { OutputSpec } from "../../../shared/crawl/outputs";
 import type { CrawlMode } from "../../../shared/crawl/types";
 import type { HoldReason, JobSource, QueueStatus } from "../../../shared/jobs/types";
 import { emit } from "../../ipc/handle";
@@ -50,7 +51,7 @@ async function runPump(): Promise<void> {
     if (job === null) return;
     jobs().remove(job.id);
     try {
-      await startCrawl({ url: job.startUrl, mode: job.mode });
+      await startCrawl({ url: job.startUrl, mode: job.mode, outputs: job.outputs });
     } catch (e) {
       const message = asError(e).message;
       if (isBusyRefusal(message)) { putBack(job); return; }
@@ -76,12 +77,12 @@ export function pumpQueue(): void {
   })();
 }
 
-export function enqueueJob(args: { url: string; mode: CrawlMode; source: JobSource; scheduleId: string | null }): string {
+export function enqueueJob(args: { url: string; mode: CrawlMode; source: JobSource; scheduleId: string | null; outputs: OutputSpec | null }): string {
   const parsed = parseStartUrl(args.url);
   if (!parsed.ok) throw new Error(parsed.error);
   let id: string;
   try {
-    id = jobs().create({ startUrl: parsed.url, mode: args.mode, source: args.source, scheduleId: args.scheduleId, lastError: "" }).id;
+    id = jobs().create({ startUrl: parsed.url, mode: args.mode, source: args.source, scheduleId: args.scheduleId, lastError: "", outputs: args.outputs }).id;
   } catch (e) {
     const m = asError(e).message;
     throw new Error(m.startsWith("Limit reached") ? "The queue is full. Remove a job before adding another." : m);

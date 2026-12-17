@@ -5,7 +5,8 @@
 import type { StartMessage } from "../../../shared/crawl/protocol";
 import { parseStartUrl } from "../../../shared/crawl/startUrl";
 import { toCrawlConfig } from "../../../shared/crawl/crawlSettings";
-import type { CrawlMode, CrawlProgress, CrawlStatus, StartCrawlResult } from "../../../shared/crawl/types";
+import type { OutputSpec } from "../../../shared/crawl/outputs";
+import type { CrawlConfig, CrawlMode, CrawlProgress, CrawlStatus, StartCrawlResult } from "../../../shared/crawl/types";
 import { createThrottle } from "../../../shared/throttle";
 import { emit } from "../../ipc/handle";
 import { collection } from "../../store/collection";
@@ -66,10 +67,12 @@ function patchRecord(crawlId: string, patch: Record<string, unknown>): void {
 }
 
 /** Spawns the worker and resolves after it posts ready. Throws (and leaves no session behind) if it cannot. */
-function launch(crawlId: string, rec: { name: string; startUrl: string; mode: CrawlMode }, resume: boolean): Promise<void> {
+function launch(
+  crawlId: string, rec: { name: string; startUrl: string; mode: CrawlMode }, resume: boolean, outputs: OutputSpec | null = null,
+): Promise<void> {
   const start: StartMessage = {
     t: "start", crawlId, dbPath: crawlPath(crawlId), startUrl: rec.startUrl, mode: rec.mode,
-    config: toCrawlConfig(getSettings()), resume,
+    config: withOutputs(toCrawlConfig(getSettings()), outputs), resume,
   };
   // The lock names this crawl; a live holder (the command line tool, a race) refuses before anything is spawned.
   const lock = takeCrawlLock(crawlId);
@@ -129,7 +132,12 @@ function refuseWhileCliCrawls(): void {
   crawls().reload();
 }
 
-export async function startCrawl(args: { url: string; mode: CrawlMode }): Promise<StartCrawlResult> {
+/** A job's own outputs replace the settings' spec; null leaves the settings' in place. A resume ignores this (the file's config wins). */
+function withOutputs(config: CrawlConfig, outputs: OutputSpec | null): CrawlConfig {
+  return outputs === null ? config : { ...config, outputs };
+}
+
+export async function startCrawl(args: { url: string; mode: CrawlMode; outputs?: OutputSpec | null }): Promise<StartCrawlResult> {
   if (current !== null) throw new Error(ALREADY_RUNNING);
   refuseWhileCliCrawls();
   const parsed = parseStartUrl(args.url);
@@ -139,7 +147,7 @@ export async function startCrawl(args: { url: string; mode: CrawlMode }): Promis
     name, startUrl: parsed.url, mode: args.mode, status: "running", urlCount: 0, issueCount: 0, startedAt: Date.now(), finishedAt: null,
   });
   try {
-    await launch(rec.id, { name, startUrl: parsed.url, mode: args.mode }, false);
+    await launch(rec.id, { name, startUrl: parsed.url, mode: args.mode }, false, args.outputs ?? null);
   } catch (e) {
     // Nothing was crawled: leave no record and no file behind.
     try { deleteCrawlFiles(rec.id); crawls().remove(rec.id); } catch (e2) { log.warn("crawl", "Could not clean up a crawl that did not start", e2); }

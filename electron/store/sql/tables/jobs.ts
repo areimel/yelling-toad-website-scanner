@@ -8,5 +8,6 @@ export const jobsDef: TableDef = {
     { column: "source", path: "source", type: "text" },
     { column: "schedule_id", path: "scheduleId", type: "text" },
     { column: "last_error", path: "lastError", type: "text" },
+    { column: "outputs", path: "outputs", type: "json" },
   ],
 };

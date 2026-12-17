@@ -1,5 +1,6 @@
 // The schedule dialog's draft and the row's text, pure. Dates are local "YYYY-MM-DD" strings, never UTC.
 import type { Schedule } from "../../../shared/collections/schedules";
+import { NO_OUTPUTS, type OutputSpec } from "../../../shared/crawl/outputs";
 import type { CrawlMode } from "../../../shared/crawl/status";
 import { parseStartUrl } from "../../../shared/crawl/startUrl";
 import { isoDateLabel, whenLabel } from "../../../shared/format";
@@ -17,6 +18,7 @@ export interface ScheduleForm {
   ends: "never" | "on";
   endDate: string;
   enabled: boolean;
+  outputs: OutputSpec;
 }
 
 export interface FormErrors { url?: string; date?: string; time?: string; every?: string; endDate?: string }
@@ -54,14 +56,14 @@ export function emptyForm(now: number): ScheduleForm {
   const at = d.getTime();
   return {
     url: "", mode: "raw", name: "", date: localDate(at), time: `${pad2(d.getHours())}:00`,
-    repeat: "none", every: "1", weekdays: 0, ends: "never", endDate: "", enabled: true,
+    repeat: "none", every: "1", weekdays: 0, ends: "never", endDate: "", enabled: true, outputs: { ...NO_OUTPUTS },
   };
 }
 
 export function formFromSchedule(s: Schedule): ScheduleForm {
   return {
     url: s.startUrl, mode: s.mode, name: s.name, date: s.date, time: s.time, repeat: s.repeat, every: String(s.every),
-    weekdays: s.weekdays, ends: s.endDate ? "on" : "never", endDate: s.endDate ?? "", enabled: s.enabled,
+    weekdays: s.weekdays, ends: s.endDate ? "on" : "never", endDate: s.endDate ?? "", enabled: s.enabled, outputs: s.outputs,
   };
 }
 
@@ -112,7 +114,7 @@ export function toInput(form: ScheduleForm, id?: string): ScheduleInput | null {
   if (!url.ok) return null;
   const repeating = form.repeat !== "none";
   const input: ScheduleInput = {
-    url: url.url, mode: form.mode, name: form.name.trim().slice(0, SCHEDULE_LIMITS.name), enabled: form.enabled,
+    url: url.url, mode: form.mode, name: form.name.trim().slice(0, SCHEDULE_LIMITS.name), enabled: form.enabled, outputs: form.outputs,
     date: form.date, time: form.time, repeat: form.repeat,
     every: repeating ? (parseEvery(form.every) ?? 1) : 1,
     weekdays: form.repeat === "weekly" ? formWeekdays(form) : 0,
@@ -124,7 +126,7 @@ export function toInput(form: ScheduleForm, id?: string): ScheduleInput | null {
 /** The input that main would get for a saved schedule, with some fields changed (the row's on/off switch). */
 export function inputFromSchedule(s: Schedule, patch: Partial<ScheduleInput> = {}): ScheduleInput {
   return {
-    id: s.id, name: s.name, url: s.startUrl, mode: s.mode, enabled: s.enabled,
+    id: s.id, name: s.name, url: s.startUrl, mode: s.mode, enabled: s.enabled, outputs: s.outputs,
     date: s.date, time: s.time, repeat: s.repeat, every: s.every, weekdays: s.weekdays, endDate: s.endDate,
     ...patch,
   };

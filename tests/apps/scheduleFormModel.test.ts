@@ -7,7 +7,8 @@ import {
 
 const sched = (o: Partial<Schedule> = {}): Schedule => ({
   id: "a", name: "Site", startUrl: "https://example.com/", mode: "raw", enabled: true, date: "2026-12-14", time: "09:00",
-  repeat: "weekly", every: 1, weekdays: 0b0000010, endDate: null, nextRunAt: null, lastRunAt: null, lastMissedAt: null, ...o,
+  repeat: "weekly", every: 1, weekdays: 0b0000010, endDate: null, nextRunAt: null, lastRunAt: null, lastMissedAt: null,
+  outputs: { reportMd: false, reportPdf: false, sitemap: null }, ...o,
 } as Schedule);
 
 describe("scheduleFormModel", () => {
@@ -56,6 +57,7 @@ describe("scheduleFormModel", () => {
     expect(toInput(f, "x")).toEqual({
       id: "x", url: "https://example.com/", mode: "raw", name: "Home", enabled: true, date: "2026-12-14", time: "09:30",
       repeat: "weekly", every: 2, weekdays: 0b10, endDate: null,
+      outputs: { reportMd: false, reportPdf: false, sitemap: null },
     });
     const once = toInput({ ...f, repeat: "none", every: "zzz", ends: "on", endDate: "bad" });
     expect(once).toMatchObject({ every: 1, weekdays: 0, endDate: null });
@@ -68,6 +70,13 @@ describe("scheduleFormModel", () => {
     expect(f.ends).toBe("on");
     expect(toInput(f, s.id)).toEqual(inputFromSchedule(s));
     expect(inputFromSchedule(s, { enabled: false }).enabled).toBe(false);
+  });
+
+  it("carries the outputs from the schedule through the form to the input", () => {
+    const outputs = { reportMd: true, reportPdf: false, sitemap: { formats: ["xml" as const], all: false } };
+    const s = sched({ outputs });
+    expect(formFromSchedule(s).outputs).toEqual(outputs);
+    expect(toInput(formFromSchedule(s), s.id)?.outputs).toEqual(outputs);
   });
 
   it("sorts by next run, off last", () => {

@@ -38,6 +38,7 @@ describe("schedules table", () => {
   const rec = {
     ...base, name: "Weekly", startUrl: "https://a.example/", mode: "raw", enabled: false, date: "2026-12-14", time: "09:30",
     repeat: "weekly", every: 2, weekdays: 5, endDate: null, nextRunAt: null, lastRunAt: null, lastMissedAt: null,
+    outputs: { reportMd: false, reportPdf: false, sitemap: null },
   };
   it("round-trips a record with null columns, and with them set", () => {
     const db = memoryDb();
@@ -59,10 +60,10 @@ describe("schedules table", () => {
 });
 
 describe("jobs table", () => {
-  const rec = { ...base, startUrl: "https://a.example/", mode: "rendered", source: "manual", scheduleId: null, lastError: "" };
+  const rec = { ...base, startUrl: "https://a.example/", mode: "rendered", source: "manual", scheduleId: null, lastError: "", outputs: null };
   it("round-trips a record with a null schedule id and with one set", () => {
     const db = memoryDb();
-    const sched = { ...rec, id: "aaaaaaaaaaaaaaaa", source: "schedule", scheduleId: "bbbbbbbbbbbbbbbb", lastError: "boom" };
+    const sched = { ...rec, id: "aaaaaaaaaaaaaaaa", source: "schedule", scheduleId: "bbbbbbbbbbbbbbbb", lastError: "boom", outputs: { reportMd: true, reportPdf: false, sitemap: { formats: ["xml"], all: false } } };
     insertRecord(db, TABLE_DEFS.jobs, rec, 0);
     insertRecord(db, TABLE_DEFS.jobs, sched, 1);
     expect(readAll(db, TABLE_DEFS.jobs)).toEqual([rec, sched]);

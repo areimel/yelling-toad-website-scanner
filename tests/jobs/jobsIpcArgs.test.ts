@@ -5,6 +5,7 @@ const ID = "0123456789abcdef";
 const schedule = {
   name: "Weekly audit", url: "https://example.com", mode: "raw", enabled: true,
   date: "2026-12-14", time: "09:00", repeat: "weekly", every: 2, weekdays: 0b0010010, endDate: null,
+  outputs: { reportMd: true, reportPdf: false, sitemap: { formats: ["xml", "md"], all: true } },
 };
 
 describe("jobs ipc arguments", () => {
@@ -32,6 +33,15 @@ describe("jobs ipc arguments", () => {
       { ...schedule, url: "x".repeat(2049) }, { ...schedule, mode: "fast" },
     ];
     for (const s of bad) expect(() => a.schedule([s])).toThrow(/Invalid argument/);
+  });
+  it("refuses malformed outputs", () => {
+    const bad: unknown[] = [
+      undefined, null, "xml", { sitemap: { formats: "xml", all: true } },
+      { ...schedule.outputs, sitemap: { formats: "xml", all: true } },
+      { ...schedule.outputs, sitemap: { formats: ["exe"], all: true } },
+      { ...schedule.outputs, reportMd: 1 },
+    ];
+    for (const outputs of bad) expect(() => a.schedule([{ ...schedule, outputs }])).toThrow(/Invalid argument/);
   });
   it("flattens line breaks in a schedule name", () => {
     expect(a.schedule([{ ...schedule, name: "a\nb" }])[0].name).toBe("a b");

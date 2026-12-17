@@ -1,5 +1,6 @@
 // The contracts of the job queue and of scheduled crawls. A job is a crawl waiting its turn (the `jobs` collection, in run
 // order); a schedule is a rule that puts a job in the queue when it comes due (the `schedules` collection).
+import type { OutputSpec } from "../crawl/outputs";
 import type { CrawlMode } from "../crawl/status";
 
 /** Where a queued job came from. */
@@ -35,6 +36,7 @@ export interface ScheduleInput extends ScheduleRule {
   url: string;               // <= 2048, checked by parseStartUrl in main
   mode: CrawlMode;
   enabled: boolean;
+  outputs: OutputSpec;
 }
 
 export interface AddJobArgs { url: string; mode: CrawlMode }

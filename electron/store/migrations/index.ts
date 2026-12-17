@@ -2,7 +2,8 @@
 import { INITIAL } from "./001_initial";
 import { CRAWLS } from "./002_crawls";
 import { JOBS } from "./003_jobs";
+import { OUTPUTS } from "./004_outputs";
 
 export interface Migration { version: number; name: string; sql: string }
 
-export const MIGRATIONS: readonly Migration[] = [INITIAL, CRAWLS, JOBS];
+export const MIGRATIONS: readonly Migration[] = [INITIAL, CRAWLS, JOBS, OUTPUTS];

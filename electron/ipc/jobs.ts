@@ -4,7 +4,7 @@ import { handle } from "./handle";
 import { jobsArgs as a } from "./jobsArgs";
 
 export function register(): void {
-  handle("jobs:add", a.add, ({ url, mode }) => ({ jobId: enqueueJob({ url, mode, source: "manual", scheduleId: null }) }));
+  handle("jobs:add", a.add, ({ url, mode }) => ({ jobId: enqueueJob({ url, mode, source: "manual", scheduleId: null, outputs: null }) }));
   handle("jobs:retry", a.id, (id) => retryJob(id));
   handle("jobs:hold", a.hold, (held) => setQueueHold(held, "manual"));
   handle("jobs:status", a.none, () => queueStatus());

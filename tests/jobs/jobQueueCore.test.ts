@@ -4,7 +4,7 @@ import { clipError, holdAfter, isBusyRefusal, MAX_PARALLEL, pickStartable } from
 import { ALREADY_RUNNING, CLI_CRAWL_RUNNING } from "../../electron/features/crawl/crawlManagerCore";
 
 const job = (id: string, lastError = ""): Job => ({
-  id, createdAt: 1, updatedAt: 1, startUrl: `https://${id}.test/`, mode: "raw", source: "manual", scheduleId: null, lastError,
+  id, createdAt: 1, updatedAt: 1, startUrl: `https://${id}.test/`, mode: "raw", source: "manual", scheduleId: null, lastError, outputs: null,
 });
 const base = { jobs: [job("a"), job("b")], running: 0, maxParallel: MAX_PARALLEL, held: false, suspended: false, cliBusy: false };
 
