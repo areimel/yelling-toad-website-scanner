@@ -12,6 +12,8 @@ concurrency:
 
 jobs:
   build:
+    # The live site comes from main only: a run started from staging or a feature branch does nothing.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

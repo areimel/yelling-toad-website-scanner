@@ -1,0 +1,43 @@
+name: Staging build
+
+# Every push to staging builds the .deb as release.yml does and attaches it to the run, so it can be installed and
+# tried before the staging -> main pull request. Nothing is published: the file is a run artifact, kept 14 days.
+on:
+  push:
+    branches: [staging]
+    paths-ignore: ["docs/**", "website/**", "**/*.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: staging-build
+  cancel-in-progress: true
+
+jobs:
+  deb:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # build:release (typecheck, release bundles, check-release) then electron-builder; --publish never so
+      # electron-builder cannot upload anything itself.
+      - run: pnpm dist --publish never
+      - run: node scripts/check-fuses.mjs
+      - name: Artifact name
+        run: echo "ARTIFACT=yelling-toad-staging-${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ env.ARTIFACT }}
+          path: release/*.deb
+          if-no-files-found: error
+          retention-days: 14
